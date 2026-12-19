@@ -8,7 +8,7 @@ public final class ModuleToggles {
     }
 
     public static void enableLater(Module caller, Module target, Runnable onEnabled) {
-        MeteorClient.mc.send(() -> {
+        MeteorClient.mc.schedule(() -> {
             if (!caller.isActive() || target.isActive()) return;
             target.toggle();
             onEnabled.run();
@@ -16,7 +16,7 @@ public final class ModuleToggles {
     }
 
     public static void disableLater(Module caller, Module target, Runnable onDisabled) {
-        MeteorClient.mc.send(() -> {
+        MeteorClient.mc.schedule(() -> {
             if (!caller.isActive() || !target.isActive()) return;
             target.toggle();
             onDisabled.run();

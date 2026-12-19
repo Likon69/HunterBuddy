@@ -2,9 +2,9 @@ package com.hunterbuddy.behavior.hunter.map.screen;
 
 import com.hunterbuddy.behavior.hunter.map.controls.HunterMapMouse;
 import java.util.List;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.input.MouseButtonEvent;
 
 final class HunterMapBotControls {
     private static final int GAP = com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonMetrics.ACTION_GAP;
@@ -13,13 +13,13 @@ final class HunterMapBotControls {
 
     HunterMapBotControls(List<HunterMapBotButton> buttons) { this.buttons = List.copyOf(buttons); }
 
-    int left(TextRenderer text, int rightEdge) {
+    int left(Font text, int rightEdge) {
         int left = rightEdge;
         for (HunterMapBotButton button : buttons) if (button.visible()) left -= button.width(text) + GAP;
         return left;
     }
 
-    void draw(DrawContext context, TextRenderer text, int rightEdge, HunterMapMouse mouse) {
+    void draw(GuiGraphics context, Font text, int rightEdge, HunterMapMouse mouse) {
         int at = left(text, rightEdge);
         for (HunterMapBotButton button : buttons) {
             if (!button.visible()) continue;
@@ -28,7 +28,7 @@ final class HunterMapBotControls {
         }
     }
 
-    boolean click(Click click, TextRenderer text, int rightEdge) {
+    boolean click(MouseButtonEvent click, Font text, int rightEdge) {
         if (click.button() != 0) return false;
         int at = left(text, rightEdge);
         for (HunterMapBotButton button : buttons) {

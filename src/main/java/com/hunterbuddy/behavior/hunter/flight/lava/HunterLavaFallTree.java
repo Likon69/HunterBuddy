@@ -22,7 +22,7 @@ import com.hunterbuddy.behavior.nodes.lifecycle.WithLease;
 import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Set;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterLavaFallTree {
     private static final int CATCH_TICKS = 400;

@@ -31,7 +31,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongPredicate;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterMovement {
     private static final int ONWARD_CELLS = 2;
@@ -70,7 +70,7 @@ public final class HunterMovement {
 
     void begin(HunterMoveKind kind, BlockPos goal) {
         if (intent != null && intent.kind() == kind && intent.goal().getX() == goal.getX() && intent.goal().getZ() == goal.getZ()) return;
-        intent = new Intent(UUID.randomUUID().toString(), ++version, kind, goal.toImmutable());
+        intent = new Intent(UUID.randomUUID().toString(), ++version, kind, goal.immutable());
         observed = null;
         attempts = 0;
         HunterPathBlockage.forgetCompleted();
@@ -188,7 +188,7 @@ public final class HunterMovement {
 
     private void noteReplaced(BlockPos from, HunterGoalSource fromSource) {
         if (from == null || from.equals(target)) return;
-        long distance = Math.round(Math.sqrt(from.getSquaredDistance(target)));
+        long distance = Math.round(Math.sqrt(from.distSqr(target)));
         if (distance < 16 && fromSource == goalSource) return;
         runtime.log("GOAL_REPLACED from=" + from.toShortString() + " to=" + target.toShortString() + " distance=" + distance + " was=" + fromSource + " source=" + goalSource);
     }

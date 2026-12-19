@@ -3,8 +3,8 @@ package com.hunterbuddy.behavior.farmer.profile;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import net.minecraft.block.Block;
-import net.minecraft.item.Item;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
 
 public record FarmerProfile(String key, String label, Set<Block> blocks, Set<Item> acceptedItems, String tool,
                             String strategy, List<String> biomes) {

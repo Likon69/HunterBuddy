@@ -6,8 +6,8 @@ import com.hunterbuddy.modules.stash.StashDimensions;
 import com.hunterbuddy.modules.stash.StashType;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
 
 public final class EmojiWaypointTest {
     private static final String CHAT_PREFIX = "StashFinder";
@@ -17,7 +17,7 @@ public final class EmojiWaypointTest {
     }
 
     public static void run() {
-        ClientPlayerEntity player = MeteorClient.mc.player;
+        LocalPlayer player = MeteorClient.mc.player;
         if (player == null) {
             ChatUtils.errorPrefix(CHAT_PREFIX, "Player not found");
             return;
@@ -29,7 +29,7 @@ public final class EmojiWaypointTest {
         int created = 0;
         for (StashType type : StashType.values()) {
             if (!type.showsInDetail()) continue;
-            place(player.getBlockPos().add(created * SPACING, 0, 0), type);
+            place(player.blockPosition().offset(created * SPACING, 0, 0), type);
             created++;
         }
         ChatUtils.infoPrefix(CHAT_PREFIX,

@@ -7,7 +7,7 @@ import com.hunterbuddy.behavior.core.result.Running;
 import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import java.util.ArrayDeque;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class ChooseSurfaceBlock extends Action {
     private final MineSiteContext mine;
@@ -35,7 +35,7 @@ public final class ChooseSurfaceBlock extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         for (int work = 0; work < 256 && !columns.isEmpty(); work++) {
-            BlockPos point = columns.removeFirst().up();
+            BlockPos point = columns.removeFirst().above();
             if (mine.material(point) && mine.work().discoverBlock(point)) columns.addLast(point);
         }
         if (!columns.isEmpty()) return new Running("checking connected blocks above the surface slice");

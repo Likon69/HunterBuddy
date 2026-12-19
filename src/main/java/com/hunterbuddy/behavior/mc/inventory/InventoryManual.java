@@ -5,10 +5,10 @@ import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.resource.Lease;
 import com.hunterbuddy.behavior.resource.LeaseState;
 import com.hunterbuddy.behavior.resource.Resource;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
 final class InventoryManual {
     private final WorldReader world;
@@ -52,30 +52,30 @@ final class InventoryManual {
 
     boolean authority(int syncId, int revision) { return manual != null && !manual.failed() && session.isOurs() && manual.syncId() == syncId && revision > manual.revision(); }
 
-    ManualTicket click(int slot, int button, SlotActionType action, Lease lease, long nowMs) {
+    ManualTicket click(int slot, int button, ClickType action, Lease lease, long nowMs) {
         InventoryLeases.require(lease, Resource.INVENTORY); InventoryLeases.require(lease, Resource.SCREEN);
         lease(lease);
         if (!quiet.readyForClick(lease) || !session.ready() || quarantine.cause() != null) throw new IllegalArgumentException("inventory not ready");
         if (transactionPending()) throw new IllegalArgumentException("inventory transaction already pending");
-        boolean invalidSlotAction = (slot < 0 || slot >= session.handler().slots.size() || action != SlotActionType.PICKUP
-            && action != SlotActionType.QUICK_MOVE && action != SlotActionType.SWAP);
+        boolean invalidSlotAction = (slot < 0 || slot >= session.handler().slots.size() || action != ClickType.PICKUP
+            && action != ClickType.QUICK_MOVE && action != ClickType.SWAP);
         if (invalidSlotAction) throw new IllegalArgumentException("invalid slot action");
-        if (action == SlotActionType.SWAP ? button < 0 || button > 8 : button < 0 || button > 1) throw new IllegalArgumentException("invalid slot button");
+        if (action == ClickType.SWAP ? button < 0 || button > 8 : button < 0 || button > 1) throw new IllegalArgumentException("invalid slot button");
         Slot source = session.handler().slots.get(slot);
-        ItemStack cursor = session.handler().getCursorStack();
-        if (action != SlotActionType.SWAP && source.getStack().isEmpty() && cursor.isEmpty()) throw new IllegalArgumentException("empty slot and cursor");
-        if (!source.getStack().isEmpty() && !source.canTakeItems(world.client().player)) throw new IllegalArgumentException("slot cannot be taken");
-        if (action == SlotActionType.PICKUP && !cursor.isEmpty() && !source.canInsert(cursor)) throw new IllegalArgumentException("slot cannot accept cursor");
-        if (action == SlotActionType.SWAP) {
+        ItemStack cursor = session.handler().getCarried();
+        if (action != ClickType.SWAP && source.getItem().isEmpty() && cursor.isEmpty()) throw new IllegalArgumentException("empty slot and cursor");
+        if (!source.getItem().isEmpty() && !source.mayPickup(world.client().player)) throw new IllegalArgumentException("slot cannot be taken");
+        if (action == ClickType.PICKUP && !cursor.isEmpty() && !source.mayPlace(cursor)) throw new IllegalArgumentException("slot cannot accept cursor");
+        if (action == ClickType.SWAP) {
             Slot destination = session.playerSlot(button);
-            if (destination.id == source.id) throw new IllegalArgumentException("same swap slot");
-            boolean swapRefused = !destination.canInsert(source.getStack()) || !destination.getStack().isEmpty() && !source.canInsert(destination.getStack());
+            if (destination.index == source.index) throw new IllegalArgumentException("same swap slot");
+            boolean swapRefused = !destination.mayPlace(source.getItem()) || !destination.getItem().isEmpty() && !source.mayPlace(destination.getItem());
             if (swapRefused) throw new IllegalArgumentException("swap destination refused");
-            boolean swapExceedsCapacity = (source.getStack().getCount() > destination.getMaxItemCount(source.getStack()) || !destination.getStack().isEmpty()
-                && destination.getStack().getCount() > source.getMaxItemCount(destination.getStack()));
+            boolean swapExceedsCapacity = (source.getItem().getCount() > destination.getMaxStackSize(source.getItem()) || !destination.getItem().isEmpty()
+                && destination.getItem().getCount() > source.getMaxStackSize(destination.getItem()));
             if (swapExceedsCapacity) throw new IllegalArgumentException("swap exceeds slot capacity");
         }
-        if (action == SlotActionType.QUICK_MOVE && !planner.depositAllowed(source)) throw new IllegalArgumentException("deposit would enter the reserve of 25 obsidian");
+        if (action == ClickType.QUICK_MOVE && !planner.depositAllowed(source)) throw new IllegalArgumentException("deposit would enter the reserve of 25 obsidian");
         manual = new ManualTicket(session.handler(), slot, button, action, nowMs);
         epoch.advance();
         emitter.emit(slot, button, action);
@@ -87,7 +87,7 @@ final class InventoryManual {
     boolean claimScreen(Lease lease) {
         InventoryLeases.require(lease, Resource.INVENTORY); InventoryLeases.require(lease, Resource.SCREEN);
         lease(lease);
-        if (!world.available() || quarantine.cause() != null || transactionPending() || !(world.client().currentScreen instanceof HandledScreen<?>)) return false;
+        if (!world.available() || quarantine.cause() != null || transactionPending() || !(world.client().screen instanceof AbstractContainerScreen<?>)) return false;
         session.claimManualScreen();
         return true;
     }
@@ -98,7 +98,7 @@ final class InventoryManual {
 
     void advance() {
         if (manualLease != null && manualLease.state() == LeaseState.RELEASED && !transactionPending()
-            && (!world.available() || world.client().player.currentScreenHandler.getCursorStack().isEmpty())) { manualLease = null; manual = null; }
+            && (!world.available() || world.client().player.containerMenu.getCarried().isEmpty())) { manualLease = null; manual = null; }
     }
 
     void foreignClick(int syncId) {

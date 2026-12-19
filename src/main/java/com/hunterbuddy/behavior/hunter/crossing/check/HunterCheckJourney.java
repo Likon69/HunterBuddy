@@ -3,7 +3,7 @@ package com.hunterbuddy.behavior.hunter.crossing.check;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCheckPoint;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterCheckJourney {
     private HunterCheckPoint nether;

@@ -7,7 +7,7 @@ import baritone.api.process.ICustomGoalProcess;
 import baritone.api.utils.IInputOverrideHandler;
 import baritone.api.utils.input.Input;
 import com.hunterbuddy.HunterBuddyAddon;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public final class BaritoneStallReplan {
    private final String owner;
@@ -17,17 +17,17 @@ public final class BaritoneStallReplan {
       this.owner = owner;
    }
 
-   public void tick(MinecraftClient mc) {
-      if (mc.player == null || mc.interactionManager == null) return;
+   public void tick(Minecraft mc) {
+      if (mc.player == null || mc.gameMode == null) return;
       IBaritone baritone = BaritoneAPI.getProvider().getPrimaryBaritone();
       ICustomGoalProcess goals = baritone.getCustomGoalProcess();
       IInputOverrideHandler input = baritone.getInputOverrideHandler();
       boolean busy = !goals.isActive()
          || !baritone.getPathingBehavior().isPathing()
-         || mc.interactionManager.isBreakingBlock()
+         || mc.gameMode.isDestroying()
          || input.isInputForcedDown(Input.CLICK_LEFT)
          || input.isInputForcedDown(Input.CLICK_RIGHT);
-      if (this.watch.tick(mc.player.getX(), mc.player.getZ(), mc.player.isOnGround(), busy)) {
+      if (this.watch.tick(mc.player.getX(), mc.player.getZ(), mc.player.onGround(), busy)) {
          Goal goal = goals.getGoal();
          baritone.getPathingBehavior().forceCancel();
          if (goal != null) goals.setGoalAndPath(goal);

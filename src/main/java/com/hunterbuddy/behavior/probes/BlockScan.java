@@ -3,12 +3,12 @@ package com.hunterbuddy.behavior.probes;
 import com.hunterbuddy.behavior.mc.runtime.WorldIdentity;
 import java.util.List;
 import java.util.Objects;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public record BlockScan(WorldIdentity world, BlockPos origin, List<BlockPos> blocks) {
     public BlockScan {
         Objects.requireNonNull(world);
-        origin = Objects.requireNonNull(origin).toImmutable();
-        blocks = blocks.stream().map(BlockPos::toImmutable).toList();
+        origin = Objects.requireNonNull(origin).immutable();
+        blocks = blocks.stream().map(BlockPos::immutable).toList();
     }
 }

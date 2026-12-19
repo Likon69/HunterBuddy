@@ -10,9 +10,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.GenericContainerScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
+
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 final class SorterWithdrawal {
@@ -31,7 +32,7 @@ final class SorterWithdrawal {
     private ItemStack pending = ItemStack.EMPTY;
     private int pendingSlot = -1;
     private int pendingSource = -1;
-    private GenericContainerScreenHandler pendingHandler;
+    private ChestMenu pendingHandler;
     private int deposited;
     private int withdrawn;
 
@@ -84,11 +85,11 @@ final class SorterWithdrawal {
         return PackingPlan.pure(contents, request.category()) && (!request.fullOnly() || PackingPlan.full(contents));
     }
 
-    boolean take(GenericContainerScreenHandler handler, Pos pos) {
+    boolean take(ChestMenu handler, Pos pos) {
         settle(handler);
         if (!pending.isEmpty()) {
-            if (handler != pendingHandler || !ItemStack.areEqual(handler.getCursorStack(), pending)
-                || !handler.getSlot(pendingSlot).getStack().isEmpty()
+            if (handler != pendingHandler || !ItemStack.matches(handler.getCarried(), pending)
+                || !handler.getSlot(pendingSlot).getItem().isEmpty()
                 || inventory.firstEmptyCargoSlot(handler) != pendingSlot) {
                 return false;
             }
@@ -99,7 +100,7 @@ final class SorterWithdrawal {
             settle(handler);
             return true;
         }
-        if (!handler.getCursorStack().isEmpty() || withdrawn() >= request.count()) {
+        if (!handler.getCarried().isEmpty() || withdrawn() >= request.count()) {
             return false;
         }
         int destination = inventory.firstEmptyCargoSlot(handler);
@@ -107,8 +108,8 @@ final class SorterWithdrawal {
             || !prepareCargoSlot(handler, destination)) {
             return false;
         }
-        for (int source = 0; source < handler.getRows() * 9; source++) {
-            ItemStack stack = handler.getSlot(source).getStack();
+        for (int source = 0; source < handler.getRowCount() * 9; source++) {
+            ItemStack stack = handler.getSlot(source).getItem();
             if (!eligible(stack)) {
                 continue;
             }
@@ -117,7 +118,7 @@ final class SorterWithdrawal {
             pendingSource = source;
             pendingHandler = handler;
             inventory.cursorSourceSlot = source;
-            mc.interactionManager.clickSlot(handler.syncId, source, 0, SlotActionType.PICKUP, mc.player);
+            mc.gameMode.handleInventoryMouseClick(handler.containerId, source, 0, ClickType.PICKUP, mc.player);
             inventory.openingClicks++;
             return true;
         }
@@ -125,12 +126,12 @@ final class SorterWithdrawal {
         return false;
     }
 
-    void settle(GenericContainerScreenHandler handler) {
-        if (pending.isEmpty() || handler != pendingHandler || !handler.getCursorStack().isEmpty()) {
+    void settle(ChestMenu handler) {
+        if (pending.isEmpty() || handler != pendingHandler || !handler.getCarried().isEmpty()) {
             return;
         }
-        if (handler.getSlot(pendingSource).getStack().isEmpty()
-            && ItemStack.areEqual(handler.getSlot(pendingSlot).getStack(), pending)) {
+        if (handler.getSlot(pendingSource).getItem().isEmpty()
+            && ItemStack.matches(handler.getSlot(pendingSlot).getItem(), pending)) {
             int inv = inventorySlot(handler, pendingSlot);
             if (!pendingDeposits.contains(inv) && !taken.containsKey(inv)) {
                 taken.put(inv, pending.copy());
@@ -140,25 +141,25 @@ final class SorterWithdrawal {
         pendingHandler = null;
     }
 
-    private boolean prepareCargoSlot(GenericContainerScreenHandler handler, int slot) {
+    private boolean prepareCargoSlot(ChestMenu handler, int slot) {
         int inv = inventorySlot(handler, slot);
         confirmEmptyDeposit(inv);
         return !pendingDeposits.contains(inv) && !taken.containsKey(inv);
     }
 
-    private static int inventorySlot(GenericContainerScreenHandler handler, int slot) {
-        int inv = slot - handler.getRows() * 9;
+    private static int inventorySlot(ChestMenu handler, int slot) {
+        int inv = slot - handler.getRowCount() * 9;
         return inv < 27 ? inv + 9 : inv - 27;
     }
 
     boolean owns(int inv, ItemStack stack) {
-        return taken.containsKey(inv) && ItemStack.areEqual(taken.get(inv), stack);
+        return taken.containsKey(inv) && ItemStack.matches(taken.get(inv), stack);
     }
 
     boolean cargoChanged() {
         for (Map.Entry<Integer, ItemStack> entry : taken.entrySet()) {
-            ItemStack current = mc.player.getInventory().getStack(entry.getKey());
-            if (!ItemStack.areEqual(entry.getValue(), current)
+            ItemStack current = mc.player.getInventory().getItem(entry.getKey());
+            if (!ItemStack.matches(entry.getValue(), current)
                 && !(pendingDeposits.contains(entry.getKey()) && current.isEmpty())) {
                 return true;
             }
@@ -166,17 +167,17 @@ final class SorterWithdrawal {
         return false;
     }
 
-    void beginDeposit(GenericContainerScreenHandler handler) {
+    void beginDeposit(ChestMenu handler) {
         deposits.begin(handler, request.category(), this::owns);
     }
 
     void depositClicked(int inv) {
-        if (taken.containsKey(inv) && mc.player.getInventory().getStack(inv).isEmpty()) {
+        if (taken.containsKey(inv) && mc.player.getInventory().getItem(inv).isEmpty()) {
             pendingDeposits.add(inv);
         }
     }
 
-    void finishDeposit(GenericContainerScreenHandler handler) {
+    void finishDeposit(ChestMenu handler) {
         for (Map.Entry<Integer, Integer> entry : deposits.finish(handler).entrySet()) {
             if (taken.remove(entry.getKey()) != null) {
                 deposited += entry.getValue();
@@ -194,7 +195,7 @@ final class SorterWithdrawal {
     }
 
     private void confirmEmptyDeposit(int inv) {
-        if (pendingDeposits.contains(inv) && mc.player.getInventory().getStack(inv).isEmpty()) {
+        if (pendingDeposits.contains(inv) && mc.player.getInventory().getItem(inv).isEmpty()) {
             if (taken.remove(inv) != null) {
                 deposited++;
             }
@@ -205,7 +206,7 @@ final class SorterWithdrawal {
     int held() {
         int count = 0;
         for (Map.Entry<Integer, ItemStack> entry : taken.entrySet()) {
-            if (owns(entry.getKey(), mc.player.getInventory().getStack(entry.getKey()))) {
+            if (owns(entry.getKey(), mc.player.getInventory().getItem(entry.getKey()))) {
                 count++;
             }
         }
@@ -215,7 +216,7 @@ final class SorterWithdrawal {
     int withdrawn() {
         int pendingCount = 0;
         for (int inv : pendingDeposits) {
-            if (taken.containsKey(inv) && mc.player.getInventory().getStack(inv).isEmpty()) {
+            if (taken.containsKey(inv) && mc.player.getInventory().getItem(inv).isEmpty()) {
                 pendingCount++;
             }
         }

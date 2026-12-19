@@ -3,7 +3,7 @@ package com.hunterbuddy.modules.mixin;
 import com.hunterbuddy.modules.ElytraBounce;
 import com.hunterbuddy.modules.Pitch40;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.client.render.RenderTickCounter;
+import net.minecraft.client.DeltaTracker;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -19,18 +19,18 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * remainder handed back to the progress counter rather than dropped, so the
  * catch-up spreads over the next frames and no tick is lost.
  */
-@Mixin(RenderTickCounter.Dynamic.class)
+@Mixin(DeltaTracker.Timer.class)
 public abstract class CatchUpPacingMixin {
     private static final int MAX_TICKS_PER_FRAME = 3;
 
     @Shadow
-    private float tickProgress;
+    private float deltaTickResidual;
 
-    @Inject(method = "beginRenderTick(JZ)I", at = @At("RETURN"), cancellable = true)
+    @Inject(method = "advanceTime(JZ)I", at = @At("RETURN"), cancellable = true)
     private void hunterBuddy$paceCatchUp(long timeMillis, boolean paused, CallbackInfoReturnable<Integer> cir) {
         int ticks = cir.getReturnValue();
         if (ticks > MAX_TICKS_PER_FRAME && hunterBuddy$pacingWanted()) {
-            this.tickProgress = this.tickProgress + (float)(ticks - MAX_TICKS_PER_FRAME);
+            this.deltaTickResidual = this.deltaTickResidual + (float)(ticks - MAX_TICKS_PER_FRAME);
             cir.setReturnValue(MAX_TICKS_PER_FRAME);
         }
     }

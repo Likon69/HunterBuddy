@@ -5,18 +5,18 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 import meteordevelopment.meteorclient.mixin.ClientChunkManagerAccessor;
 import meteordevelopment.meteorclient.mixin.ClientChunkMapAccessor;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 public final class LoadedChunks {
     private LoadedChunks() {}
 
-    public static List<WorldChunk> read(WorldReader world) {
-        ClientChunkManagerAccessor manager = (ClientChunkManagerAccessor) world.client().world.getChunkManager();
+    public static List<LevelChunk> read(WorldReader world) {
+        ClientChunkManagerAccessor manager = (ClientChunkManagerAccessor) world.client().level.getChunkSource();
         ClientChunkMapAccessor map = (ClientChunkMapAccessor) (Object) manager.meteor$getChunks();
-        AtomicReferenceArray<WorldChunk> array = map.meteor$getChunks();
-        List<WorldChunk> result = new ArrayList<>();
+        AtomicReferenceArray<LevelChunk> array = map.meteor$getChunks();
+        List<LevelChunk> result = new ArrayList<>();
         for (int i = 0; i < array.length(); i++) {
-            WorldChunk chunk = array.get(i);
+            LevelChunk chunk = array.get(i);
             if (chunk != null) result.add(chunk);
         }
         return result;
@@ -35,6 +35,6 @@ public final class LoadedChunks {
     }
 
     private static boolean loaded(WorldReader world, int x, int z) {
-        return world.client().world.getChunkManager().isChunkLoaded(x, z);
+        return world.client().level.getChunkSource().hasChunk(x, z);
     }
 }

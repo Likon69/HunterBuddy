@@ -22,9 +22,9 @@ import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * The whole tour on one line, like a metro map.
@@ -195,7 +195,7 @@ public class FollowerRouteHud extends HudElement {
         lastFrameNanos = now;
 
         WaypointFollower follower = Modules.get().get(WaypointFollower.class);
-        boolean live = MeteorClient.mc.player != null && MeteorClient.mc.world != null
+        boolean live = MeteorClient.mc.player != null && MeteorClient.mc.level != null
             && follower != null && follower.isActive();
 
         List<BlockPos> route = live ? follower.hudRoute() : List.of();
@@ -238,14 +238,14 @@ public class FollowerRouteHud extends HudElement {
         if (closest) {
             List<BlockPos> pool = new java.util.ArrayList<>(route);
             List<BlockPos> picked = new java.util.ArrayList<>(shown);
-            Vec3d from = MeteorClient.mc.player.getEntityPos();
+            Vec3 from = MeteorClient.mc.player.position();
 
             for (int i = 0; i < shown; i++) {
                 int best = 0;
                 double bestDistance = Double.MAX_VALUE;
 
                 for (int j = 0; j < pool.size(); j++) {
-                    Vec3d at = follower.hudPosOf(pool.get(j));
+                    Vec3 at = follower.hudPosOf(pool.get(j));
                     double d = Math.hypot(at.x - from.x, at.z - from.z);
                     if (d < bestDistance) {
                         bestDistance = d;
@@ -267,9 +267,9 @@ public class FollowerRouteHud extends HudElement {
         double[] cumulative = new double[shown];
         cumulative[0] = d0;
 
-        Vec3d previous = follower.hudPosOf(ahead.get(0));
+        Vec3 previous = follower.hudPosOf(ahead.get(0));
         for (int i = 1; i < shown; i++) {
-            Vec3d at = follower.hudPosOf(ahead.get(i));
+            Vec3 at = follower.hudPosOf(ahead.get(i));
             cumulative[i] = cumulative[i - 1] + Math.hypot(at.x - previous.x, at.z - previous.z);
             previous = at;
         }
@@ -329,7 +329,7 @@ public class FollowerRouteHud extends HudElement {
             // The sonar's odometer: one pulse per stretch of route, the
             // stretch shrinking from 64 blocks down to 24 as the distance
             // falls — cadence rising toward the arrival, frozen at a stall.
-            double spacingBlocks = MathHelper.clamp(d0 / 6.0, 24.0, 64.0);
+            double spacingBlocks = Mth.clamp(d0 / 6.0, 24.0, 64.0);
             pingPhase = (pingPhase + rate * dt / spacingBlocks) % 1.0;
         }
 
@@ -482,7 +482,7 @@ public class FollowerRouteHud extends HudElement {
             } else if (doneFade >= 0.12) {
                 // 110-180 ms is the silence. Then the strike: one ring blown out of the only
                 // immobile point of the lane.
-                double u = MathHelper.clamp((doneFade - 0.12) / 0.28, 0.0, 1.0);
+                double u = Mth.clamp((doneFade - 0.12) / 0.28, 0.0, 1.0);
                 if (u < 1.0) {
                     double r = (3.0 + 19.0 * (1.0 - Math.pow(1.0 - u, 3.0))) * scale;
                     int a = (int) (190.0 * (1.0 - u) * (1.0 - u));
@@ -518,10 +518,10 @@ public class FollowerRouteHud extends HudElement {
         // the marker's reach and opens as it settles — with animations off it
         // is simply there, full size, at once.
         double open = !anim || doneFade < 0.0 ? 1.0
-            : smoothstep(MathHelper.clamp((doneFade - 0.12) / 0.28, 0.0, 1.0));
+            : smoothstep(Mth.clamp((doneFade - 0.12) / 0.28, 0.0, 1.0));
 
         for (int i = 0; i < cumulative.length; i++) {
-            double t = Math.sqrt(MathHelper.clamp(cumulative[i] / Math.max(1.0, scaleRef), 0.0, 1.0));
+            double t = Math.sqrt(Mth.clamp(cumulative[i] / Math.max(1.0, scaleRef), 0.0, 1.0));
             double sx = playerX + span * pulse.ease("stop" + i, t, dt, 0.25) / 1.0;
 
             if (i == 0) {
@@ -534,8 +534,8 @@ public class FollowerRouteHud extends HudElement {
                 // Never smaller than the mock-up's circle: on a real route the
                 // reach at lane scale is a pixel or two, and a ring clamped
                 // down there disappears under the dot it is meant to circle.
-                double edge = Math.sqrt(MathHelper.clamp((cumulative[0] + reach) / Math.max(1.0, scaleRef), 0.0, 1.0));
-                double haloR = MathHelper.clamp((edge - t) * span, 9.0 * scale, 16.0 * scale) * open;
+                double edge = Math.sqrt(Mth.clamp((cumulative[0] + reach) / Math.max(1.0, scaleRef), 0.0, 1.0));
+                double haloR = Mth.clamp((edge - t) * span, 9.0 * scale, 16.0 * scale) * open;
                 int ringA = Math.min(255, 150 + (int) (targetFresh * 80.0f));
 
                 if (haloR > 0.5) {
@@ -591,7 +591,7 @@ public class FollowerRouteHud extends HudElement {
             if (leadDist <= 0.0) {
                 lx = playerX;
             } else {
-                lx = playerX + span * Math.sqrt(MathHelper.clamp(leadDist / Math.max(1.0, scaleRef), 0.0, 1.0));
+                lx = playerX + span * Math.sqrt(Mth.clamp(leadDist / Math.max(1.0, scaleRef), 0.0, 1.0));
             }
 
             double lim = firstX - firstHaloR - 2.0 * scale;
@@ -619,8 +619,8 @@ public class FollowerRouteHud extends HudElement {
                 double off = flowOffset % spacing;
 
                 for (double ax = flowFrom + off; ax < flowTo; ax += spacing) {
-                    double fadeIn = MathHelper.clamp((ax - flowFrom) / (10.0 * scale), 0.0, 1.0);
-                    double fadeOut = MathHelper.clamp((flowTo - ax) / (14.0 * scale), 0.0, 1.0);
+                    double fadeIn = Mth.clamp((ax - flowFrom) / (10.0 * scale), 0.0, 1.0);
+                    double fadeOut = Mth.clamp((flowTo - ax) / (14.0 * scale), 0.0, 1.0);
                     int a = (int) (80.0 * fadeIn * fadeOut * (paused ? 0.5 : 1.0));
                     if (a <= 4) continue;
 
@@ -650,7 +650,7 @@ public class FollowerRouteHud extends HudElement {
             int chipTextA = 255;
             if (anim) {
                 double pauseAge = pausedSince == 0L ? 0.0 : (System.currentTimeMillis() - pausedSince) / 1000.0;
-                double chipT = MathHelper.clamp(2.0 + pauseAge / 20.0, 2.0, 4.5);
+                double chipT = Mth.clamp(2.0 + pauseAge / 20.0, 2.0, 4.5);
                 chipTextA = (int) (150.0 + 85.0 * (0.5 + 0.5 * Math.sin(animTime * Math.PI * 2.0 / chipT)));
             }
             HudText.text(renderer, chip, x0 + 4.0 * scale, y0 + 1.0 * scale,
@@ -687,7 +687,7 @@ public class FollowerRouteHud extends HudElement {
             // lane's reserved right end -- the +N pill and the mode live there,
             // and the three used to pile up into one unreadable corner.
             double maxX = Math.max(x0 + 2.0 * scale, x0 + width - reserve - uw);
-            double ux = MathHelper.clamp(firstX - uw / 2.0, x0 + 2.0 * scale, maxX);
+            double ux = Mth.clamp(firstX - uw / 2.0, x0 + 2.0 * scale, maxX);
             double uy = y0 + laneH + 1.0 * scale;
 
             // The odometer's tick: each hundred metres eaten warms the

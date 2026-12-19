@@ -2,7 +2,7 @@ package com.hunterbuddy.behavior.hunter.flight.travel;
 
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.result.OperationFailure;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterNativeTargetWait {
     private static final int TARGET_WAIT_TICKS = 100;

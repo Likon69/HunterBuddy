@@ -1,14 +1,13 @@
 package com.hunterbuddy.modules.visualrange;
 
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Hand;
-
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public final class PlayerEquipment {
     private static final String NETHERITE_PREFIX = "netherite_";
@@ -17,20 +16,20 @@ public final class PlayerEquipment {
     private PlayerEquipment() {
     }
 
-    public static String describe(PlayerEntity player) {
+    public static String describe(Player player) {
         List<String> parts = new ArrayList<>();
-        for (EquipmentSlot slot : armorSlots()) addName(parts, player.getEquippedStack(slot), "");
-        addName(parts, player.getStackInHand(Hand.MAIN_HAND), " (hand)");
-        addName(parts, player.getStackInHand(Hand.OFF_HAND), " (off)");
+        for (EquipmentSlot slot : armorSlots()) addName(parts, player.getItemBySlot(slot), "");
+        addName(parts, player.getItemInHand(InteractionHand.MAIN_HAND), " (hand)");
+        addName(parts, player.getItemInHand(InteractionHand.OFF_HAND), " (off)");
         return String.join(SEPARATOR, parts);
     }
 
-    public static String tags(PlayerEntity player) {
+    public static String tags(Player player) {
         List<ItemStack> worn = worn(player);
         List<String> tags = new ArrayList<>();
         if (worn.stream().anyMatch(PlayerEquipment::isNetherite)) tags.add("netherite");
-        if (player.getEquippedStack(EquipmentSlot.CHEST).isOf(Items.ELYTRA)) tags.add("elytra");
-        if (worn.stream().anyMatch(stack -> stack.isOf(Items.TOTEM_OF_UNDYING))) tags.add("totem");
+        if (player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA)) tags.add("elytra");
+        if (worn.stream().anyMatch(stack -> stack.is(Items.TOTEM_OF_UNDYING))) tags.add("totem");
         return String.join(SEPARATOR, tags);
     }
 
@@ -38,19 +37,19 @@ public final class PlayerEquipment {
         return List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
     }
 
-    private static List<ItemStack> worn(PlayerEntity player) {
+    private static List<ItemStack> worn(Player player) {
         List<ItemStack> stacks = new ArrayList<>();
-        for (EquipmentSlot slot : armorSlots()) stacks.add(player.getEquippedStack(slot));
-        stacks.add(player.getStackInHand(Hand.MAIN_HAND));
-        stacks.add(player.getStackInHand(Hand.OFF_HAND));
+        for (EquipmentSlot slot : armorSlots()) stacks.add(player.getItemBySlot(slot));
+        stacks.add(player.getItemInHand(InteractionHand.MAIN_HAND));
+        stacks.add(player.getItemInHand(InteractionHand.OFF_HAND));
         return stacks;
     }
 
     private static boolean isNetherite(ItemStack stack) {
-        return Registries.ITEM.getId(stack.getItem()).getPath().startsWith(NETHERITE_PREFIX);
+        return BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().startsWith(NETHERITE_PREFIX);
     }
 
     private static void addName(List<String> parts, ItemStack stack, String suffix) {
-        if (!stack.isEmpty()) parts.add(stack.getName().getString() + suffix);
+        if (!stack.isEmpty()) parts.add(stack.getHoverName().getString() + suffix);
     }
 }

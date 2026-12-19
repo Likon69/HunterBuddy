@@ -4,7 +4,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterPortalPlatforms {
     private static final int KEPT = 8;
@@ -15,7 +15,7 @@ public final class HunterPortalPlatforms {
 
     public void note(HunterDimension dimension, BlockPos support) {
         entries.removeIf(entry -> entry.dimension() == dimension && entry.support().equals(support));
-        entries.add(new Entry(dimension, support.toImmutable()));
+        entries.add(new Entry(dimension, support.immutable()));
         if (entries.size() > KEPT) entries.removeFirst();
     }
 

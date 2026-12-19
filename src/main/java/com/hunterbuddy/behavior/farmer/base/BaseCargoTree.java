@@ -13,9 +13,8 @@ import java.util.function.IntSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
 import com.hunterbuddy.behavior.trees.inventory.EquipmentTree;
 import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
@@ -84,7 +83,7 @@ public final class BaseCargoTree {
                     BaseOperations.transfer(visit, target, purpose, () -> {
                         ItemStack expected = BaseOperations.cargo(visit);
                         return visit.logistics().outputs().inventory().firstDeposit(
-                            stack -> ItemStack.areEqual(stack, expected), FailureCode.MISSION_STOP);
+                            stack -> ItemStack.matches(stack, expected), FailureCode.MISSION_STOP);
                     })), ContainerTree.close(visit.logistics().outputs())));
     }
 }

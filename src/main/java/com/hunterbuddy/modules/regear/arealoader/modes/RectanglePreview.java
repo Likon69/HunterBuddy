@@ -3,7 +3,7 @@ package com.hunterbuddy.modules.regear.arealoader.modes;
 import com.hunterbuddy.modules.regear.arealoader.AreaLoaderMode.CoveragePreview;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class RectanglePreview {
     private static final int MIN_GAP = 16;

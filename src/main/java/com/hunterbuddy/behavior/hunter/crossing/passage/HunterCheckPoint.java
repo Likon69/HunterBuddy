@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.crossing.passage;
 
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public record HunterCheckPoint(double x, double y, double z) {
     public BlockPos block() { return new BlockPos((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z)); }

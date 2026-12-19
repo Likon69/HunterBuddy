@@ -8,7 +8,7 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.farmer.zones.FarmerZoneLookup;
 import com.hunterbuddy.behavior.farmer.survey.PatchMeasurement;
 import java.util.Comparator;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class FinishMineSite extends Node {
     private final MineSiteContext mine;
@@ -22,7 +22,7 @@ public final class FinishMineSite extends Node {
     protected NodeResult onTick(TickContext ctx) {
         if (mine.facts() == null) return fail(FailureCode.REFUSED, mine.failure());
         if (mine.facts().pending() != null) {
-            BlockPos pending = BlockPos.fromLong(mine.facts().pending());
+            BlockPos pending = BlockPos.of(mine.facts().pending());
             boolean loaded = mine.world().loaded(pending);
             boolean present = loaded && !mine.world().cleared(pending);
             if (!present && mine.facts().broken()) {
@@ -39,7 +39,7 @@ public final class FinishMineSite extends Node {
             BlockPos next = mine.work().blocks().stream().filter(point -> mine.world().loaded(point)
                 && mine.recordedZone().containsWithMargin(point.getX() + 0.5, point.getZ() + 0.5, FarmerZoneLookup.TARGET_MARGIN))
                 .filter(point -> PatchMeasurement.exposed(point, mine.world()))
-                .min(Comparator.comparingDouble(point -> point.getSquaredDistance(mine.world().feet()))).orElse(null);
+                .min(Comparator.comparingDouble(point -> point.distSqr(mine.world().feet()))).orElse(null);
             if (next != null) {
                 var zone = mine.knowledge().zone(mine.recordedZone(), mine.profile());
                 zone.forgetSite(Long.toString(mine.site().seed().asLong()));

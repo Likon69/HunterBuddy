@@ -7,12 +7,12 @@ import java.util.Map;
 import java.util.UUID;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.systems.friends.Friends;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.client.util.DefaultSkinHelper;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.SkinTextures;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.PlayerSkin;
 
 public final class PlayerTracker {
     private static final long GHOST_MS = 10_000L;
@@ -25,16 +25,16 @@ public final class PlayerTracker {
     }
 
     public void update(boolean includeFriends, long now) {
-        MinecraftClient mc = MeteorClient.mc;
-        if (mc.player == null || mc.world == null) {
+        Minecraft mc = MeteorClient.mc;
+        if (mc.player == null || mc.level == null) {
             tracks.clear();
             return;
         }
-        for (PlayerEntity player : mc.world.getPlayers()) {
-            if (player.getUuid().equals(mc.player.getUuid())) continue;
+        for (Player player : mc.level.players()) {
+            if (player.getUUID().equals(mc.player.getUUID())) continue;
             if (!includeFriends && Friends.get().isFriend(player)) continue;
-            tracks.computeIfAbsent(player.getUuid(), uuid -> new PlayerTrack())
-                .observe(player, skin(mc, player.getUuid()), mc.player.distanceTo(player), now);
+            tracks.computeIfAbsent(player.getUUID(), uuid -> new PlayerTrack())
+                .observe(player, skin(mc, player.getUUID()), mc.player.distanceTo(player), now);
         }
         tracks.values().removeIf(track -> now - track.lastSeenAt() > GHOST_MS);
     }
@@ -59,9 +59,9 @@ public final class PlayerTracker {
         return count;
     }
 
-    private static SkinTextures skin(MinecraftClient mc, UUID uuid) {
-        ClientPlayNetworkHandler handler = mc.getNetworkHandler();
-        PlayerListEntry entry = handler == null ? null : handler.getPlayerListEntry(uuid);
-        return entry == null ? DefaultSkinHelper.getSkinTextures(uuid) : entry.getSkinTextures();
+    private static PlayerSkin skin(Minecraft mc, UUID uuid) {
+        ClientPacketListener handler = mc.getConnection();
+        PlayerInfo entry = handler == null ? null : handler.getPlayerInfo(uuid);
+        return entry == null ? DefaultPlayerSkin.get(uuid) : entry.getSkin();
     }
 }

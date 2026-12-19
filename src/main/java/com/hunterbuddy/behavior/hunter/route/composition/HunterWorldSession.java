@@ -2,11 +2,11 @@ package com.hunterbuddy.behavior.hunter.route.composition;
 
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.function.BooleanSupplier;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.WorldSavePath;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.storage.LevelResource;
 
 public final class HunterWorldSession {
-    private final MinecraftClient client;
+    private final Minecraft client;
     private String server = "";
     private HunterDimension dimension;
     private int worldId;
@@ -14,25 +14,25 @@ public final class HunterWorldSession {
     private int session;
     private final HunterArrivals arrivals = new HunterArrivals();
 
-    public HunterWorldSession(MinecraftClient client) { this.client = client; }
+    public HunterWorldSession(Minecraft client) { this.client = client; }
 
     public Binding bind() {
-        if (client.world == null || client.player == null || client.getNetworkHandler() == null) {
+        if (client.level == null || client.player == null || client.getConnection() == null) {
             return new Binding(State.UNAVAILABLE, server, server, null, 0, connectionId, false);
         }
-        HunterDimension next = HunterDimension.from(client.world.getRegistryKey().getValue().toString());
+        HunterDimension next = HunterDimension.from(client.level.dimension().identifier().toString());
         if (next == null) return new Binding(State.UNSUPPORTED, server, server, null, 0, connectionId, false);
-        int nextWorld = System.identityHashCode(client.world);
-        int nextConnection = System.identityHashCode(client.getNetworkHandler().getConnection());
+        int nextWorld = System.identityHashCode(client.level);
+        int nextConnection = System.identityHashCode(client.getConnection().getConnection());
         if (nextWorld == worldId && nextConnection == connectionId) {
             return new Binding(State.UNCHANGED, server, server, dimension, worldId, connectionId, false);
         }
         return new Binding(State.CHANGED, server, serverOf(client), next, nextWorld, nextConnection, nextConnection != connectionId);
     }
 
-    public static String serverOf(MinecraftClient client) {
-        return client.getCurrentServerEntry() != null ? client.getCurrentServerEntry().address
-            : client.getServer() == null ? "local" : client.getServer().getSavePath(WorldSavePath.ROOT).toAbsolutePath().normalize().toString();
+    public static String serverOf(Minecraft client) {
+        return client.getCurrentServer() != null ? client.getCurrentServer().ip
+            : client.getSingleplayerServer() == null ? "local" : client.getSingleplayerServer().getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize().toString();
     }
 
     public void apply(Binding binding) {

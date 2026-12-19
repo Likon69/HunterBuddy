@@ -20,8 +20,8 @@ import meteordevelopment.meteorclient.systems.hud.HudElementInfo;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.resources.Identifier;
 
 public class MessengerBubbleHud extends HudElement {
     public static final HudElementInfo<MessengerBubbleHud> INFO = new HudElementInfo<>(
@@ -37,7 +37,7 @@ public class MessengerBubbleHud extends HudElement {
     private static final long DRAWN_WINDOW_MS = 250L;
     private static final double RIPPLE_DELAY = 0.28;
     private static final double WOBBLE_AMPLITUDE = 0.07;
-    private static final Identifier GLOW = Identifier.of("hunterbuddy", "textures/radar/glow.png");
+    private static final Identifier GLOW = Identifier.fromNamespaceAndPath("hunterbuddy", "textures/radar/glow.png");
 
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
     private final SettingGroup sgColors = settings.createGroup("Colors");
@@ -166,7 +166,7 @@ public class MessengerBubbleHud extends HudElement {
     public void render(HudRenderer renderer) {
         Messenger messenger = Messenger.get();
         boolean live = messenger != null && messenger.isActive();
-        boolean chatOpen = MeteorClient.mc.currentScreen instanceof ChatScreen;
+        boolean chatOpen = MeteorClient.mc.screen instanceof ChatScreen;
 
         if (!live && !HudEditing.active()) {
             setSize(0.0, 0.0);

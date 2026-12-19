@@ -14,7 +14,7 @@ import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.List;
 import java.util.function.Supplier;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 final class HunterMapActions implements HunterMapActionEntries.Actions {
     private static final int MAX_FORGET_REGIONS = HunterMapForgetting.MAX_REGIONS;
@@ -163,8 +163,8 @@ final class HunterMapActions implements HunterMapActionEntries.Actions {
             return;
         }
         confirmations.clearCross();
-        var player = MinecraftClient.getInstance().player;
-        HunterDimension bot = HunterDimension.from(MinecraftClient.getInstance().world.getRegistryKey().getValue().toString());
+        var player = Minecraft.getInstance().player;
+        HunterDimension bot = HunterDimension.from(Minecraft.getInstance().level.dimension().identifier().toString());
         HunterCrossLookHere.Placed placed = HunterCrossLookHere.at(bot, player.getBlockX() >> 4, player.getBlockZ() >> 4,
             HunterMapTrail.of(server, bot));
         if (placed.order() == null) HunterMapOrders.refuse(server, "cross here and look: refused: " + placed.refusal());
@@ -191,7 +191,7 @@ final class HunterMapActions implements HunterMapActionEntries.Actions {
             return;
         }
         confirmations.confirmCopy();
-        MinecraftClient.getInstance().keyboard.setClipboard(target.blockX() + " " + target.blockZ());
+        Minecraft.getInstance().keyboardHandler.setClipboard(target.blockX() + " " + target.blockZ());
     }
 
 }

@@ -3,7 +3,7 @@ package com.hunterbuddy.modules.caveair;
 import java.util.Collection;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.level.ChunkPos;
 
 final class ResultCache {
     private final Map<Long, ChunkResult> results = new ConcurrentHashMap<>();

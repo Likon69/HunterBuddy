@@ -14,7 +14,7 @@ import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.List;
 import java.util.Locale;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterNoteTargetRecheck extends Action {
     private final HunterCheckContext check;

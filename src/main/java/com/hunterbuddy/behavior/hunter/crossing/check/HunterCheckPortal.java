@@ -4,7 +4,7 @@ import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalShape;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalSite;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterCheckPortal {
     private final List<BlockPos> placed = new ArrayList<>();

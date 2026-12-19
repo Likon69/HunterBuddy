@@ -8,8 +8,8 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.farmer.zones.FarmerZone;
 import com.hunterbuddy.behavior.farmer.logistics.LogisticsFacts;
 import com.hunterbuddy.behavior.mc.world.MineGeometry;
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.farmer.survey.SiteArrival;
-import net.minecraft.util.math.BlockPos;
 
 public final class InitializeMineSite extends Node {
     private final MineSiteContext mine;
@@ -43,15 +43,15 @@ public final class InitializeMineSite extends Node {
                 return fail(FailureCode.REFUSED, "MineSiteTree requires a site verified inside the current zone");
             }
             if (!MineGeometry.standing(mine.world(), mine.world().feet()) || !mine.inside(mine.world().feet())
-                || !MineGeometry.clear(mine.world(), mine.world().feet().up(2))) {
+                || !MineGeometry.clear(mine.world(), mine.world().feet().above(2))) {
                 return fail(FailureCode.UNREACHABLE, "mining entrance needs a supported position with headroom inside the zone");
             }
             mine.restoreFacts(new MineSiteFacts());
             mine.facts().captureEntrance(mine);
-            mine.protectSupport(mine.world().feet().down());
+            mine.protectSupport(mine.world().feet().below());
             if (SiteArrival.belongsTo(saved, mine.site(), mine.profile(), mine.world()) && saved.exited()
                 && saved.entrance() == mine.facts().entrance() && saved.stairs().stream()
-                    .map(BlockPos::fromLong).allMatch(point -> MineGeometry.standing(mine.world(), point))) {
+                    .map(BlockPos::of).allMatch(point -> MineGeometry.standing(mine.world(), point))) {
                 mine.facts().restoreAccess(saved);
             }
             mine.save(ctx, "mine-site entrance=" + mine.world().feet().toShortString());
@@ -62,11 +62,11 @@ public final class InitializeMineSite extends Node {
         if (resume && mine.facts().pending() != null) mine.facts().noteReceiptVersion(mine.outputs().inventory().playerVersion() - 1);
         mine.work().clearBlocks();
         if (resume && saved.blocks() != null && !saved.blocks().isEmpty()) {
-            for (Long position : saved.blocks()) mine.work().discoverBlock(BlockPos.fromLong(position));
-        } else if (mine.site().blocks() != null) for (Long position : mine.site().blocks()) mine.work().discoverBlock(BlockPos.fromLong(position));
+            for (Long position : saved.blocks()) mine.work().discoverBlock(BlockPos.of(position));
+        } else if (mine.site().blocks() != null) for (Long position : mine.site().blocks()) mine.work().discoverBlock(BlockPos.of(position));
         if (mine.facts().stairs().isEmpty()) mine.facts().addStair(mine.facts().entrance());
         if (mine.facts().pending() != null) {
-            BlockPos pending = BlockPos.fromLong(mine.facts().pending());
+            BlockPos pending = BlockPos.of(mine.facts().pending());
             if (!mine.facts().broken() && mine.world().loaded(pending) && !mine.outputs().mining().confirmed(pending)) {
                 if (mine.world().cleared(pending)) {
                     mine.work().removeBlock(pending);

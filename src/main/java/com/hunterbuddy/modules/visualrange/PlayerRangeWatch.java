@@ -3,10 +3,9 @@ package com.hunterbuddy.modules.visualrange;
 import com.hunterbuddy.util.HuntFeed;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.systems.friends.Friends;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Player;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -35,8 +34,8 @@ public final class PlayerRangeWatch {
     }
 
     public void tick() {
-        Map<UUID, PlayerEntity> present = presentPlayers();
-        for (Map.Entry<UUID, PlayerEntity> entry : present.entrySet()) {
+        Map<UUID, Player> present = presentPlayers();
+        for (Map.Entry<UUID, Player> entry : present.entrySet()) {
             if (!tracked.contains(entry.getKey()) && isReportable(entry.getValue().getGameProfile().name())) {
                 announceEntry(entry.getValue());
             }
@@ -48,12 +47,12 @@ public final class PlayerRangeWatch {
         tracked.addAll(present.keySet());
     }
 
-    private Map<UUID, PlayerEntity> presentPlayers() {
-        Map<UUID, PlayerEntity> present = new LinkedHashMap<>();
-        for (PlayerEntity player : MeteorClient.mc.world.getPlayers()) {
+    private Map<UUID, Player> presentPlayers() {
+        Map<UUID, Player> present = new LinkedHashMap<>();
+        for (Player player : MeteorClient.mc.level.players()) {
             if (PlayerIdentity.isSelf(player)) continue;
-            present.put(player.getUuid(), player);
-            names.put(player.getUuid(), player.getGameProfile().name());
+            present.put(player.getUUID(), player);
+            names.put(player.getUUID(), player.getGameProfile().name());
         }
         return present;
     }
@@ -62,9 +61,9 @@ public final class PlayerRangeWatch {
         return !settings.ignoreFriends.get() || Friends.get().get(name) == null;
     }
 
-    private void announceEntry(PlayerEntity player) {
+    private void announceEntry(Player player) {
         String name = player.getGameProfile().name();
-        BlockPos position = player.getBlockPos();
+        BlockPos position = player.blockPosition();
         boolean withGear = settings.playerEquipment.get();
         String gear = withGear ? PlayerEquipment.describe(player) : "";
         String tags = withGear ? PlayerEquipment.tags(player) : "";
@@ -101,7 +100,7 @@ public final class PlayerRangeWatch {
     }
 
     private String departedName(UUID id) {
-        PlayerListEntry entry = MeteorClient.mc.getNetworkHandler().getPlayerListEntry(id);
+        PlayerInfo entry = MeteorClient.mc.getConnection().getPlayerInfo(id);
         if (entry != null) return entry.getProfile().name();
         return names.getOrDefault(id, id.toString());
     }

@@ -1,14 +1,14 @@
 package com.hunterbuddy.pet;
 
-import net.minecraft.client.sound.AbstractSoundInstance;
-import net.minecraft.client.sound.SoundInstance;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvent;
+import net.minecraft.client.resources.sounds.AbstractSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
 
 final class PetSfxVoice extends AbstractSoundInstance {
     PetSfxVoice(SoundEvent event) {
-        super(event, SoundCategory.UI, SoundInstance.createRandom());
-        attenuationType = AttenuationType.NONE;
+        super(event, SoundSource.UI, SoundInstance.createUnseededRandom());
+        attenuation = Attenuation.NONE;
         relative = true;
     }
 

@@ -1,6 +1,6 @@
 package com.hunterbuddy.util;
 
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Where {@code ElytraWingTipCaptureMixin} leaves the local player's real wingtip positions for
@@ -13,8 +13,8 @@ public final class WingTipTracker {
      * elytra model's cuboid ({@code ElytraEntityModel.getTexturedModelData()}: a 10x20x2 (in 1/16-block
      * units) plate per wing).
      */
-    public static final Vec3d LEFT_LOCAL_TIP = new Vec3d(-11.0 / 16.0, 21.0 / 16.0, 3.0 / 16.0);
-    public static final Vec3d RIGHT_LOCAL_TIP = new Vec3d(11.0 / 16.0, 21.0 / 16.0, 3.0 / 16.0);
+    public static final Vec3 LEFT_LOCAL_TIP = new Vec3(-11.0 / 16.0, 21.0 / 16.0, 3.0 / 16.0);
+    public static final Vec3 RIGHT_LOCAL_TIP = new Vec3(11.0 / 16.0, 21.0 / 16.0, 3.0 / 16.0);
 
     /**
      * How long a capture stays trusted before {@link com.hunterbuddy.modules.FlightTrail} falls back to its
@@ -24,21 +24,21 @@ public final class WingTipTracker {
      */
     public static final long FRESH_MS = 150L;
 
-    public static volatile Vec3d leftWorld;
-    public static volatile Vec3d rightWorld;
-    public static volatile Vec3d leftBody;
-    public static volatile Vec3d rightBody;
+    public static volatile Vec3 leftWorld;
+    public static volatile Vec3 rightWorld;
+    public static volatile Vec3 leftBody;
+    public static volatile Vec3 rightBody;
     private static volatile long leftCapturedAt;
     private static volatile long rightCapturedAt;
 
     private WingTipTracker() {}
 
-    public static void captureLeft(Vec3d world, long now) {
+    public static void captureLeft(Vec3 world, long now) {
         leftWorld = world;
         leftCapturedAt = now;
     }
 
-    public static void captureRight(Vec3d world, long now) {
+    public static void captureRight(Vec3 world, long now) {
         rightWorld = world;
         rightCapturedAt = now;
     }
@@ -51,7 +51,7 @@ public final class WingTipTracker {
         return rightWorld != null && now - rightCapturedAt < FRESH_MS;
     }
 
-    public static void captureBody(Vec3d left, Vec3d right) {
+    public static void captureBody(Vec3 left, Vec3 right) {
         leftBody = left;
         rightBody = right;
     }
@@ -64,25 +64,25 @@ public final class WingTipTracker {
         return glidingProgress * (-90.0F - pitch);
     }
 
-    public static Vec3d toBody(Vec3d offset, float bodyYaw, float glideAngle) {
+    public static Vec3 toBody(Vec3 offset, float bodyYaw, float glideAngle) {
         return rotateX(rotateY(offset, -(180.0 - bodyYaw)), -glideAngle);
     }
 
-    public static Vec3d toWorld(Vec3d body, float bodyYaw, float glideAngle) {
+    public static Vec3 toWorld(Vec3 body, float bodyYaw, float glideAngle) {
         return rotateY(rotateX(body, glideAngle), 180.0 - bodyYaw);
     }
 
-    private static Vec3d rotateX(Vec3d v, double degrees) {
+    private static Vec3 rotateX(Vec3 v, double degrees) {
         double rad = Math.toRadians(degrees);
         double cos = Math.cos(rad);
         double sin = Math.sin(rad);
-        return new Vec3d(v.x, cos * v.y - sin * v.z, sin * v.y + cos * v.z);
+        return new Vec3(v.x, cos * v.y - sin * v.z, sin * v.y + cos * v.z);
     }
 
-    private static Vec3d rotateY(Vec3d v, double degrees) {
+    private static Vec3 rotateY(Vec3 v, double degrees) {
         double rad = Math.toRadians(degrees);
         double cos = Math.cos(rad);
         double sin = Math.sin(rad);
-        return new Vec3d(cos * v.x + sin * v.z, v.y, -sin * v.x + cos * v.z);
+        return new Vec3(cos * v.x + sin * v.z, v.y, -sin * v.x + cos * v.z);
     }
 }

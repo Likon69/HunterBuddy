@@ -1,8 +1,7 @@
 package com.hunterbuddy.modules.stash;
 
-import net.minecraft.util.math.BlockPos;
-
 import java.util.List;
+import net.minecraft.core.BlockPos;
 
 public final class PackingTest {
     private final StashFilterSettings settings;
@@ -25,7 +24,7 @@ public final class PackingTest {
         long radius = settings.packRadius.get();
         int count = 0;
         for (BlockPos other : containers) {
-            if (center.getSquaredDistance(other) <= radius * radius) count++;
+            if (center.distSqr(other) <= radius * radius) count++;
         }
         return count;
     }

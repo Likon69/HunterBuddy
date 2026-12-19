@@ -7,7 +7,7 @@ import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class RepositionForMining extends Node {
     private final MineSiteContext mine;
@@ -33,7 +33,7 @@ public final class RepositionForMining extends Node {
     @Override
     protected NodeResult onTick(TickContext ctx) {
         boolean confirmed = mine.world().cleared(point) && mine.outputs().mining().confirmed(point);
-        if (!confirmed && (mine.world().feet().getSquaredDistance(stand) > 4 || point.equals(mine.world().feet().down()))) {
+        if (!confirmed && (mine.world().feet().distSqr(stand) > 4 || point.equals(mine.world().feet().below()))) {
             mining.halt(ctx, ExitReason.PREEMPTED);
             NodeResult result = travel.execute(ctx);
             if (!(result instanceof Success)) return result;

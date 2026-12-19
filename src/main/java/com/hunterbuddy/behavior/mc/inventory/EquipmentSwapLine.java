@@ -1,8 +1,8 @@
 package com.hunterbuddy.behavior.mc.inventory;
 
 import com.hunterbuddy.HunterBuddyAddon;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.ItemStack;
 
 public final class EquipmentSwapLine {
     private EquipmentSwapLine() {}
@@ -13,6 +13,6 @@ public final class EquipmentSwapLine {
     }
 
     private static String name(ItemStack stack) {
-        return Registries.ITEM.getId(stack.getItem()).getPath();
+        return BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
     }
 }

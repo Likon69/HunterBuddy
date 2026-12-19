@@ -4,12 +4,12 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.World;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 final class ChunkScanner {
     private static final int CHUNK_SIZE = 16;
@@ -26,17 +26,17 @@ final class ChunkScanner {
         this.clusterFinder = new PortalClusterFinder(options);
     }
 
-    ChunkResult scan(World world, WorldChunk chunk) {
+    ChunkResult scan(Level world, LevelChunk chunk) {
         Sweep sweep = new Sweep(world, chunk);
         for (int dx = 0; dx < CHUNK_SIZE; dx++) {
             for (int dz = 0; dz < CHUNK_SIZE; dz++) {
-                sweep.column(chunk.getPos().getStartX() + dx, chunk.getPos().getStartZ() + dz);
+                sweep.column(chunk.getPos().getMinBlockX() + dx, chunk.getPos().getMinBlockZ() + dz);
             }
         }
         return toResult(chunk, sweep);
     }
 
-    private ChunkResult toResult(WorldChunk chunk, Sweep sweep) {
+    private ChunkResult toResult(LevelChunk chunk, Sweep sweep) {
         List<CellBox> portals = clusterFinder.find(sweep.disturbances);
         List<CellBox> boxes = mesher.mesh(sweep.caveAir);
         return new ChunkResult(chunk.getPos().x, chunk.getPos().z, portals, boxes, sweep.enclosedAir);
@@ -46,16 +46,16 @@ final class ChunkScanner {
         final Set<BlockPos> disturbances = new HashSet<>();
         final List<BlockPos> caveAir = new ArrayList<>();
         final List<BlockPos> enclosedAir = new ArrayList<>();
-        private final World world;
-        private final WorldChunk chunk;
+        private final Level world;
+        private final LevelChunk chunk;
         private final int bottom;
         private final int top;
 
-        Sweep(World world, WorldChunk chunk) {
+        Sweep(Level world, LevelChunk chunk) {
             this.world = world;
             this.chunk = chunk;
-            this.bottom = Math.max(options.minY.get(), world.getBottomY());
-            this.top = Math.min(options.maxY.get(), world.getTopYInclusive());
+            this.bottom = Math.max(options.minY.get(), world.getMinY());
+            this.top = Math.min(options.maxY.get(), world.getMaxY());
         }
 
         void column(int x, int z) {
@@ -66,9 +66,9 @@ final class ChunkScanner {
 
         private void visit(BlockPos pos) {
             BlockState state = chunk.getBlockState(pos);
-            if (state.isOf(Blocks.CAVE_AIR) && options.showAllCaveAir.get()) {
+            if (state.is(Blocks.CAVE_AIR) && options.showAllCaveAir.get()) {
                 caveAir.add(pos);
-            } else if (state.isOf(Blocks.AIR)) {
+            } else if (state.is(Blocks.AIR)) {
                 classifyAir(pos);
             }
         }
@@ -85,7 +85,7 @@ final class ChunkScanner {
         private int countCaveAirNeighbours(BlockPos pos) {
             int count = 0;
             for (Direction direction : Direction.values()) {
-                if (isCaveAir(pos.offset(direction))) {
+                if (isCaveAir(pos.relative(direction))) {
                     count++;
                 }
             }
@@ -94,14 +94,14 @@ final class ChunkScanner {
 
         private boolean isEnclosedByCaveAir(BlockPos pos) {
             for (Direction[] pair : OPPOSITE_PAIRS) {
-                if (isCaveAir(pos.offset(pair[0])) && isCaveAir(pos.offset(pair[1]))) return true;
+                if (isCaveAir(pos.relative(pair[0])) && isCaveAir(pos.relative(pair[1]))) return true;
             }
             return false;
         }
 
         private boolean isCaveAir(BlockPos pos) {
             try {
-                return world.getBlockState(pos).isOf(Blocks.CAVE_AIR);
+                return world.getBlockState(pos).is(Blocks.CAVE_AIR);
             } catch (RuntimeException e) {
                 return false;
             }

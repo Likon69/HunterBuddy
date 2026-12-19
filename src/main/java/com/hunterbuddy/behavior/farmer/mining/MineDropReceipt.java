@@ -3,12 +3,11 @@ package com.hunterbuddy.behavior.farmer.mining;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 import com.hunterbuddy.behavior.mc.world.MineGeometry;
 
 public final class MineDropReceipt {
@@ -23,14 +22,14 @@ public final class MineDropReceipt {
 
     public void begin() {
         mine.facts().beginReceipt(this::inventory, () -> mine.outputs().inventory().playerVersion());
-        for (ItemEntity entity : nearby(3)) mine.facts().noteExistingEntity(entityKey(entity), entity.getStack().getCount());
+        for (ItemEntity entity : nearby(3)) mine.facts().noteExistingEntity(entityKey(entity), entity.getItem().getCount());
     }
 
     public boolean observe() {
         Map<String, Integer> visible = new HashMap<>();
         for (ItemEntity entity : nearby(3)) {
-            int added = entity.getStack().getCount() - mine.facts().entities().getOrDefault(entityKey(entity), 0);
-            if (added > 0) visible.merge(id(entity.getStack()), added, Integer::sum);
+            int added = entity.getItem().getCount() - mine.facts().entities().getOrDefault(entityKey(entity), 0);
+            if (added > 0) visible.merge(id(entity.getItem()), added, Integer::sum);
         }
         Map<String, Integer> carried = inventory();
         if (mine.outputs().inventory().playerVersion() > mine.facts().receiptVersion()) {
@@ -61,7 +60,7 @@ public final class MineDropReceipt {
 
     public boolean collected() {
         observe();
-        if (mine.facts().drops().isEmpty() || nearby(8).stream().anyMatch(e -> accepts(e.getStack()))) return false;
+        if (mine.facts().drops().isEmpty() || nearby(8).stream().anyMatch(e -> accepts(e.getItem()))) return false;
         for (String item : mine.facts().drops()) {
             int needed = mine.facts().before().getOrDefault(item, 0) + mine.facts().dropCounts().getOrDefault(item, 1);
             if (mine.outputs().inventory().confirmedCount(stack -> id(stack).equals(item)) < needed
@@ -80,10 +79,10 @@ public final class MineDropReceipt {
         for (int x = -1; x <= 1; x++) {
             for (int z = -1; z <= 1; z++) {
                 for (int y = -1; y <= 1; y++) {
-                    BlockPos feet = item.add(x, y, z);
+                    BlockPos feet = item.offset(x, y, z);
                     if (!mine.inside(feet) || !(MineGeometry.standing(mine.world(), feet)
                         || MineGeometry.swimmable(mine.world(), feet))) continue;
-                    double cost = feet.getSquaredDistance(item) * 16 + feet.getSquaredDistance(mine.world().feet());
+                    double cost = feet.distSqr(item) * 16 + feet.distSqr(mine.world().feet());
                     if (cost < score) {
                         score = cost;
                         best = feet;
@@ -95,23 +94,23 @@ public final class MineDropReceipt {
     }
 
     private List<ItemEntity> nearby(int radius) {
-        return mine.world().client().world.getEntitiesByClass(ItemEntity.class, new Box(origin).expand(radius), ItemEntity::isAlive);
+        return mine.world().client().level.getEntitiesOfClass(ItemEntity.class, new AABB(origin).inflate(radius), ItemEntity::isAlive);
     }
 
     private Map<String, Integer> inventory() {
         Map<String, Integer> result = new HashMap<>();
         for (int slot = 0; slot < 36; slot++) {
-            ItemStack stack = mine.world().client().player.getInventory().getStack(slot);
+            ItemStack stack = mine.world().client().player.getInventory().getItem(slot);
             if (!stack.isEmpty()) result.merge(id(stack), stack.getCount(), Integer::sum);
         }
         return result;
     }
 
     private String id(ItemStack stack) {
-        return Registries.ITEM.getId(stack.getItem()).toString();
+        return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
     }
 
     private String entityKey(ItemEntity entity) {
-        return entity.getUuidAsString() + "/" + id(entity.getStack());
+        return entity.getStringUUID() + "/" + id(entity.getItem());
     }
 }

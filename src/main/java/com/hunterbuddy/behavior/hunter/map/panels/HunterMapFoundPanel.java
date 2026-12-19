@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public final class HunterMapFoundPanel implements HunterMapSidePanel {
     private record Near(HunterAtlas atlas, long revision, int hidden, Set<String> zone) {}
@@ -57,8 +57,8 @@ public final class HunterMapFoundPanel implements HunterMapSidePanel {
 
     @Override
     public List<HunterMapPanelRow> rows() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        boolean here = client.player != null && client.world != null && HunterDimension.from(client.world.getRegistryKey().getValue().toString()) == dimension.get();
+        Minecraft client = Minecraft.getInstance();
+        boolean here = client.player != null && client.level != null && HunterDimension.from(client.level.dimension().identifier().toString()) == dimension.get();
         double[] player = here ? new double[] {client.player.getX(), client.player.getZ()} : null;
         long cell = here ? HunterCell.key((int) Math.floor(player[0] / BLOCKS_PER_CHUNK), (int) Math.floor(player[1] / BLOCKS_PER_CHUNK)) : Long.MIN_VALUE;
         HunterAtlas current = atlas.get();

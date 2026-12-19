@@ -11,11 +11,11 @@ import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.behavior.resource.SlotIntent;
 import com.hunterbuddy.util.GliderSwap;
-import net.minecraft.component.EnchantmentEffectComponentTypes;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Hand;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 public final class FlightEquipmentSwap extends Action {
     private final ItemStack expected;
@@ -49,19 +49,19 @@ public final class FlightEquipmentSwap extends Action {
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
-        ItemStack worn = world.client().player.getEquippedStack(EquipmentSlot.CHEST);
-        if (!emitted && ItemStack.areEqual(worn, expected)) return Success.INSTANCE;
+        ItemStack worn = world.client().player.getItemBySlot(EquipmentSlot.CHEST);
+        if (!emitted && ItemStack.matches(worn, expected)) return Success.INSTANCE;
         if (resumed && !worn.isEmpty()) {
             ItemStack comparable = worn.copy();
-            if (expected.isDamageable()) comparable.setDamage(expected.getDamage());
-            if (ItemStack.areEqual(comparable, expected) && outputs.inventory().confirmedChest(worn)) return Success.INSTANCE;
+            if (expected.isDamageableItem()) comparable.setDamageValue(expected.getDamageValue());
+            if (ItemStack.matches(comparable, expected) && outputs.inventory().confirmedChest(worn)) return Success.INSTANCE;
         }
         if (emitted) {
             if (worn.isEmpty()) return new Running("waiting for server chest contents");
             ItemStack comparable = worn.copy();
-            if (expected.isDamageable()) comparable.setDamage(expected.getDamage());
-            if (ItemStack.areEqual(comparable, expected) && worn.getDamage() >= expected.getDamage()
-                && (resumed || worn.getDamage() <= expected.getDamage() + 4) && outputs.inventory().playerVersion() > version
+            if (expected.isDamageableItem()) comparable.setDamageValue(expected.getDamageValue());
+            if (ItemStack.matches(comparable, expected) && worn.getDamageValue() >= expected.getDamageValue()
+                && (resumed || worn.getDamageValue() <= expected.getDamageValue() + 4) && outputs.inventory().playerVersion() > version
                 && outputs.inventory().confirmedChest(worn)) {
                 ctx.checkpoint(ctx.owner());
                 return Success.INSTANCE;
@@ -70,10 +70,10 @@ public final class FlightEquipmentSwap extends Action {
         }
         if (expected.getCount() != 1) return fail(FailureCode.MISSING_ITEM, "single wearable item required; nothing may be dropped");
         if (!world.client().player.isCreative()
-            && EnchantmentHelper.hasAnyEnchantmentsWith(worn, EnchantmentEffectComponentTypes.PREVENT_ARMOR_CHANGE)) {
+            && EnchantmentHelper.has(worn, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE)) {
             return fail(FailureCode.MISSING_ITEM, "chest equipment cannot be exchanged because of Curse of Binding");
         }
-        int slot = world.findSlot(stack -> ItemStack.areEqual(stack, expected));
+        int slot = world.findSlot(stack -> ItemStack.matches(stack, expected));
         if (slot < 0) return fail(FailureCode.MISSING_ITEM, "identified wearable left the hotbar");
         outputs.slot(ctx.owner(), new SlotIntent(slot, true));
         if (ctx.sensors().selectedSlot() != slot || ctx.sensors().serverSlot() != slot || !outputs.slotSettled(slot)) {
@@ -83,7 +83,7 @@ public final class FlightEquipmentSwap extends Action {
         outputs.inventory().observePlayer();
         version = outputs.inventory().playerVersion();
         EquipmentSwapLine.write(by, worn, expected);
-        GliderSwap.swapSilently(Hand.MAIN_HAND);
+        GliderSwap.swapSilently(InteractionHand.MAIN_HAND);
         emitted = true;
         return new Running("confirming wearable use");
     }

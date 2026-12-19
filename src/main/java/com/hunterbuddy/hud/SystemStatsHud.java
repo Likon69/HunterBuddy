@@ -77,7 +77,7 @@ public final class SystemStatsHud extends HudElement {
 
     @Override
     public void tick(HudRenderer renderer) {
-        if ((showRam.get() || showCpu.get()) && MeteorClient.mc.player != null && MeteorClient.mc.world != null) {
+        if ((showRam.get() || showCpu.get()) && MeteorClient.mc.player != null && MeteorClient.mc.level != null) {
             sampler.refresh(System.nanoTime());
         }
     }
@@ -85,7 +85,7 @@ public final class SystemStatsHud extends HudElement {
     @Override
     public void render(HudRenderer renderer) {
         int rows = (showRam.get() ? 1 : 0) + (showCpu.get() ? 1 : 0);
-        boolean live = MeteorClient.mc.player != null && MeteorClient.mc.world != null;
+        boolean live = MeteorClient.mc.player != null && MeteorClient.mc.level != null;
         if (rows == 0 || !live && !HudEditing.active()) {
             setSize(0, 0);
             return;

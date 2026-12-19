@@ -13,12 +13,12 @@ import com.hunterbuddy.behavior.hunter.flight.travel.HunterMovement;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPathResult;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
-import net.minecraft.util.math.BlockPos;
 import com.hunterbuddy.behavior.hunter.spatial.ChunkEra;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.trail.following.HunterViewEnd;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterTrailMap;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterSegment;
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontier;
 
 public final class HunterTransitToFrontier extends Action {

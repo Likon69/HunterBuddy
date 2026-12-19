@@ -4,7 +4,7 @@ import java.util.Objects;
 import meteordevelopment.meteorclient.gui.utils.SettingsWidgetFactory;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WButton;
 import meteordevelopment.meteorclient.settings.Setting;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.CompoundTag;
 
 public final class ButtonSetting extends Setting<Boolean> {
     static {
@@ -31,8 +31,8 @@ public final class ButtonSetting extends Setting<Boolean> {
     protected boolean isValueValid(Boolean value) { return true; }
 
     @Override
-    protected NbtCompound save(NbtCompound tag) { return tag; }
+    protected CompoundTag save(CompoundTag tag) { return tag; }
 
     @Override
-    protected Boolean load(NbtCompound tag) { return false; }
+    protected Boolean load(CompoundTag tag) { return false; }
 }

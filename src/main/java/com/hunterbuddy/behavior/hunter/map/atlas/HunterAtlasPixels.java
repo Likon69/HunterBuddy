@@ -5,16 +5,16 @@ import com.hunterbuddy.behavior.hunter.trail.navigation.HunterHighways;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
 
 final class HunterAtlasPixels implements HunterAtlasCanvas.Surface {
-    private final DrawContext context;
-    private final TextRenderer text;
+    private final GuiGraphics context;
+    private final Font text;
     private final HunterAtlasData.Bounds screen;
     private final HunterAtlasTerrainTexture terrain;
 
-    HunterAtlasPixels(DrawContext context, TextRenderer text, HunterAtlasData.Bounds screen, HunterAtlasTerrainTexture terrain) {
+    HunterAtlasPixels(GuiGraphics context, Font text, HunterAtlasData.Bounds screen, HunterAtlasTerrainTexture terrain) {
         this.context = context;
         this.text = text;
         this.screen = screen;
@@ -42,7 +42,7 @@ final class HunterAtlasPixels implements HunterAtlasCanvas.Surface {
     @Override
     public void area(double x, double y, double width, double height, double rotation, int color) {
         if (context == null) return;
-        var matrices = context.getMatrices();
+        var matrices = context.pose();
         matrices.pushMatrix();
         try {
             matrices.translate((float) x, (float) y);

@@ -1,7 +1,7 @@
 package com.hunterbuddy.render;
 
-import net.minecraft.client.render.Frustum;
-import net.minecraft.util.math.Box;
+import net.minecraft.client.renderer.culling.Frustum;
+import net.minecraft.world.phys.AABB;
 
 public final class ImageFrustum {
     private static Frustum current;
@@ -10,7 +10,7 @@ public final class ImageFrustum {
 
     public static void capture(Frustum frustum) { current = frustum; }
 
-    public static boolean visible(Box box) {
+    public static boolean visible(AABB box) {
         Frustum frustum = current;
         return frustum == null || frustum.isVisible(box);
     }

@@ -6,7 +6,7 @@ import com.hunterbuddy.behavior.core.runtime.Action;
 import com.hunterbuddy.behavior.core.runtime.Key;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import java.util.function.Function;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class HunterRetargetMine extends Action {
     private final Key<BlockPos> key;

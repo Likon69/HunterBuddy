@@ -104,7 +104,7 @@ public final class HunterMinimapHud extends HudElement {
     }
 
     public static void zoom(int amount) {
-        if (MeteorClient.mc.currentScreen != null) return;
+        if (MeteorClient.mc.screen != null) return;
         show();
         for (HudElement element : Hud.get()) if (element instanceof HunterMinimapHud panel) {
             panel.mapRadius.set(Math.clamp(panel.mapRadius.get() + amount, MIN_RADIUS, MAX_RADIUS));
@@ -217,7 +217,7 @@ public final class HunterMinimapHud extends HudElement {
     }
 
     private static HunterDimension currentDimension() {
-        return MeteorClient.mc.world == null ? null : HunterDimension.from(MeteorClient.mc.world.getRegistryKey().getValue().toString());
+        return MeteorClient.mc.level == null ? null : HunterDimension.from(MeteorClient.mc.level.dimension().identifier().toString());
     }
 
     private HunterGroundPoint player() {
@@ -225,7 +225,7 @@ public final class HunterMinimapHud extends HudElement {
             : new HunterGroundPoint(MeteorClient.mc.player.getX() / BLOCKS_PER_CHUNK, MeteorClient.mc.player.getZ() / BLOCKS_PER_CHUNK);
     }
 
-    private float yaw() { return MeteorClient.mc.player == null ? 0 : MeteorClient.mc.player.getYaw(); }
+    private float yaw() { return MeteorClient.mc.player == null ? 0 : MeteorClient.mc.player.getYRot(); }
 
     private HunterMinimapDirection.Orientation orientation() { return mapRotate.get() ? HunterMinimapDirection.Orientation.HEADING_UP : HunterMinimapDirection.Orientation.NORTH_UP; }
 

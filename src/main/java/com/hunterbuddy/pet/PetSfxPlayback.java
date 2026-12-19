@@ -2,7 +2,7 @@ package com.hunterbuddy.pet;
 
 import java.util.Random;
 import meteordevelopment.meteorclient.MeteorClient;
-import net.minecraft.client.sound.SoundSystem;
+import net.minecraft.client.sounds.SoundEngine;
 
 public final class PetSfxPlayback implements PetSfx.Backend {
     private final Random random = new Random();
@@ -11,7 +11,7 @@ public final class PetSfxPlayback implements PetSfx.Backend {
 
     @Override
     public boolean active(int slot) {
-        return playing[slot] != null && MeteorClient.mc.getSoundManager().isPlaying(playing[slot]);
+        return playing[slot] != null && MeteorClient.mc.getSoundManager().isActive(playing[slot]);
     }
 
     @Override
@@ -31,12 +31,12 @@ public final class PetSfxPlayback implements PetSfx.Backend {
             refusal = "voice still playing";
             return false;
         }
-        if (MeteorClient.mc.getSoundManager().get(voice.getId()) == null) {
-            refusal = "sound " + voice.getId() + " is not declared by any loaded pack";
+        if (MeteorClient.mc.getSoundManager().getSoundEvent(voice.getIdentifier()) == null) {
+            refusal = "sound " + voice.getIdentifier() + " is not declared by any loaded pack";
             return false;
         }
         voice.configure(volume * sample.volume, sample.low + random.nextFloat() * (sample.high - sample.low));
-        if (MeteorClient.mc.getSoundManager().play(voice) == SoundSystem.PlayResult.NOT_STARTED) {
+        if (MeteorClient.mc.getSoundManager().play(voice) == SoundEngine.PlayResult.NOT_STARTED) {
             refusal = "the sound engine did not start the sound";
             return false;
         }

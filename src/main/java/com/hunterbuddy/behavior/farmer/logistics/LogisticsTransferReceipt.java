@@ -2,8 +2,7 @@ package com.hunterbuddy.behavior.farmer.logistics;
 
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import java.util.List;
-import net.minecraft.item.ItemStack;
-
+import net.minecraft.world.item.ItemStack;
 import com.hunterbuddy.behavior.mc.inventory.InventoryTransaction;
 import com.hunterbuddy.behavior.mc.inventory.ShulkerSignature;
 import com.hunterbuddy.behavior.mc.inventory.TemporaryEquipment;

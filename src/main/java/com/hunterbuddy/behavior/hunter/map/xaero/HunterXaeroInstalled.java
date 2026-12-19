@@ -1,11 +1,11 @@
 package com.hunterbuddy.behavior.hunter.map.xaero;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.util.Identifier;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import xaero.map.MapProcessor;
 import xaero.map.WorldMapSession;
 import xaero.map.gui.GuiMap;
@@ -20,8 +20,8 @@ final class HunterXaeroInstalled implements HunterXaeroLink {
 
     @Override
     public String unavailable() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || client.world == null) return "no-world";
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || client.level == null) return "no-world";
         WorldMapSession session = WorldMapSession.getCurrentSession();
         if (session == null || !session.isUsable() || session.getMapProcessor() == null || session.getMapProcessor().getMapWorld() == null) return "xaero-map-not-ready";
         if (fields == null) {
@@ -33,8 +33,8 @@ final class HunterXaeroInstalled implements HunterXaeroLink {
 
     @Override
     public Saved saved() {
-        RegistryKey<World> custom = world().getCustomDimensionId();
-        try { return new Saved(custom == null ? null : custom.getValue().toString(), fields.attached().getBoolean(null)); }
+        ResourceKey<Level> custom = world().getCustomDimensionId();
+        try { return new Saved(custom == null ? null : custom.identifier().toString(), fields.attached().getBoolean(null)); }
         catch (ReflectiveOperationException ex) { throw new IllegalStateException(ex); }
     }
 
@@ -42,11 +42,11 @@ final class HunterXaeroInstalled implements HunterXaeroLink {
 
     private static MapWorld world() { return processor().getMapWorld(); }
 
-    private static RegistryKey<World> key(String value) { return value == null ? null : RegistryKey.of(RegistryKeys.WORLD, Identifier.of(value)); }
+    private static ResourceKey<Level> key(String value) { return value == null ? null : ResourceKey.create(Registries.DIMENSION, Identifier.parse(value)); }
 
     @Override
     public Object show(Object origin, HunterXaeroTarget target, String viewedKey) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         try {
             world().setCustomDimensionId(key(viewedKey));
             processor().checkForWorldUpdate();
@@ -63,7 +63,7 @@ final class HunterXaeroInstalled implements HunterXaeroLink {
     }
 
     @Override
-    public Object current() { return MinecraftClient.getInstance().currentScreen; }
+    public Object current() { return Minecraft.getInstance().screen; }
 
     @Override
     public boolean childOf(Object screen, Object member) {
@@ -80,7 +80,7 @@ final class HunterXaeroInstalled implements HunterXaeroLink {
     }
 
     @Override
-    public void leave(Object origin) { MinecraftClient.getInstance().setScreen((Screen) origin); }
+    public void leave(Object origin) { Minecraft.getInstance().setScreen((Screen) origin); }
 
     @Override
     public boolean restore(Saved saved) {

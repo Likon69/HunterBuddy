@@ -4,9 +4,8 @@ import com.hunterbuddy.behavior.mc.inventory.ItemEquipmentRules;
 import com.hunterbuddy.behavior.farmer.logistics.LogisticsRoles;
 import com.hunterbuddy.util.GliderSwap;
 import java.util.List;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.item.ItemStack;
-
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.ItemStack;
 import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.farmer.logistics.LogisticsInventory;
@@ -29,15 +28,15 @@ public final class BaseReserveInventory {
             && ItemEquipmentRules.remaining(item) >= 0.25).count();
         return tools >= (pickaxe ? 2 : 1)
             && contents.stream().anyMatch(item -> InventoryLayout.silkPickaxe(item) && ItemEquipmentRules.remaining(item) >= 0.25)
-            && contents.stream().filter(item -> item.contains(DataComponentTypes.FOOD)).mapToInt(ItemStack::getCount).sum() >= 16
+            && contents.stream().filter(item -> item.has(DataComponents.FOOD)).mapToInt(ItemStack::getCount).sum() >= 16
             && contents.stream().anyMatch(item -> GliderSwap.isGlider(item) && ItemEquipmentRules.remaining(item) >= 0.25
                 && FlightPlan.remaining(item) > 16);
     }
 
     public int carriedWear() {
         int wear = 0;
-        for (int i = 0; i < visit.logistics().world().client().player.getInventory().size(); i++) {
-            ItemStack stack = visit.logistics().world().client().player.getInventory().getStack(i);
+        for (int i = 0; i < visit.logistics().world().client().player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = visit.logistics().world().client().player.getInventory().getItem(i);
             if (GliderSwap.isGlider(stack) && stack.getCount() == 1) wear += FlightPlan.usableDurability(stack);
         }
         return wear;

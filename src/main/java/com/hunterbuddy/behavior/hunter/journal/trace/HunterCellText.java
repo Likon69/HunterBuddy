@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.journal.trace;
 
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterCellText {
     private HunterCellText() {}

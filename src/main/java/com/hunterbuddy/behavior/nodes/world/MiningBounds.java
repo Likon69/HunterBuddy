@@ -6,7 +6,7 @@ import com.hunterbuddy.behavior.core.result.NodeResult;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.mc.world.MiningBridge;
 import java.util.function.Predicate;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class MiningBounds extends Decorator {
     private final MiningBridge mining;

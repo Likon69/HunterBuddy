@@ -1,31 +1,31 @@
 package com.hunterbuddy.util;
 
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.EquippableComponent;
-import net.minecraft.component.EnchantmentEffectComponentTypes;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Hand;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.equipment.Equippable;
 
 public final class GliderSwap {
    private GliderSwap() {
    }
 
-   public static void swapSilently(Hand hand) {
-      net.minecraft.client.MinecraftClient mc = meteordevelopment.meteorclient.MeteorClient.mc;
-      if (mc.player == null || mc.interactionManager == null) {
+   public static void swapSilently(InteractionHand hand) {
+      net.minecraft.client.Minecraft mc = meteordevelopment.meteorclient.MeteorClient.mc;
+      if (mc.player == null || mc.gameMode == null) {
          return;
       }
 
-      mc.interactionManager.interactItem(mc.player, hand);
-      mc.player.handSwinging = false;
-      mc.player.handSwingTicks = 0;
-      mc.player.handSwingProgress = 0.0F;
-      mc.player.lastHandSwingProgress = 0.0F;
+      mc.gameMode.useItem(mc.player, hand);
+      mc.player.swinging = false;
+      mc.player.swingTime = 0;
+      mc.player.attackAnim = 0.0F;
+      mc.player.oAttackAnim = 0.0F;
    }
 
    public static boolean isSwapSound(Identifier id) {
@@ -38,7 +38,7 @@ public final class GliderSwap {
    }
 
    public static boolean isGlider(ItemStack stack) {
-      return !stack.isEmpty() && LivingEntity.canGlideWith(stack, EquipmentSlot.CHEST);
+      return !stack.isEmpty() && LivingEntity.canGlideUsing(stack, EquipmentSlot.CHEST);
    }
 
    public static boolean isChestPiece(ItemStack stack) {
@@ -46,30 +46,30 @@ public final class GliderSwap {
          return false;
       }
 
-      EquippableComponent equippable = stack.get(DataComponentTypes.EQUIPPABLE);
+      Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
       return equippable != null && equippable.slot() == EquipmentSlot.CHEST && !isGlider(stack);
    }
 
-   public static Hand gliderHand(ClientPlayerEntity player) {
-      if (isGlider(player.getStackInHand(Hand.MAIN_HAND))) {
-         return Hand.MAIN_HAND;
+   public static InteractionHand gliderHand(LocalPlayer player) {
+      if (isGlider(player.getItemInHand(InteractionHand.MAIN_HAND))) {
+         return InteractionHand.MAIN_HAND;
       }
 
-      return isGlider(player.getStackInHand(Hand.OFF_HAND)) ? Hand.OFF_HAND : null;
+      return isGlider(player.getItemInHand(InteractionHand.OFF_HAND)) ? InteractionHand.OFF_HAND : null;
    }
 
-   public static Hand chestPieceHand(ClientPlayerEntity player) {
-      if (isChestPiece(player.getStackInHand(Hand.MAIN_HAND))) {
-         return Hand.MAIN_HAND;
+   public static InteractionHand chestPieceHand(LocalPlayer player) {
+      if (isChestPiece(player.getItemInHand(InteractionHand.MAIN_HAND))) {
+         return InteractionHand.MAIN_HAND;
       }
 
-      return isChestPiece(player.getStackInHand(Hand.OFF_HAND)) ? Hand.OFF_HAND : null;
+      return isChestPiece(player.getItemInHand(InteractionHand.OFF_HAND)) ? InteractionHand.OFF_HAND : null;
    }
 
-   public static int gliderSlot(ClientPlayerEntity player) {
+   public static int gliderSlot(LocalPlayer player) {
       for (int i = 0; i < 36; i++) {
-         ItemStack stack = player.getInventory().getStack(i);
-         if (isGlider(stack) && !stack.willBreakNextUse()) {
+         ItemStack stack = player.getInventory().getItem(i);
+         if (isGlider(stack) && !stack.nextDamageWillBreak()) {
             return i;
          }
       }
@@ -77,17 +77,17 @@ public final class GliderSwap {
       return -1;
    }
 
-   public static boolean hasGlider(ClientPlayerEntity player) {
-      return isGlider(player.getEquippedStack(EquipmentSlot.CHEST)) || gliderHand(player) != null || gliderSlot(player) != -1;
+   public static boolean hasGlider(LocalPlayer player) {
+      return isGlider(player.getItemBySlot(EquipmentSlot.CHEST)) || gliderHand(player) != null || gliderSlot(player) != -1;
    }
 
-   public static boolean wearGlider(ClientPlayerEntity player) {
-      if (isGlider(player.getEquippedStack(EquipmentSlot.CHEST))) {
+   public static boolean wearGlider(LocalPlayer player) {
+      if (isGlider(player.getItemBySlot(EquipmentSlot.CHEST))) {
          return true;
       }
 
-      Hand hand = gliderHand(player);
-      if (hand != null && !player.getStackInHand(hand).willBreakNextUse()) {
+      InteractionHand hand = gliderHand(player);
+      if (hand != null && !player.getItemInHand(hand).nextDamageWillBreak()) {
          swapSilently(hand);
          return true;
       }
@@ -99,7 +99,7 @@ public final class GliderSwap {
 
       if (slot < 9) {
          ((com.hunterbuddy.modules.mixin.accessors.PlayerInventoryAccessor)player.getInventory()).setSelectedSlot(slot);
-         swapSilently(Hand.MAIN_HAND);
+         swapSilently(InteractionHand.MAIN_HAND);
          return true;
       }
 
@@ -112,14 +112,14 @@ public final class GliderSwap {
       return true;
    }
 
-   public static boolean rocketAttached(ClientPlayerEntity player) {
-      net.minecraft.client.MinecraftClient mc = meteordevelopment.meteorclient.MeteorClient.mc;
-      if (mc.world == null) {
+   public static boolean rocketAttached(LocalPlayer player) {
+      net.minecraft.client.Minecraft mc = meteordevelopment.meteorclient.MeteorClient.mc;
+      if (mc.level == null) {
          return false;
       }
 
-      for (net.minecraft.entity.Entity entity : mc.world.getEntities()) {
-         if (entity instanceof net.minecraft.entity.projectile.FireworkRocketEntity firework
+      for (net.minecraft.world.entity.Entity entity : mc.level.entitiesForRendering()) {
+         if (entity instanceof net.minecraft.world.entity.projectile.FireworkRocketEntity firework
             && firework.isAlive()
             && ((com.hunterbuddy.modules.mixin.accessors.FireworkRocketEntityAccessor)firework).getShooter() == player) {
             return true;
@@ -129,17 +129,17 @@ public final class GliderSwap {
       return false;
    }
 
-   public static String pairProblem(ClientPlayerEntity player) {
-      ItemStack worn = player.getEquippedStack(EquipmentSlot.CHEST);
-      Hand hand = gliderHand(player);
+   public static String pairProblem(LocalPlayer player) {
+      ItemStack worn = player.getItemBySlot(EquipmentSlot.CHEST);
+      InteractionHand hand = gliderHand(player);
       if (!isChestPiece(worn) || hand == null) {
          return "chest swap needs a glider and a chest piece, one worn and the other in a hand";
       }
 
-      if (EnchantmentHelper.hasAnyEnchantmentsWith(worn, EnchantmentEffectComponentTypes.PREVENT_ARMOR_CHANGE) && !player.isCreative()) {
+      if (EnchantmentHelper.has(worn, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE) && !player.isCreative()) {
          return "chest piece has Curse of Binding";
       }
 
-      return player.getStackInHand(hand).willBreakNextUse() ? "elytra is spent" : null;
+      return player.getItemInHand(hand).nextDamageWillBreak() ? "elytra is spent" : null;
    }
 }

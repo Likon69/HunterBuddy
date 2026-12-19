@@ -16,18 +16,17 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.item.Items;
-import net.minecraft.block.Blocks;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -175,10 +174,10 @@ public class AutoPortal extends Module {
         int obsidianCount = 0;
         boolean hasFlintAndSteel = false;
         for (int i = 0; i < 9; i++) {
-            if (mc.player.getInventory().getStack(i).getItem() == Items.OBSIDIAN) {
-                obsidianCount += mc.player.getInventory().getStack(i).getCount();
+            if (mc.player.getInventory().getItem(i).getItem() == Items.OBSIDIAN) {
+                obsidianCount += mc.player.getInventory().getItem(i).getCount();
             }
-            if (mc.player.getInventory().getStack(i).getItem() == Items.FLINT_AND_STEEL) {
+            if (mc.player.getInventory().getItem(i).getItem() == Items.FLINT_AND_STEEL) {
                 hasFlintAndSteel = true;
             }
         }
@@ -197,31 +196,31 @@ public class AutoPortal extends Module {
         index = 0;
         delay = 0;
 
-        Direction forward = mc.player.getHorizontalFacing();
-        Direction right = forward.rotateYClockwise();
-        BlockPos standingPos = mc.player.getBlockPos();
-        BlockPos blockBelow = standingPos.down();
-        double blockHeight = mc.world.getBlockState(blockBelow).getCollisionShape(mc.world, blockBelow).getMax(Direction.Axis.Y);
+        Direction forward = mc.player.getDirection();
+        Direction right = forward.getClockWise();
+        BlockPos standingPos = mc.player.blockPosition();
+        BlockPos blockBelow = standingPos.below();
+        double blockHeight = mc.level.getBlockState(blockBelow).getCollisionShape(mc.level, blockBelow).max(Direction.Axis.Y);
         if (blockHeight < 1.0) {
-            standingPos = standingPos.up();
+            standingPos = standingPos.above();
         }
         BlockPos base = standingPos
-            .offset(forward, 2)
-            .offset(right, -1);
+            .relative(forward, 2)
+            .relative(right, -1);
         this.portalRight = right;
 
         List<BlockPos> checkPositions = List.of(
-            base.offset(right, 1), base.offset(right, 2),
-            base.offset(right, 0).up(1), base.offset(right, 0).up(2), base.offset(right, 0).up(3),
-            base.offset(right, 3).up(1), base.offset(right, 3).up(2), base.offset(right, 3).up(3),
-            base.offset(right, 1).up(4), base.offset(right, 2).up(4)
+            base.relative(right, 1), base.relative(right, 2),
+            base.relative(right, 0).above(1), base.relative(right, 0).above(2), base.relative(right, 0).above(3),
+            base.relative(right, 3).above(1), base.relative(right, 3).above(2), base.relative(right, 3).above(3),
+            base.relative(right, 1).above(4), base.relative(right, 2).above(4)
         );
 
         // Interior air blocks (2 wide x 3 tall) that the portal fills and the player walks through.
         // These must be clear too, otherwise the frame ends up buried in a wall and the portal can't light.
         List<BlockPos> interiorPositions = List.of(
-            base.offset(right, 1).up(1), base.offset(right, 1).up(2), base.offset(right, 1).up(3),
-            base.offset(right, 2).up(1), base.offset(right, 2).up(2), base.offset(right, 2).up(3)
+            base.relative(right, 1).above(1), base.relative(right, 1).above(2), base.relative(right, 1).above(3),
+            base.relative(right, 2).above(1), base.relative(right, 2).above(2), base.relative(right, 2).above(3)
         );
 
         // Refuse to build (and refuse to render) when anything blocks the frame or the interior.
@@ -230,8 +229,8 @@ public class AutoPortal extends Module {
         // Previously this only pre-filled portalBlocks and set index = size, but onTick's
         // "retry if frame incomplete" branch reset index to 0 and force-built through the wall.
         boolean obstructed = checkPositions.stream().anyMatch(pos ->
-                !mc.world.getBlockState(pos).isReplaceable() && !mc.world.getBlockState(pos).isOf(Blocks.OBSIDIAN))
-            || interiorPositions.stream().anyMatch(pos -> !mc.world.getBlockState(pos).isReplaceable());
+                !mc.level.getBlockState(pos).canBeReplaced() && !mc.level.getBlockState(pos).is(Blocks.OBSIDIAN))
+            || interiorPositions.stream().anyMatch(pos -> !mc.level.getBlockState(pos).canBeReplaced());
         if (obstructed) {
             error("Portal area obstructed. Move and try again.");
             toggle();
@@ -240,7 +239,7 @@ public class AutoPortal extends Module {
 
         int obsidianCheck = 0;
         for (BlockPos checkPos : checkPositions) {
-            if (mc.world.getBlockState(checkPos).getBlock().asItem() == Items.OBSIDIAN) {
+            if (mc.level.getBlockState(checkPos).getBlock().asItem() == Items.OBSIDIAN) {
                 obsidianCheck++;
             }
         }
@@ -251,22 +250,22 @@ public class AutoPortal extends Module {
             return;
         }
 
-        portalBlocks.add(base.offset(right, 1));
-        portalBlocks.add(base.offset(right, 2));
+        portalBlocks.add(base.relative(right, 1));
+        portalBlocks.add(base.relative(right, 2));
 
         for (int i = 1; i <= 3; i++) {
-            portalBlocks.add(base.offset(right, 0).up(i));
+            portalBlocks.add(base.relative(right, 0).above(i));
         }
 
         for (int i = 1; i <= 3; i++) {
-            portalBlocks.add(base.offset(right, 3).up(i));
+            portalBlocks.add(base.relative(right, 3).above(i));
         }
 
-        portalBlocks.add(base.offset(right, 1).up(4));
-        portalBlocks.add(base.offset(right, 2).up(4));
+        portalBlocks.add(base.relative(right, 1).above(4));
+        portalBlocks.add(base.relative(right, 2).above(4));
 
         for (int i = 0; i < 9; i++) {
-            if (mc.player.getInventory().getStack(i).getItem() == Items.OBSIDIAN) {
+            if (mc.player.getInventory().getItem(i).getItem() == Items.OBSIDIAN) {
                 ((com.hunterbuddy.modules.mixin.accessors.PlayerInventoryAccessor)mc.player.getInventory()).setSelectedSlot(i);
                 break;
             }
@@ -283,7 +282,7 @@ public class AutoPortal extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
 
         if (phase == Phase.WAITING) {
             waitTicksRemaining--;
@@ -300,13 +299,13 @@ public class AutoPortal extends Module {
                 // NOTE: only toggle() if there is nothing to keep alive onRender for.
                 // Otherwise onDeactivate() would clear litPortalAnchors immediately.
                 if (highlightLitPortal.get() && portalBlocks.size() >= 10 && portalRight != null) {
-                    BlockPos anchor = portalBlocks.get(0).up();
+                    BlockPos anchor = portalBlocks.get(0).above();
                     long expiry = System.currentTimeMillis() + renderDuration.get() * 1000L;
                     litPortalAnchors.put(anchor, new LitPortal(portalRight, expiry));
                 }
 
                 if (baritonePath.get() && portalBlocks.size() >= 10) {
-                    BlockPos portalCenter = portalBlocks.get(0).up();
+                    BlockPos portalCenter = portalBlocks.get(0).above();
                     try {
                         BaritoneAPI.getProvider().getPrimaryBaritone()
                             .getCustomGoalProcess().setGoalAndPath(new GoalBlock(portalCenter));
@@ -354,17 +353,17 @@ public class AutoPortal extends Module {
         if (delay < placeDelay.get()) return;
         for (int i = 0; i < blocksPerTick.get() && index < portalBlocks.size(); i++) {
             BlockPos pos = portalBlocks.get(index);
-            if (mc.world.getBlockState(pos).isOf(Blocks.OBSIDIAN)) {
+            if (mc.level.getBlockState(pos).is(Blocks.OBSIDIAN)) {
                 waitingForBreak.remove(pos);
                 index++;
                 continue;
             }
 
-            if (!mc.world.getBlockState(pos).isReplaceable()) {
+            if (!mc.level.getBlockState(pos).canBeReplaced()) {
                 if (!waitingForBreak.contains(pos)) {
-                    if (mc.interactionManager != null) {
-                        mc.interactionManager.attackBlock(pos, Direction.UP);
-                        mc.player.swingHand(Hand.MAIN_HAND);
+                    if (mc.gameMode != null) {
+                        mc.gameMode.startDestroyBlock(pos, Direction.UP);
+                        mc.player.swing(InteractionHand.MAIN_HAND);
                         waitingForBreak.add(pos);
                     }
                 }
@@ -373,15 +372,15 @@ public class AutoPortal extends Module {
 
             waitingForBreak.remove(pos);
 
-            BlockHitResult bhr = new BlockHitResult(Vec3d.ofCenter(pos), Direction.UP, pos, false);
+            BlockHitResult bhr = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
 
-            mc.player.networkHandler.sendPacket(new PlayerActionC2SPacket(
-                PlayerActionC2SPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ORIGIN, Direction.DOWN));
-            mc.player.networkHandler.sendPacket(new PlayerInteractBlockC2SPacket(
-                Hand.OFF_HAND, bhr, mc.player.currentScreenHandler.getRevision() + 2));
-            mc.player.networkHandler.sendPacket(new PlayerActionC2SPacket(
-                PlayerActionC2SPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ORIGIN, Direction.DOWN));
-            mc.player.swingHand(Hand.MAIN_HAND);
+            mc.player.connection.send(new ServerboundPlayerActionPacket(
+                ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN));
+            mc.player.connection.send(new ServerboundUseItemOnPacket(
+                InteractionHand.OFF_HAND, bhr, mc.player.containerMenu.getStateId() + 2));
+            mc.player.connection.send(new ServerboundPlayerActionPacket(
+                ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN));
+            mc.player.swing(InteractionHand.MAIN_HAND);
             index++;
         }
         delay = 0;
@@ -399,17 +398,17 @@ public class AutoPortal extends Module {
 
     private boolean isFrameComplete() {
         return portalBlocks.size() == 10
-            && portalBlocks.stream().allMatch(pos -> mc.world.getBlockState(pos).isOf(Blocks.OBSIDIAN));
+            && portalBlocks.stream().allMatch(pos -> mc.level.getBlockState(pos).is(Blocks.OBSIDIAN));
     }
 
     private boolean isPortalLit() {
         if (portalBlocks.size() != 10) return false;
 
-        BlockPos leftInterior = portalBlocks.get(0).up();
-        BlockPos rightInterior = portalBlocks.get(1).up();
+        BlockPos leftInterior = portalBlocks.get(0).above();
+        BlockPos rightInterior = portalBlocks.get(1).above();
         for (int y = 0; y < 3; y++) {
-            if (!mc.world.getBlockState(leftInterior.up(y)).isOf(Blocks.NETHER_PORTAL)
-                || !mc.world.getBlockState(rightInterior.up(y)).isOf(Blocks.NETHER_PORTAL)) {
+            if (!mc.level.getBlockState(leftInterior.above(y)).is(Blocks.NETHER_PORTAL)
+                || !mc.level.getBlockState(rightInterior.above(y)).is(Blocks.NETHER_PORTAL)) {
                 return false;
             }
         }
@@ -424,11 +423,11 @@ public class AutoPortal extends Module {
             return;
         }
 
-        BlockPos firePos = portalBlocks.get(0).up();
-        BlockHitResult fireHit = new BlockHitResult(Vec3d.ofCenter(firePos), Direction.UP, firePos, false);
+        BlockPos firePos = portalBlocks.get(0).above();
+        BlockHitResult fireHit = new BlockHitResult(Vec3.atCenterOf(firePos), Direction.UP, firePos, false);
 
-        mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, fireHit);
-        mc.player.swingHand(Hand.MAIN_HAND);
+        mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, fireHit);
+        mc.player.swing(InteractionHand.MAIN_HAND);
 
         // The server needs a few ticks to activate the portal block after the
         // fire interaction, so do not hand control to Baritone immediately.
@@ -437,9 +436,9 @@ public class AutoPortal extends Module {
         delay = 0;
     }
 
-    private boolean selectHotbarItem(net.minecraft.item.Item item) {
+    private boolean selectHotbarItem(net.minecraft.world.item.Item item) {
         for (int i = 0; i < 9; i++) {
-            if (mc.player.getInventory().getStack(i).isOf(item)) {
+            if (mc.player.getInventory().getItem(i).is(item)) {
                 ((com.hunterbuddy.modules.mixin.accessors.PlayerInventoryAccessor) mc.player.getInventory()).setSelectedSlot(i);
                 return true;
             }
@@ -471,7 +470,7 @@ public class AutoPortal extends Module {
         if (interiorPreview.get() && phase == Phase.BUILDING && portalRight != null) {
             event.renderer
                 .box(
-                    interiorBox(portalBlocks.get(0).up(), portalRight),
+                    interiorBox(portalBlocks.get(0).above(), portalRight),
                     fade(portalSideColor.get(), 0.3F),
                     fade(portalLineColor.get(), 0.4F),
                     ShapeMode.Both,
@@ -492,7 +491,7 @@ public class AutoPortal extends Module {
 
             event.renderer
                 .box(
-                    new Box(
+                    new AABB(
                         pos.getX() + inset,
                         pos.getY() + inset,
                         pos.getZ() + inset,
@@ -537,10 +536,10 @@ public class AutoPortal extends Module {
     }
 
     /** The opening as a single box: 2 wide along {@code right}, 3 tall, from the anchor up. */
-    private Box interiorBox(BlockPos anchor, Direction right) {
-        BlockPos far = anchor.offset(right, 1).up(2);
+    private AABB interiorBox(BlockPos anchor, Direction right) {
+        BlockPos far = anchor.relative(right, 1).above(2);
 
-        return new Box(
+        return new AABB(
             Math.min(anchor.getX(), far.getX()),
             anchor.getY(),
             Math.min(anchor.getZ(), far.getZ()),
@@ -552,6 +551,6 @@ public class AutoPortal extends Module {
 
     /** The configured colour at a fraction of its own alpha, so the menu still rules. */
     private Color fade(SettingColor base, float factor) {
-        return new Color(base.r, base.g, base.b, MathHelper.clamp(Math.round(base.a * factor), 0, 255));
+        return new Color(base.r, base.g, base.b, Mth.clamp(Math.round(base.a * factor), 0, 255));
     }
 }

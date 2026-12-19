@@ -4,7 +4,7 @@ import com.mojang.logging.LogUtils;
 import java.util.Arrays;
 import java.util.Random;
 import meteordevelopment.meteorclient.MeteorClient;
-import net.minecraft.client.sound.SoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
 
 public final class PetDialogue {
     private static final org.slf4j.Logger LOG = LogUtils.getLogger();
@@ -80,7 +80,7 @@ public final class PetDialogue {
             voice = null;
         }
         if (current != null && (now - startedAt > 30000 || (voice == null && now - startedAt > 4500)
-            || (voice != null && now - startedAt > 600 && !MeteorClient.mc.getSoundManager().isPlaying(voice)))) stop();
+            || (voice != null && now - startedAt > 600 && !MeteorClient.mc.getSoundManager().isActive(voice)))) stop();
         if (quiet && queuedEvent != null && !queuedEvent.important()) {
             queued = null;
             queuedEvent = null;
@@ -149,7 +149,7 @@ public final class PetDialogue {
             else lastFlavour = now;
         } else if (kind == PetEvent.Kind.ALERT) lastAlert = now;
         else if (kind == PetEvent.Kind.REACTION && !sharesNoBudget(speaking)) lastReaction = now;
-        if (sounds && MeteorClient.mc.getSoundManager().get(chosen.sound) != null) {
+        if (sounds && MeteorClient.mc.getSoundManager().getSoundEvent(chosen.sound) != null) {
             voice = chosen.voice;
             MeteorClient.mc.getSoundManager().play(voice);
         }

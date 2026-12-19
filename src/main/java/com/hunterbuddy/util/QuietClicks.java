@@ -6,10 +6,10 @@ import meteordevelopment.meteorclient.events.game.GameJoinedEvent;
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInputC2SPacket;
-import net.minecraft.network.packet.s2c.play.PlayerRespawnS2CPacket;
-import net.minecraft.util.PlayerInput;
+import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
+import net.minecraft.world.entity.player.Input;
 
 public final class QuietClicks {
     private static QuietClicks INSTANCE;
@@ -71,14 +71,14 @@ public final class QuietClicks {
 
     @EventHandler
     private void onSend(PacketEvent.Send event) {
-        if (event.packet instanceof PlayerInputC2SPacket packet) {
-            PlayerInput input = packet.input();
+        if (event.packet instanceof ServerboundPlayerInputPacket packet) {
+            Input input = packet.input();
             this.moving = input.forward() || input.backward() || input.left() || input.right() || input.jump();
-            this.sneak = input.sneak();
-        } else if (event.packet instanceof ClientCommandC2SPacket packet) {
-            if (packet.getMode() == ClientCommandC2SPacket.Mode.START_SPRINTING) {
+            this.sneak = input.shift();
+        } else if (event.packet instanceof ServerboundPlayerCommandPacket packet) {
+            if (packet.getAction() == ServerboundPlayerCommandPacket.Action.START_SPRINTING) {
                 this.sprint = true;
-            } else if (packet.getMode() == ClientCommandC2SPacket.Mode.STOP_SPRINTING) {
+            } else if (packet.getAction() == ServerboundPlayerCommandPacket.Action.STOP_SPRINTING) {
                 this.sprint = false;
             }
         }
@@ -86,7 +86,7 @@ public final class QuietClicks {
 
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
-        if (event.packet instanceof PlayerRespawnS2CPacket) {
+        if (event.packet instanceof ClientboundRespawnPacket) {
             this.reset();
         }
     }

@@ -25,7 +25,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterCrossingRun {
     private final HunterCrossingApproach crossingApproach;

@@ -1,14 +1,13 @@
 package com.hunterbuddy.modules.stash;
 
 import meteordevelopment.meteorclient.MeteorClient;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.decoration.ItemFrameEntity;
-import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
-import net.minecraft.entity.vehicle.StorageMinecartEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
+import net.minecraft.world.entity.vehicle.minecart.AbstractMinecartContainer;
+import net.minecraft.world.level.ChunkPos;
 import java.util.Map;
 
 public final class EntityWatch {
@@ -37,22 +36,22 @@ public final class EntityWatch {
     }
 
     public void onEntityAdded(Entity entity) {
-        ClientWorld world = MeteorClient.mc.world;
+        ClientLevel world = MeteorClient.mc.level;
         if (MeteorClient.mc.player == null || world == null) return;
-        if (entity instanceof EnderPearlEntity && detection.detects(StashType.ENDER_PEARL)) {
+        if (entity instanceof ThrownEnderpearl && detection.detects(StashType.ENDER_PEARL)) {
             pending.queuePearl(entity);
-        } else if (entity instanceof StorageMinecartEntity && detection.detects(StashType.STACKED_MINECART)) {
+        } else if (entity instanceof AbstractMinecartContainer && detection.detects(StashType.STACKED_MINECART)) {
             recordMinecartStack(world, entity);
         } else if (EntityCensus.isNamedLiving(entity) && detection.detects(StashType.NAMED_ENTITY)) {
-            detections.record(entity.getChunkPos(), StashType.NAMED_ENTITY,
-                EntityCensus.namedInChunk(world, entity.getChunkPos()));
-        } else if (entity instanceof ItemFrameEntity frame && detectsFrames()) {
+            detections.record(entity.chunkPosition(), StashType.NAMED_ENTITY,
+                EntityCensus.namedInChunk(world, entity.chunkPosition()));
+        } else if (entity instanceof ItemFrame frame && detectsFrames()) {
             pending.queueFrame(frame);
         }
     }
 
     public void tickPending() {
-        ClientWorld world = MeteorClient.mc.world;
+        ClientLevel world = MeteorClient.mc.level;
         if (world == null) return;
         for (PendingEntities.Detection ready : pending.advance(world)) {
             detections.record(ready.chunk(), ready.type(), ready.count());
@@ -72,14 +71,14 @@ public final class EntityWatch {
         return detection.detects(StashType.MAP_ITEM_FRAME) || detection.detects(StashType.ITEM_FRAME);
     }
 
-    private void recordMinecartStack(ClientWorld world, Entity cart) {
-        int depth = EntityCensus.minecartsInBlock(world, cart.getBlockPos());
+    private void recordMinecartStack(ClientLevel world, Entity cart) {
+        int depth = EntityCensus.minecartsInBlock(world, cart.blockPosition());
         if (depth < thresholds.minimum(StashType.STACKED_MINECART)) return;
-        detections.record(cart.getChunkPos(), StashType.STACKED_MINECART, depth);
+        detections.record(cart.chunkPosition(), StashType.STACKED_MINECART, depth);
     }
 
     private void sweepMinecartPiles() {
-        ClientWorld world = MeteorClient.mc.world;
+        ClientLevel world = MeteorClient.mc.level;
         if (!detection.detects(StashType.STACKED_MINECART) || world == null || MeteorClient.mc.player == null) return;
         int minimum = thresholds.minimum(StashType.STACKED_MINECART);
         for (Map.Entry<BlockPos, Integer> pile : EntityCensus.minecartPiles(world).entrySet()) {

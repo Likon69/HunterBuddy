@@ -1,7 +1,7 @@
 package com.hunterbuddy.pet;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import java.util.Arrays;
-import net.minecraft.client.texture.NativeImage;
 
 final class PetOutline {
     private PetOutline() {
@@ -14,7 +14,7 @@ final class PetOutline {
             int top = image.getHeight();
             int bottom = -1;
             for (int y = 0; y < image.getHeight(); y++) {
-                if ((image.getColorArgb(x, y) >>> 24) < 16) continue;
+                if ((image.getPixel(x, y) >>> 24) < 16) continue;
                 top = Math.min(top, y);
                 bottom = y;
             }

@@ -19,8 +19,8 @@ import com.hunterbuddy.hud.text.HudText;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.sound.SoundEvents;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
 
 /**
  * The distance as a mechanical drum counter, with a lifetime total underneath.
@@ -140,7 +140,7 @@ public class OdometerHud extends HudElement {
         long sessionFlight;
         long lifetimeFlight;
 
-        if (MeteorClient.mc.world != null) {
+        if (MeteorClient.mc.level != null) {
             session = SessionStats.get().distance();
             lifetime = LifetimeStats.get().totalDistance();
             sessionFlight = SessionStats.get().flightSeconds();
@@ -325,8 +325,8 @@ public class OdometerHud extends HudElement {
         // A session mark passes several times an hour, so it gets a click you can live with; the
         // all-time mark is worth looking up for.
         MeteorClient.mc.getSoundManager().play(lifetime
-            ? PositionedSoundInstance.master(SoundEvents.ENTITY_PLAYER_LEVELUP, 1.0f, volume)
-            : PositionedSoundInstance.master(SoundEvents.UI_BUTTON_CLICK.value(), 1.0f, volume));
+            ? SimpleSoundInstance.forUI(SoundEvents.PLAYER_LEVELUP, 1.0f, volume)
+            : SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.0f, volume));
     }
 
     /** Pulls a digit's colour toward the live colour while a milestone flash is running. */

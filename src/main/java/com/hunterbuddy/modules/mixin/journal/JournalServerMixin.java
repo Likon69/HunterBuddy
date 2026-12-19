@@ -4,18 +4,18 @@ import com.hunterbuddy.journal.JournalContext;
 import com.hunterbuddy.journal.JournalCapture;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.minecraft.client.gui.hud.ChatHud;
-import net.minecraft.client.gui.hud.MessageIndicator;
-import net.minecraft.client.network.message.MessageHandler;
-import net.minecraft.network.message.MessageSignatureData;
-import net.minecraft.text.Text;
+import net.minecraft.client.GuiMessageTag;
+import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.multiplayer.chat.ChatListener;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MessageSignature;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-@Mixin(MessageHandler.class)
+@Mixin(ChatListener.class)
 public abstract class JournalServerMixin {
-    @WrapOperation(method = "*", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/hud/ChatHud;addMessage(Lnet/minecraft/text/Text;)V"))
-    private void hunterBuddy$serverMessage(ChatHud hud, Text text, Operation<Void> original) {
+    @WrapOperation(method = "*", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/ChatComponent;addMessage(Lnet/minecraft/network/chat/Component;)V"))
+    private void hunterBuddy$serverMessage(ChatComponent hud, Component text, Operation<Void> original) {
         if (!JournalCapture.enabled()) {
             original.call(hud, text);
             return;
@@ -30,8 +30,8 @@ public abstract class JournalServerMixin {
     }
 
     @WrapOperation(method = "*", at = @At(value = "INVOKE",
-        target = "Lnet/minecraft/client/gui/hud/ChatHud;addMessage(Lnet/minecraft/text/Text;Lnet/minecraft/network/message/MessageSignatureData;Lnet/minecraft/client/gui/hud/MessageIndicator;)V"))
-    private void hunterBuddy$serverChat(ChatHud hud, Text text, MessageSignatureData signature, MessageIndicator indicator, Operation<Void> original) {
+        target = "Lnet/minecraft/client/gui/components/ChatComponent;addMessage(Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/MessageSignature;Lnet/minecraft/client/GuiMessageTag;)V"))
+    private void hunterBuddy$serverChat(ChatComponent hud, Component text, MessageSignature signature, GuiMessageTag indicator, Operation<Void> original) {
         if (!JournalCapture.enabled()) {
             original.call(hud, text, signature, indicator);
             return;

@@ -22,7 +22,7 @@ import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
 import com.hunterbuddy.behavior.trees.flight.FlyToTree;
 import java.util.function.Supplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterTravelTree {
     private static final int NETHER_ROOF_Y = 128;
@@ -97,7 +97,7 @@ public final class HunterTravelTree {
     public static Node supportLanding(HunterCheckContext check) {
         return new Deferred("native-frame-support-landing", () -> {
             HunterRoute route = check.route();
-            FlightPlan plan = plan(route, () -> check.platform().cell().up());
+            FlightPlan plan = plan(route, () -> check.platform().cell().above());
             return HunterNativeTravelTree.supportLanding(course(route, plan), check);
         });
     }

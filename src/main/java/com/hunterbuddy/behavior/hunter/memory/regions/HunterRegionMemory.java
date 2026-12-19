@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.memory.regions;
 import java.util.function.LongPredicate;
-
+import net.minecraft.client.Minecraft;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterPilotState;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteReset;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
@@ -17,10 +17,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
-import net.minecraft.client.MinecraftClient;
 
 public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegions {
-    private final MinecraftClient client;
+    private final Minecraft client;
     private final HunterSettings settings;
     private final Consumer<String> log;
     private final HunterWorldSession world;
@@ -31,7 +30,7 @@ public final class HunterRegionMemory implements AutoCloseable, HunterRouteRegio
     private long lastSave;
     private CompletableFuture<Void> saving = CompletableFuture.completedFuture(null);
 
-    public HunterRegionMemory(MinecraftClient client, HunterSettings settings, Consumer<String> log, HunterWorldSession world) {
+    public HunterRegionMemory(Minecraft client, HunterSettings settings, Consumer<String> log, HunterWorldSession world) {
         this.client = client;
         this.settings = settings;
         this.log = log;

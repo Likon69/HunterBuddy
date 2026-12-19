@@ -1,16 +1,16 @@
 package com.hunterbuddy.modules.signs;
 
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.play.UpdateSignC2SPacket;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundSignUpdatePacket;
 
 public final class SignRestorer {
-    private UpdateSignC2SPacket pending;
-    private UpdateSignC2SPacket sent;
+    private ServerboundSignUpdatePacket pending;
+    private ServerboundSignUpdatePacket sent;
     private int ticksLeft;
 
     public void queue(SignRecord original, boolean front, int delayTicks) {
-        pending = new UpdateSignC2SPacket(
+        pending = new ServerboundSignUpdatePacket(
             original.key().pos(),
             front,
             original.line(front, 0),
@@ -21,11 +21,11 @@ public final class SignRestorer {
         ticksLeft = delayTicks;
     }
 
-    public boolean tick(ClientPlayNetworkHandler network) {
+    public boolean tick(ClientPacketListener network) {
         if (pending == null || ticksLeft-- > 0) return false;
         sent = pending;
         pending = null;
-        network.sendPacket(sent);
+        network.send(sent);
         return true;
     }
 

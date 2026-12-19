@@ -9,7 +9,7 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.mc.inventory.InventoryBridge;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Objects;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class OpenContainer extends Action {
     private final BlockPos pos;
@@ -17,7 +17,7 @@ public final class OpenContainer extends Action {
 
     public OpenContainer(BlockPos pos, InventoryBridge inventory) {
         super("open-container");
-        this.pos = Objects.requireNonNull(pos).toImmutable();
+        this.pos = Objects.requireNonNull(pos).immutable();
         this.inventory = Objects.requireNonNull(inventory);
     }
 

@@ -45,9 +45,8 @@ import meteordevelopment.meteorclient.gui.GuiThemes;
 import meteordevelopment.meteorclient.gui.widgets.WWidget;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.chunk.WorldChunk;
-
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.LevelChunk;
 import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Objects;
@@ -253,7 +252,7 @@ public class StashFinder extends Module {
 
     @EventHandler
     private void onChunkData(ChunkDataEvent event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         if (oldChunks.defersScans()) oldChunks.defer(event.chunk().getPos());
         else scan(event.chunk());
     }
@@ -270,21 +269,21 @@ public class StashFinder extends Module {
 
     private void handleKeybinds() {
         if (render.clearTraces.get().isPressed()) tracers.clear();
-        if (privacy.openCoordinateList.get().isPressed() && mc.currentScreen == null) {
+        if (privacy.openCoordinateList.get().isPressed() && mc.screen == null) {
             mc.setScreen(new CoordinateListScreen(GuiThemes.get(), services));
         }
     }
 
     private void scanAcceptedChunks() {
         List<ChunkPos> accepted = oldChunks.drainAccepted();
-        if (mc.world == null || mc.player == null) return;
+        if (mc.level == null || mc.player == null) return;
         for (ChunkPos position : accepted) {
-            WorldChunk chunk = mc.world.getChunkManager().getWorldChunk(position.x, position.z);
+            LevelChunk chunk = mc.level.getChunkSource().getChunkNow(position.x, position.z);
             if (chunk != null) scan(chunk);
         }
     }
 
-    private void scan(WorldChunk chunk) {
+    private void scan(LevelChunk chunk) {
         StashChunk fresh = scanner.scan(chunk);
         if (fresh != null) recorder.commit(fresh, ledger.find(fresh.dimension, fresh.chunkPos));
     }

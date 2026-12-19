@@ -1,8 +1,7 @@
 package com.hunterbuddy.modules.visualrange;
 
 import meteordevelopment.meteorclient.utils.network.MeteorExecutor;
-import net.minecraft.text.Text;
-
+import net.minecraft.network.chat.Component;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
@@ -19,9 +18,9 @@ public final class LeaveClassifier {
         joinedAt = System.currentTimeMillis();
     }
 
-    public void left(Consumer<Text> report, BooleanSupplier moduleActive) {
+    public void left(Consumer<Component> report, BooleanSupplier moduleActive) {
         if (!moduleActive.getAsBoolean()) return;
-        Text serverReason = DisconnectMemory.takeFresh();
+        Component serverReason = DisconnectMemory.takeFresh();
         if (serverReason != null) {
             pendingLeave = 0L;
             report.accept(serverReason);
@@ -38,7 +37,7 @@ public final class LeaveClassifier {
         return joinedAt == 0L || System.currentTimeMillis() - joinedAt < MINIMUM_SESSION_MILLIS;
     }
 
-    private void confirmDeparture(long token, Consumer<Text> report, BooleanSupplier moduleActive) {
+    private void confirmDeparture(long token, Consumer<Component> report, BooleanSupplier moduleActive) {
         try {
             Thread.sleep(TRANSFER_GRACE_MILLIS);
         } catch (InterruptedException interrupted) {
@@ -47,6 +46,6 @@ public final class LeaveClassifier {
         }
         if (pendingLeave != token) return;
         pendingLeave = 0L;
-        if (moduleActive.getAsBoolean()) report.accept(Text.literal(SILENT_LEAVE_REASON));
+        if (moduleActive.getAsBoolean()) report.accept(Component.literal(SILENT_LEAVE_REASON));
     }
 }

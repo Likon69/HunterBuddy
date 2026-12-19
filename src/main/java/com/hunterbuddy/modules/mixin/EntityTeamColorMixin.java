@@ -2,14 +2,14 @@ package com.hunterbuddy.modules.mixin;
 
 import com.hunterbuddy.modules.Shader;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.entity.Entity;
+import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Mixin on {@link Entity#getTeamColorValue()} — when the HunterBuddy Shader
+ * Mixin on {@link Entity#getTeamColor()} — when the HunterBuddy Shader
  * module is active and the entity is in its target set, return the configured
  * outline colour (RGB-packed, alpha omitted) so the vanilla outline shader
  * draws the silhouette in our colour.
@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(Entity.class)
 public class EntityTeamColorMixin {
-    @Inject(method = "getTeamColorValue", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getTeamColor", at = @At("HEAD"), cancellable = true)
     private void hb$forceTeamColor(CallbackInfoReturnable<Integer> cir) {
         Shader shader = Modules.get().get(Shader.class);
         if (shader == null || !shader.isActive()) return;

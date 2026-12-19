@@ -3,9 +3,9 @@ package com.hunterbuddy.render;
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 import com.hunterbuddy.modules.Shader;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import meteordevelopment.meteorclient.mixininterface.IWorldRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.client.gl.Framebuffer;
 
 /**
  * Makes the first-person hand (held item + arm) participate in the vanilla
@@ -65,8 +65,8 @@ public final class HandGlowState {
         // and next frame's WorldRenderer flush draws it into vanilla's outline
         // framebuffer under the world's matrices and FOV — a frame-late, offset
         // copy of the hand.
-        Framebuffer target = HbGlowShader.captureTarget();
-        if (target == null || mc.worldRenderer == null) return;
+        RenderTarget target = HbGlowShader.captureTarget();
+        if (target == null || mc.levelRenderer == null) return;
 
         // Redirect for the WHOLE hand window, not just the final drain.
         //
@@ -80,8 +80,8 @@ public final class HandGlowState {
         // block of the hand colour, with no halo, because our capture never saw
         // it. Items that stay on one layer, an apple or a firework, waited for the
         // drain and looked right, which is exactly the split observed in game.
-        ((IWorldRenderer) mc.worldRenderer).meteor$pushEntityOutlineFramebuffer(target);
-        pushedRenderer = (IWorldRenderer) mc.worldRenderer;
+        ((IWorldRenderer) mc.levelRenderer).meteor$pushEntityOutlineFramebuffer(target);
+        pushedRenderer = (IWorldRenderer) mc.levelRenderer;
 
         submitting = true;
         color = shader.handGlowColor();
@@ -107,7 +107,7 @@ public final class HandGlowState {
      * capture instead.
      *
      * <p>Must be called from inside {@code renderHand}'s model-view push:
-     * {@link net.minecraft.client.render.RenderLayer#draw} reads the model-view
+     * {@link net.minecraft.client.renderer.rendertype.RenderType#draw} reads the model-view
      * at flush time, and the hand's vertices are baked against the camera
      * rotation that is only on the stack there.
      */
@@ -118,8 +118,8 @@ public final class HandGlowState {
             // Drained whenever the window was opened, not only when we recoloured
             // something. Anything left in the shared provider would otherwise be
             // picked up by the next world pass, and an empty draw costs nothing.
-            if (mc.getBufferBuilders() != null) {
-                mc.getBufferBuilders().getOutlineVertexConsumers().draw();
+            if (mc.renderBuffers() != null) {
+                mc.renderBuffers().outlineBufferSource().endOutlineBatch();
             }
         } finally {
             // Closed here rather than around the drain alone, so the redirect

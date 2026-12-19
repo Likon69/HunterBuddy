@@ -5,11 +5,11 @@ import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.mc.inventory.InventoryBridge;
 import com.hunterbuddy.util.GliderSwap;
 import java.util.function.Consumer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
 
 public final class HunterEquipmentWatch {
     private record Click(String by, long tick, long worldTime, long version) {}
@@ -21,28 +21,28 @@ public final class HunterEquipmentWatch {
 
     private HunterEquipmentWatch() {}
 
-    public static void clicked(Consumer<String> log, long tick, Sensors sensors, MinecraftClient client, InventoryBridge inventory, String by) {
+    public static void clicked(Consumer<String> log, long tick, Sensors sensors, Minecraft client, InventoryBridge inventory, String by) {
         bridge = inventory;
         pending = new Click(by, tick, worldTime(client), inventory.playerVersion());
         log.accept("EQUIP_CLICK by=" + by + " tick=" + tick + " dim=" + sensors.dimensionKey() + " selClient=" + sensors.selectedSlot()
             + " selServer=" + sensors.serverSlot() + " version=" + pending.version() + " " + snapshot(client, inventory));
     }
 
-    public static void ended(Consumer<String> log, long tick, ExitReason reason, String result, int slot, MinecraftClient client, InventoryBridge inventory) {
+    public static void ended(Consumer<String> log, long tick, ExitReason reason, String result, int slot, Minecraft client, InventoryBridge inventory) {
         Click click = pending;
         if (click == null) return;
         pending = null;
         endedBy = click.by();
         endedAtWorld = worldTime(client);
-        ClientPlayerEntity player = client.player;
+        LocalPlayer player = client.player;
         log.accept("EQUIP_END by=" + click.by() + " reason=" + reason + " result=" + result + " ticks=" + (tick - click.tick())
             + " version=" + inventory.playerVersion() + " versionDelta=" + (inventory.playerVersion() - click.version())
-            + " usedSlot=" + slot + " slotItem=" + (player == null || slot < 0 ? "none" : name(player.getInventory().getStack(slot)))
+            + " usedSlot=" + slot + " slotItem=" + (player == null || slot < 0 ? "none" : name(player.getInventory().getItem(slot)))
             + " packets=unreadable " + snapshot(client, inventory));
     }
 
     public static void regear(Consumer<String> log) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         long now = worldTime(client);
         Click click = pending;
         String exchange = click != null ? "pending by=" + click.by() + " ticksSinceClick=" + (now - click.worldTime())
@@ -50,26 +50,26 @@ public final class HunterEquipmentWatch {
         log.accept("REGEAR_CHESTPLATE_COUNT exchange=" + exchange + " " + snapshot(client, bridge));
     }
 
-    private static long worldTime(MinecraftClient client) {
-        return client.world == null ? 0 : client.world.getTime();
+    private static long worldTime(Minecraft client) {
+        return client.level == null ? 0 : client.level.getGameTime();
     }
 
-    private static String snapshot(MinecraftClient client, InventoryBridge inventory) {
-        ClientPlayerEntity player = client.player;
+    private static String snapshot(Minecraft client, InventoryBridge inventory) {
+        LocalPlayer player = client.player;
         if (player == null) return "player=none";
-        ItemStack worn = player.getEquippedStack(EquipmentSlot.CHEST);
+        ItemStack worn = player.getItemBySlot(EquipmentSlot.CHEST);
         int counted = 0;
-        for (int slot = 0; slot < player.getInventory().size(); slot++) {
-            if (GliderSwap.isChestPiece(player.getInventory().getStack(slot))) counted++;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            if (GliderSwap.isChestPiece(player.getInventory().getItem(slot))) counted++;
         }
-        return "hand=" + name(player.getMainHandStack()) + " worn=" + name(worn) + " cursor=" + name(player.currentScreenHandler.getCursorStack())
-            + " screen=" + (client.currentScreen == null ? "none" : client.currentScreen.getClass().getSimpleName())
-            + " handlerOpen=" + (player.currentScreenHandler != player.playerScreenHandler)
+        return "hand=" + name(player.getMainHandItem()) + " worn=" + name(worn) + " cursor=" + name(player.containerMenu.getCarried())
+            + " screen=" + (client.screen == null ? "none" : client.screen.getClass().getSimpleName())
+            + " handlerOpen=" + (player.containerMenu != player.inventoryMenu)
             + " confirmedChest=" + (inventory == null ? "unreadable" : String.valueOf(inventory.confirmedChest(worn)))
             + " chestplatesClient=" + counted + " chestplatesConfirmed=" + (inventory == null ? "unreadable" : String.valueOf(inventory.confirmedTotal(GliderSwap::isChestPiece)));
     }
 
     private static String name(ItemStack stack) {
-        return stack.isEmpty() ? "empty" : Registries.ITEM.getId(stack.getItem()).getPath() + "x" + stack.getCount();
+        return stack.isEmpty() ? "empty" : BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath() + "x" + stack.getCount();
     }
 }

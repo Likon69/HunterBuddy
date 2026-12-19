@@ -7,12 +7,12 @@ import java.util.Map;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Predicate;
-import net.minecraft.util.BlockRotation;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Rotation;
 
 public final class ShipwreckSite {
     public static final int MIN_PRESENT = 64;
-    public record Key(String model, BlockRotation rotation, int originX, int originZ) {}
+    public record Key(String model, Rotation rotation, int originX, int originZ) {}
     public record ChunkScore(int chunkX, int chunkZ, int originY, int present, int missing, int contradictory) {
         public int total() { return present + missing + contradictory; }
         public boolean cut() { return total() > 0 && (long) present * 100 <= (long) total() * 10; }

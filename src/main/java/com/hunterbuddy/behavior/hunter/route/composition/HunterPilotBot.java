@@ -43,7 +43,7 @@ import com.hunterbuddy.behavior.resource.Resource;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import net.minecraft.block.Blocks;
+import net.minecraft.world.level.block.Blocks;
 
 public final class HunterPilotBot extends HunterBot implements LiveWorldBot {
     private final WorldReader world;

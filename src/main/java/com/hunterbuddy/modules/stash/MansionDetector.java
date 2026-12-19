@@ -1,14 +1,14 @@
 package com.hunterbuddy.modules.stash;
 
-import net.minecraft.block.Blocks;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.Heightmap;
-import net.minecraft.world.biome.Biome;
-import net.minecraft.world.biome.BiomeKeys;
-import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.WorldChunk;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 public final class MansionDetector {
     private static final int CHUNK_CENTER = 8;
@@ -16,27 +16,27 @@ public final class MansionDetector {
     private MansionDetector() {
     }
 
-    public static boolean isMansion(WorldChunk chunk) {
-        if (!chunk.hasHeightmap(Heightmap.Type.WORLD_SURFACE)) return false;
-        int surface = chunk.sampleHeightmap(Heightmap.Type.WORLD_SURFACE, CHUNK_CENTER, CHUNK_CENTER);
+    public static boolean isMansion(LevelChunk chunk) {
+        if (!chunk.hasPrimedHeightmap(Heightmap.Types.WORLD_SURFACE)) return false;
+        int surface = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, CHUNK_CENTER, CHUNK_CENTER);
         return isDarkForest(chunk, surface) && hasMansionWood(chunk);
     }
 
-    private static boolean isDarkForest(WorldChunk chunk, int surface) {
-        World world = chunk.getWorld();
+    private static boolean isDarkForest(LevelChunk chunk, int surface) {
+        Level world = chunk.getLevel();
         BlockPos center = new BlockPos(
-            chunk.getPos().getStartX() + CHUNK_CENTER, surface, chunk.getPos().getStartZ() + CHUNK_CENTER);
-        RegistryEntry<Biome> biome = world.getBiome(center);
-        return biome.matchesKey(BiomeKeys.DARK_FOREST);
+            chunk.getPos().getMinBlockX() + CHUNK_CENTER, surface, chunk.getPos().getMinBlockZ() + CHUNK_CENTER);
+        Holder<Biome> biome = world.getBiome(center);
+        return biome.is(Biomes.DARK_FOREST);
     }
 
-    private static boolean hasMansionWood(WorldChunk chunk) {
+    private static boolean hasMansionWood(LevelChunk chunk) {
         boolean birch = false;
         boolean darkOak = false;
-        for (ChunkSection section : chunk.getSectionArray()) {
-            if (section == null || section.isEmpty()) continue;
-            birch |= section.hasAny(state -> state.isOf(Blocks.BIRCH_PLANKS));
-            darkOak |= section.hasAny(state -> state.isOf(Blocks.DARK_OAK_PLANKS) || state.isOf(Blocks.DARK_OAK_LOG));
+        for (LevelChunkSection section : chunk.getSections()) {
+            if (section == null || section.hasOnlyAir()) continue;
+            birch |= section.maybeHas(state -> state.is(Blocks.BIRCH_PLANKS));
+            darkOak |= section.maybeHas(state -> state.is(Blocks.DARK_OAK_PLANKS) || state.is(Blocks.DARK_OAK_LOG));
         }
         return birch && darkOak;
     }

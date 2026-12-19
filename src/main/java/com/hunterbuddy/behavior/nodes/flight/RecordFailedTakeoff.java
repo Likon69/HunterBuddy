@@ -6,7 +6,7 @@ import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.result.NodeResult;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.mc.flight.FlightPlan;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class RecordFailedTakeoff extends Decorator {
     private final FlightPlan plan;
@@ -19,7 +19,7 @@ public final class RecordFailedTakeoff extends Decorator {
 
     @Override
     protected void onStart(TickContext ctx) {
-        origin = plan.world().feet().toImmutable();
+        origin = plan.world().feet().immutable();
     }
 
     @Override

@@ -1,20 +1,20 @@
 package com.hunterbuddy.util;
 
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.FireworksComponent;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.Fireworks;
 
 public final class Rockets {
    private Rockets() {
    }
 
    public static boolean isPlain(ItemStack stack) {
-      if (stack == null || !stack.isOf(Items.FIREWORK_ROCKET)) {
+      if (stack == null || !stack.is(Items.FIREWORK_ROCKET)) {
          return false;
       }
 
-      FireworksComponent component = stack.get(DataComponentTypes.FIREWORKS);
+      Fireworks component = stack.get(DataComponents.FIREWORKS);
       return component == null || component.explosions().isEmpty();
    }
 }

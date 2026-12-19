@@ -33,11 +33,11 @@ final class HunterRocketPulse extends RocketAction {
 
     private boolean lookingStraightUp() {
         var player = route.world().client().player;
-        return player != null && HunterAscentLook.straightUp(player.getPitch());
+        return player != null && HunterAscentLook.straightUp(player.getXRot());
     }
 
     private boolean rocketDue(long tick) {
         var client = route.world().client();
-        return tick - run.lastRocketTick() >= HunterAscentCheck.USER_ROCKET_SPACING_TICKS && client.world != null && client.player != null;
+        return tick - run.lastRocketTick() >= HunterAscentCheck.USER_ROCKET_SPACING_TICKS && client.level != null && client.player != null;
     }
 }

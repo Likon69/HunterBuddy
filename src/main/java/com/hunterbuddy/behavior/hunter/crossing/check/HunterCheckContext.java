@@ -13,7 +13,6 @@ import com.hunterbuddy.behavior.hunter.crossing.approach.HunterFindNativeLanding
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalGeometry;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalShape;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirAnchorTree;
-import net.minecraft.block.Blocks;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterReusedPortal;
 import com.hunterbuddy.behavior.hunter.crossing.approach.HunterPlatformWalk;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterAirPlatform;
@@ -25,8 +24,9 @@ import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 
 public final class HunterCheckContext {
     private static final Key<String> CHECK_FAILURE = new Key<>("hunter-check-failure", String.class, Scope.OWNER, false);
@@ -143,11 +143,11 @@ public final class HunterCheckContext {
     public boolean sourcePortalLit() { return portalState.sourcePortal() != null; }
     public boolean sourcePortalOut() {
         var site = portalState.site();
-        if (site == null || !route.world().loaded(site.origin().up())) return false;
-        return HunterPortalShape.read(route.world(), site.origin().up()) == null;
+        if (site == null || !route.world().loaded(site.origin().above())) return false;
+        return HunterPortalShape.read(route.world(), site.origin().above()) == null;
     }
     public boolean frameInWorld() {
-        return portalState.site() != null && portalState.site().frame().stream().allMatch(pos -> route.world().state(pos).isOf(Blocks.OBSIDIAN));
+        return portalState.site() != null && portalState.site().frame().stream().allMatch(pos -> route.world().state(pos).is(Blocks.OBSIDIAN));
     }
     public boolean frameComplete() { return portalState.site() != null && portalState.placed().containsAll(portalState.site().frame()); }
     public boolean frameSiteReached() { return portalState.siteReached(); }
@@ -189,10 +189,10 @@ public final class HunterCheckContext {
         return cooldownInsidePortal() && !portalContact();
     }
     public boolean portalContact() {
-        Box box = route.world().client().player.getBoundingBox();
-        for (BlockPos pos : BlockPos.iterate(BlockPos.ofFloored(box.minX, box.minY, box.minZ),
-            BlockPos.ofFloored(box.maxX, box.maxY, box.maxZ))) {
-            if (box.intersects(new Box(pos)) && HunterPortalShape.portal(route.world(), pos)) return true;
+        AABB box = route.world().client().player.getBoundingBox();
+        for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(box.minX, box.minY, box.minZ),
+            BlockPos.containing(box.maxX, box.maxY, box.maxZ))) {
+            if (box.intersects(new AABB(pos)) && HunterPortalShape.portal(route.world(), pos)) return true;
         }
         return false;
     }
@@ -201,11 +201,11 @@ public final class HunterCheckContext {
         HunterPortalShape own = portal(target);
         if (own == null) return false;
         var player = route.world().client().player;
-        BlockPos feet = BlockPos.ofFloored(player.getX(), Math.floor(player.getBoundingBox().minY), player.getZ());
+        BlockPos feet = BlockPos.containing(player.getX(), Math.floor(player.getBoundingBox().minY), player.getZ());
         return HunterPortalShape.portal(route.world(), feet) && own.contains(feet);
     }
-    public boolean cooldownInsidePortal() { return !route.passage().armed() && route.world().client().player.hasPortalCooldown(); }
-    public boolean portalCooldownOver() { return !route.world().client().player.hasPortalCooldown(); }
+    public boolean cooldownInsidePortal() { return !route.passage().armed() && route.world().client().player.isOnPortalCooldown(); }
+    public boolean portalCooldownOver() { return !route.world().client().player.isOnPortalCooldown(); }
 
     HunterCheckRecord record() {
         Map<String, Long> durations = stages.durationsAt(System.currentTimeMillis());

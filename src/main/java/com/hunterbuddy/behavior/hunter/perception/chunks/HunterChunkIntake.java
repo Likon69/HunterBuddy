@@ -23,13 +23,13 @@ import java.util.Locale;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 
 public final class HunterChunkIntake implements AutoCloseable {
-    private final MinecraftClient client;
+    private final Minecraft client;
     private final HunterSettings settings;
     private final Consumer<String> log;
     private final HunterWorldSession world;
@@ -55,7 +55,7 @@ public final class HunterChunkIntake implements AutoCloseable {
     private long droppedSinceNote;
     private long lastDropNote = Long.MIN_VALUE;
 
-    public HunterChunkIntake(MinecraftClient client, HunterSettings settings, Consumer<String> log, HunterWorldSession world,
+    public HunterChunkIntake(Minecraft client, HunterSettings settings, Consumer<String> log, HunterWorldSession world,
                             HunterRegionMemory regions, HunterSignalIntake signals, HunterAnalysis analysis,
                             BooleanSupplier closed, BooleanSupplier bind, BiConsumer<String, BlockPos> readPortal) {
         this.client = client;
@@ -80,7 +80,7 @@ public final class HunterChunkIntake implements AutoCloseable {
     public void clear() { source.clear(); }
     public void clearArrivals() { arrivals.clear(); }
     public void clearWaiting() { waiting.clear(); }
-    public void move(int x, int z) { arrivals.move(x, z, client.options.getClampedViewDistance(), monotone()); }
+    public void move(int x, int z) { arrivals.move(x, z, client.options.getEffectiveRenderDistance(), monotone()); }
     public void drain() { perception.drain(settings.integer("results-per-tick"), this::merge, log); }
     public long observed() { return observed; }
     public long dropped() { return dropped; }
@@ -93,8 +93,8 @@ public final class HunterChunkIntake implements AutoCloseable {
         }
     }
 
-    private void receive(WorldChunk chunk, boolean received) {
-        if (closed.getAsBoolean() || !bind.getAsBoolean() || chunk.getWorld() != client.world) return;
+    private void receive(LevelChunk chunk, boolean received) {
+        if (closed.getAsBoolean() || !bind.getAsBoolean() || chunk.getLevel() != client.level) return;
         HunterGrid grid = regions.grid();
         if (!originKnown) {
             originKnown = true;
@@ -117,7 +117,7 @@ public final class HunterChunkIntake implements AutoCloseable {
 
     public HunterLavaColumns lavaColumns() { return lavaColumns; }
 
-    private void noteDrop(WorldChunk chunk) {
+    private void noteDrop(LevelChunk chunk) {
         dropped++;
         droppedSinceNote++;
         long now = System.nanoTime() / 1_000_000;

@@ -8,7 +8,7 @@ import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.regear.session.HunterRegear;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterChooseRegearSite extends Action {
     private final HunterRoute route;
@@ -28,7 +28,7 @@ public final class HunterChooseRegearSite extends Action {
             BlockPos service = box.serviceCell();
             BlockPos shulker = box.shulkerCell();
             if (service.equals(regear.service().pos()) && shulker.equals(regear.supply().position())) return Success.INSTANCE;
-            regear.service().locate(service.toImmutable());
+            regear.service().locate(service.immutable());
             regear.supply().locate(shulker);
             route.runtime().log("REGEAR_SITE service=" + service.toShortString() + " shulker=" + shulker.toShortString());
             regear.save(ctx, "site");

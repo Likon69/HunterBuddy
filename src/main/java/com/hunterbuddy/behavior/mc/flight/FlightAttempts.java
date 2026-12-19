@@ -2,7 +2,7 @@ package com.hunterbuddy.behavior.mc.flight;
 
 import java.util.HashSet;
 import java.util.Set;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class FlightAttempts {
     private final Set<BlockPos> failedLandings = new HashSet<>();

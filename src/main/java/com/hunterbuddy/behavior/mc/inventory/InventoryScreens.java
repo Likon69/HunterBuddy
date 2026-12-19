@@ -3,9 +3,9 @@ package com.hunterbuddy.behavior.mc.inventory;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.resource.Lease;
 import com.hunterbuddy.behavior.resource.Resource;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.BlockHitResult;
 
 final class InventoryScreens {
     private final WorldReader world;
@@ -32,17 +32,17 @@ final class InventoryScreens {
         manual.lease(lease);
         if (session.isOurs() && session.container()) return pos.equals(session.opened());
         if (session.isOurs() && !manual.transactionPending()) session.forgetScreen();
-        if (quarantine.cause() != null || !world.available() || world.client().currentScreen != null || !world.loaded(pos)) return false;
+        if (quarantine.cause() != null || !world.available() || world.client().screen != null || !world.loaded(pos)) return false;
         if (session.requestPending()) return false;
-        net.minecraft.block.Block block = world.state(pos).getBlock();
-        if (!(block instanceof net.minecraft.block.ChestBlock) && !(block instanceof net.minecraft.block.ShulkerBoxBlock)
-            && block != net.minecraft.block.Blocks.ENDER_CHEST) return false;
-        if (!(world.client().crosshairTarget instanceof BlockHitResult hit) || !hit.getBlockPos().equals(pos)
-            || world.client().player.getEyePos().squaredDistanceTo(hit.getPos()) > 4.5 * 4.5) return false;
+        net.minecraft.world.level.block.Block block = world.state(pos).getBlock();
+        if (!(block instanceof net.minecraft.world.level.block.ChestBlock) && !(block instanceof net.minecraft.world.level.block.ShulkerBoxBlock)
+            && block != net.minecraft.world.level.block.Blocks.ENDER_CHEST) return false;
+        if (!(world.client().hitResult instanceof BlockHitResult hit) || !hit.getBlockPos().equals(pos)
+            || world.client().player.getEyePosition().distanceToSqr(hit.getLocation()) > 4.5 * 4.5) return false;
         session.beginRequest(pos, block);
         emitter.markOwn();
         try {
-            world.client().interactionManager.interactBlock(world.client().player, Hand.MAIN_HAND, hit);
+            world.client().gameMode.useItemOn(world.client().player, InteractionHand.MAIN_HAND, hit);
         } finally {
             emitter.markNone();
         }
@@ -50,14 +50,14 @@ final class InventoryScreens {
     }
 
     boolean screenOpen() {
-        return world.available() && world.client().currentScreen != null;
+        return world.available() && world.client().screen != null;
     }
 
     boolean close() {
         if (!session.isOurs()) return false;
         if (manual.current() != null && !manual.current().confirmed() && !manual.current().failed()) return false;
-        if (quarantine.cause() != null || !session.handler().getCursorStack().isEmpty() || tickets.current() != null && !tickets.current().finished()) return false;
-        if (session.handler() != world.client().player.playerScreenHandler) world.client().player.closeHandledScreen();
+        if (quarantine.cause() != null || !session.handler().getCarried().isEmpty() || tickets.current() != null && !tickets.current().finished()) return false;
+        if (session.handler() != world.client().player.inventoryMenu) world.client().player.closeContainer();
         session.forgetScreen();
         return true;
     }
@@ -68,8 +68,8 @@ final class InventoryScreens {
     }
 
     boolean playerClaimable() {
-        return world.available() && quarantine.cause() == null && world.client().currentScreen == null
-            && world.client().player.currentScreenHandler == world.client().player.playerScreenHandler;
+        return world.available() && quarantine.cause() == null && world.client().screen == null
+            && world.client().player.containerMenu == world.client().player.inventoryMenu;
     }
 
     boolean claimPlayer(Lease lease) {

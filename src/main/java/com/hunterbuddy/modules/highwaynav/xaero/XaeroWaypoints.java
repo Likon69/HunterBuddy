@@ -2,7 +2,7 @@ package com.hunterbuddy.modules.highwaynav.xaero;
 
 import java.util.Comparator;
 import java.util.List;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import xaero.common.minimap.waypoints.Waypoint;
 import xaero.hud.minimap.BuiltInHudModules;
 import xaero.hud.minimap.module.MinimapSession;
@@ -10,7 +10,7 @@ import xaero.hud.minimap.waypoint.set.WaypointSet;
 import xaero.hud.minimap.world.MinimapWorld;
 
 public final class XaeroWaypoints {
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
 
     public List<TempWaypoint> temporary() {
         WaypointSet set = currentSet();
@@ -51,7 +51,7 @@ public final class XaeroWaypoints {
     }
 
     private void refresh() {
-        if (mc.player == null || mc.world == null || !XaeroMods.worldMapLoaded()) return;
+        if (mc.player == null || mc.level == null || !XaeroMods.worldMapLoaded()) return;
         xaero.map.mods.SupportMods.xaeroMinimap.requestWaypointsRefresh();
     }
 }

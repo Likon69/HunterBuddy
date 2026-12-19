@@ -5,9 +5,9 @@ import java.util.concurrent.ThreadLocalRandom;
 import meteordevelopment.meteorclient.utils.player.PlayerUtils;
 import meteordevelopment.meteorclient.utils.world.Dimension;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 public class Utils {
@@ -29,38 +29,38 @@ public class Utils {
     }
 
     public static boolean isIn2b2tQueue() {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.player == null || mc.getNetworkHandler() == null) return false;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.getConnection() == null) return false;
         return PlayerUtils.getDimension() == Dimension.End
             && mc.player.getAbilities().flying
-            && mc.getNetworkHandler().getPlayerList().size() <= MAX_QUEUE_PLAYERS;
+            && mc.getConnection().getOnlinePlayers().size() <= MAX_QUEUE_PLAYERS;
     }
 
-    public static int firework(MinecraftClient mc, boolean elytraRequired) {
+    public static int firework(Minecraft mc, boolean elytraRequired) {
         return FireworkUse.use(mc, elytraRequired);
     }
 
-    public static void setPressed(KeyBinding key, boolean pressed) {
-        key.setPressed(pressed);
+    public static void setPressed(KeyMapping key, boolean pressed) {
+        key.setDown(pressed);
     }
 
-    public static void holdJump(MinecraftClient mc) {
+    public static void holdJump(Minecraft mc) {
         setJump(mc, true);
     }
 
-    public static void releaseJump(MinecraftClient mc) {
+    public static void releaseJump(Minecraft mc) {
         setJump(mc, false);
     }
 
-    public static Vec3d positionInDirection(Vec3d pos, double yaw, double distance) {
+    public static Vec3 positionInDirection(Vec3 pos, double yaw, double distance) {
         return YawMath.positionInDirection(pos, yaw, distance);
     }
 
-    public static Vec3d yawToDirection(double yaw) {
+    public static Vec3 yawToDirection(double yaw) {
         return YawMath.yawToDirection(yaw);
     }
 
-    public static double distancePointToDirection(Vec3d point, Vec3d direction, @Nullable Vec3d start) {
+    public static double distancePointToDirection(Vec3 point, Vec3 direction, @Nullable Vec3 start) {
         return YawMath.distancePointToDirection(point, direction, start);
     }
 
@@ -76,9 +76,9 @@ public class Utils {
         DiscordWebhook.send(webhookURL, jsonObject, pingID);
     }
 
-    private static void setJump(MinecraftClient mc, boolean pressed) {
+    private static void setJump(Minecraft mc, boolean pressed) {
         if (mc.player == null) return;
         BaritoneHelper.setJumpPressed(pressed);
-        setPressed(mc.options.jumpKey, pressed);
+        setPressed(mc.options.keyJump, pressed);
     }
 }

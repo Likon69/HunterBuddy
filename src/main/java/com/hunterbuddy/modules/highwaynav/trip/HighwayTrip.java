@@ -8,12 +8,12 @@ import com.hunterbuddy.modules.highwaynav.xaero.TempWaypoint;
 import com.hunterbuddy.modules.highwaynav.xaero.XaeroWaypoints;
 import java.util.function.Consumer;
 import meteordevelopment.meteorclient.events.render.Render2DEvent;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
 
 public final class HighwayTrip {
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
     private final TripOptions options;
     private final Consumer<String> info;
     private final Consumer<String> error;
@@ -45,7 +45,7 @@ public final class HighwayTrip {
         log.step(mc.player.getX(), mc.player.getZ());
         if (options.renderPath()) path.refresh(waypoints.temporary(), mc.player.getX(), mc.player.getZ());
         navigator.tick();
-        if (options.showLabel()) label.update(navigator.remaining() + goalOffset, mc.world.getTime(), mc.player.getX(), mc.player.getZ());
+        if (options.showLabel()) label.update(navigator.remaining() + goalOffset, mc.level.getGameTime(), mc.player.getX(), mc.player.getZ());
         if (navigator.state() == NavigatorState.FAILED) {
             error.accept("Navigation failed: " + navigator.failure());
             return false;
@@ -86,7 +86,7 @@ public final class HighwayTrip {
     private void disconnect() {
         String reason = "Highway taxi arrived: " + log.summary() + ".";
         info.accept(reason);
-        mc.player.networkHandler.onDisconnect(new DisconnectS2CPacket(Text.literal(reason)));
+        mc.player.connection.handleDisconnect(new ClientboundDisconnectPacket(Component.literal(reason)));
     }
 
     private boolean startLeg(TempWaypoint waypoint) {

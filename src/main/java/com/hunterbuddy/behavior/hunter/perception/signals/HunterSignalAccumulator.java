@@ -6,7 +6,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterSignalAccumulator {
     private final Map<HunterSignal.Kind, HunterSignal> examples = new EnumMap<>(HunterSignal.Kind.class);

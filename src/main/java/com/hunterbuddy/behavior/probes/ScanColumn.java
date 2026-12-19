@@ -11,7 +11,7 @@ import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class ScanColumn extends Action {
     private final Key<BlockPos> originKey;
@@ -48,7 +48,7 @@ public final class ScanColumn extends Action {
             return Success.INSTANCE;
         }
         for (int scanned = 0; scanned < 64 && index < height; scanned++, index++) {
-            BlockPos pos = origin.up(index);
+            BlockPos pos = origin.above(index);
             if (!world.inBounds(pos) || !world.loaded(pos)) return fail(FailureCode.UNREACHABLE, "column outside loaded world");
             if (!world.cleared(pos)) found.add(pos);
         }

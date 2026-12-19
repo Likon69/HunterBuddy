@@ -22,12 +22,13 @@ import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.nodes.flow.Condition;
 import com.hunterbuddy.behavior.nodes.flow.Selector;
 import com.hunterbuddy.behavior.nodes.lifecycle.InventoryMilestone;
-import net.minecraft.item.Items;
 import com.hunterbuddy.behavior.nodes.flow.Deferred;
 import com.hunterbuddy.behavior.nodes.flow.ReactiveSelector;
 import com.hunterbuddy.behavior.nodes.recovery.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
+import net.minecraft.world.item.Items;
+
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.checkFallback;
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.guard;
 
@@ -81,7 +82,7 @@ public final class HunterSkipCrossingTree {
         WorldReader world = route.world();
         return new Sequence("restore-elytra-after-crossing", equipSpareElytra(route),
             new InventoryMilestone("note-elytra-restored", ctx -> route.runtime().log("CROSSING_ELYTRA_RESTORED worn=" + world.elytraEquipped()
-                + " spare=" + world.countMatching(stack -> stack.isOf(Items.ELYTRA)))));
+                + " spare=" + world.countMatching(stack -> stack.is(Items.ELYTRA)))));
     }
 
     private static Node persist(HunterCheckContext check, int step) {

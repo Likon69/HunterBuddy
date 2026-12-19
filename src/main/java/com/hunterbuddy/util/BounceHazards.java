@@ -1,25 +1,25 @@
 package com.hunterbuddy.util;
 
 import java.util.Set;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.phys.Vec3;
 
 public final class BounceHazards {
    private BounceHazards() {
    }
 
    public static Entity nearest(
-      ClientWorld world, ClientPlayerEntity player, Vec3d heading, Set<EntityType<?>> types, double range, double width, double height
+      ClientLevel world, LocalPlayer player, Vec3 heading, Set<EntityType<?>> types, double range, double width, double height
    ) {
-      Vec3d origin = player.getEntityPos();
+      Vec3 origin = player.position();
       Entity nearest = null;
       double nearestAhead = range;
-      for (Entity entity : world.getEntities()) {
+      for (Entity entity : world.entitiesForRendering()) {
          if (!types.contains(entity.getType())) continue;
-         Vec3d offset = entity.getEntityPos().subtract(origin);
+         Vec3 offset = entity.position().subtract(origin);
          double ahead = offset.x * heading.x + offset.z * heading.z;
          double lateral = Math.abs(offset.x * heading.z - offset.z * heading.x);
          if (ahead <= 0.0 || ahead > nearestAhead) continue;

@@ -14,8 +14,8 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import meteordevelopment.meteorclient.MeteorClient;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -107,14 +107,14 @@ public final class SorterStore {
     }
 
     static String key() {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         String server = "unknown";
-        if (mc.getCurrentServerEntry() != null) {
-            server = mc.getCurrentServerEntry().address;
-        } else if (mc.isInSingleplayer() && mc.getServer() != null) {
-            server = "sp_" + mc.getServer().getSaveProperties().getLevelName();
+        if (mc.getCurrentServer() != null) {
+            server = mc.getCurrentServer().ip;
+        } else if (mc.isLocalServer() && mc.getSingleplayerServer() != null) {
+            server = "sp_" + mc.getSingleplayerServer().getWorldData().getLevelName();
         }
-        String dim = mc.world == null ? "none" : mc.world.getRegistryKey().getValue().toString();
+        String dim = mc.level == null ? "none" : mc.level.dimension().identifier().toString();
         return sanitize(server) + "__" + sanitize(dim);
     }
 

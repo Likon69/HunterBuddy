@@ -4,7 +4,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class HunterAscentMined {
     private final Set<BlockPos> confirmed = new HashSet<>();
@@ -12,7 +12,7 @@ final class HunterAscentMined {
 
     HunterAscentMined(Consumer<String> log) { this.log = log; }
 
-    void confirm(BlockPos pos) { confirmed.add(pos.toImmutable()); }
+    void confirm(BlockPos pos) { confirmed.add(pos.immutable()); }
 
     void reset() { confirmed.clear(); }
 

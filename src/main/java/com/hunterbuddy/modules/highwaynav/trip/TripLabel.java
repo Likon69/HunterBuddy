@@ -7,7 +7,7 @@ import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.events.render.Render2DEvent;
 import meteordevelopment.meteorclient.utils.render.NametagUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphics;
 import org.joml.Vector3d;
 
 final class TripLabel {
@@ -57,11 +57,11 @@ final class TripLabel {
         return seconds <= 0 ? 0 : Math.hypot(last.x() - first.x(), last.z() - first.z()) / seconds;
     }
 
-    private static void draw(DrawContext context, Vector3d screen, String text) {
-        int width = MeteorClient.mc.textRenderer.getWidth(text);
+    private static void draw(GuiGraphics context, Vector3d screen, String text) {
+        int width = MeteorClient.mc.font.width(text);
         NametagUtils.begin(screen, context);
         context.fill(-width / 2 - PADDING, -PADDING, width / 2 + PADDING, TEXT_HEIGHT + PADDING, BACKGROUND);
-        context.drawText(MeteorClient.mc.textRenderer, text, -width / 2, 0, TEXT, true);
+        context.drawString(MeteorClient.mc.font, text, -width / 2, 0, TEXT, true);
         NametagUtils.end(context);
     }
 }

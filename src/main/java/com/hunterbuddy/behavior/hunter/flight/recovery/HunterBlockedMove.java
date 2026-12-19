@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hunter.flight.recovery;
 
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPathReason;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public record HunterBlockedMove(BlockPos target, HunterPathReason reason, long notedAt) {
     public boolean matches(BlockPos point) {

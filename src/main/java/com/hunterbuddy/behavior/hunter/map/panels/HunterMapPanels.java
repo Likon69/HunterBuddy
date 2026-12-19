@@ -9,12 +9,12 @@ import com.hunterbuddy.behavior.hunter.map.screen.HunterMapLayout;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.input.MouseButtonEvent;
 
 public final class HunterMapPanels {
-    public record Surface(DrawContext context, TextRenderer text, int width, int bottom) {}
+    public record Surface(GuiGraphics context, Font text, int width, int bottom) {}
     private static final int MIN_WIDTH = 190;
     private static final int PANEL_WIDTH = 284;
     private static final int DESIGN_SCREEN_WIDTH = 960;
@@ -33,7 +33,7 @@ public final class HunterMapPanels {
     private int firstScrollingCard;
     private int scrollingTop;
     private int visibleBottom;
-    private TextRenderer text;
+    private Font text;
     private int top = HunterMapLayout.TOP;
 
     public HunterMapPanels(List<HunterMapSidePanel> fixed, List<HunterMapSidePanel> details) {
@@ -94,7 +94,7 @@ public final class HunterMapPanels {
         return canvas.mouseY() >= clipTop && canvas.mouseY() < visibleBottom ? tooltip : null;
     }
 
-    void layout(int screenWidth, int limit, TextRenderer text) {
+    void layout(int screenWidth, int limit, Font text) {
         this.text = text;
         visibleBottom = Math.max(top + 1, limit);
         placed.clear();
@@ -118,7 +118,7 @@ public final class HunterMapPanels {
         if (scrolling.offset() > 0) placed.subList(firstScrollingCard, placed.size()).replaceAll(card -> card.shifted(-scrolling.offset()));
     }
 
-    private HunterMapPanelCard place(int index, int screenWidth, int y, TextRenderer text) {
+    private HunterMapPanelCard place(int index, int screenWidth, int y, Font text) {
         boolean icon = compact(screenWidth) && !iconOpen[index];
         int width = icon ? HunterMapPanelPainter.ICON : width(screenWidth);
         int x = Math.max(0, screenWidth - RIGHT_MARGIN - width);
@@ -130,7 +130,7 @@ public final class HunterMapPanels {
         return new HunterMapPanelCard(index, content, new HunterMapPanelCard.Bounds(x, y, width, bottom - y), presentation, rows);
     }
 
-    private List<HunterMapPanelCard.Row> rows(HunterMapPanelContents.Snapshot snapshot, HunterMapPanelCard.Bounds bounds, TextRenderer text, HunterMapPanelCard.Presentation presentation) {
+    private List<HunterMapPanelCard.Row> rows(HunterMapPanelContents.Snapshot snapshot, HunterMapPanelCard.Bounds bounds, Font text, HunterMapPanelCard.Presentation presentation) {
         if (presentation != HunterMapPanelCard.Presentation.OPEN) return List.of();
         List<HunterMapPanelCard.Row> rows = new ArrayList<>();
         int y = bounds.y() + HunterMapPanelPainter.HEADER;
@@ -142,7 +142,7 @@ public final class HunterMapPanels {
         return rows;
     }
 
-    public boolean click(Click click, int screenWidth) {
+    public boolean click(MouseButtonEvent click, int screenWidth) {
         if (click.y() < top || click.y() >= visibleBottom) return false;
         for (var card : placed) {
             if (!contains(card, click.x(), click.y())) continue;
@@ -155,7 +155,7 @@ public final class HunterMapPanels {
         return false;
     }
 
-    private void headerClick(HunterMapPanelCard card, Click click, int screenWidth) {
+    private void headerClick(HunterMapPanelCard card, MouseButtonEvent click, int screenWidth) {
         var panel = panels.get(card.index());
         int right = card.bounds().x() + card.bounds().width() - HunterMapPanelPainter.PADDING;
         boolean headline = card.panel().look() == HunterMapSidePanel.Look.HEADLINE;
@@ -164,7 +164,7 @@ public final class HunterMapPanels {
         toggle(card.index(), screenWidth);
     }
 
-    private void activateRow(HunterMapPanelCard card, Click click) {
+    private void activateRow(HunterMapPanelCard card, MouseButtonEvent click) {
         for (var row : card.rows()) {
             boolean fullyVisible = row.bounds().y() >= clipTop(card) && row.bounds().y() + row.bounds().height() <= visibleBottom;
             if (fullyVisible && row.content() instanceof HunterMapPanelRow.Controls controls) {

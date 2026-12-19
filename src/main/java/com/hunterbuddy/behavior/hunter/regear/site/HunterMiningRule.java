@@ -3,8 +3,8 @@ package com.hunterbuddy.behavior.hunter.regear.site;
 import com.hunterbuddy.behavior.hunter.regear.session.HunterRegear;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
-import net.minecraft.block.Blocks;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
 
 public final class HunterMiningRule {
     private final HunterRoute route;
@@ -14,7 +14,7 @@ public final class HunterMiningRule {
     public boolean allows(BlockPos pos) {
         if (pos == null || !route.world().available()) return false;
         if (supportsPlayer(route.world(), pos) && !takeoffWalk()) return false;
-        if (route.world().state(pos).isOf(Blocks.OBSIDIAN) || route.world().state(pos).isOf(Blocks.NETHER_PORTAL)) return false;
+        if (route.world().state(pos).is(Blocks.OBSIDIAN) || route.world().state(pos).is(Blocks.NETHER_PORTAL)) return false;
         HunterRegear regear = route.regear();
         if (!regear.inCurrentDimension()) return true;
         if (regear.box().floor().contains(pos)) return false;
@@ -25,11 +25,11 @@ public final class HunterMiningRule {
 
     private boolean takeoffWalk() {
         var player = route.world().client().player;
-        return route.baritone().elytraActive() && player != null && player.isOnGround() && !player.isGliding();
+        return route.baritone().elytraActive() && player != null && player.onGround() && !player.isFallFlying();
     }
 
     static boolean supportsPlayer(WorldReader world, BlockPos pos) {
-        return world.available() && pos.equals(BlockPos.ofFloored(world.client().player.getX(),
+        return world.available() && pos.equals(BlockPos.containing(world.client().player.getX(),
             Math.nextDown(world.client().player.getY()), world.client().player.getZ()));
     }
 }

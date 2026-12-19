@@ -4,11 +4,11 @@ import com.hunterbuddy.behavior.mc.runtime.WorldIdentity;
 import com.hunterbuddy.util.ServerSlot;
 import java.util.Objects;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public final class SlotOutput {
     private static final int HOLD_TICKS = 2;
-    private final MinecraftClient client;
+    private final Minecraft client;
     private Lease lease;
     private WorldIdentity world;
     private int originalSlot = -1;
@@ -16,12 +16,12 @@ public final class SlotOutput {
     private boolean restore;
     private long changedAt = -HOLD_TICKS;
 
-    public SlotOutput(MinecraftClient client) {
+    public SlotOutput(Minecraft client) {
         this.client = Objects.requireNonNull(client);
     }
 
     public void apply(SlotIntent intent, Lease current, long tick) {
-        if (intent == null || client.player == null || client.world == null) {
+        if (intent == null || client.player == null || client.level == null) {
             release(tick);
             return;
         }
@@ -57,7 +57,7 @@ public final class SlotOutput {
     }
 
     public void release(long tick) {
-        boolean canRestore = lease != null && restore && originalSlot >= 0 && client.player != null && client.world != null
+        boolean canRestore = lease != null && restore && originalSlot >= 0 && client.player != null && client.level != null
             && WorldIdentity.capture(client).equals(world) && client.player.getInventory().getSelectedSlot() == appliedSlot
             && ServerSlot.get().slot() == appliedSlot;
         int previous = originalSlot;

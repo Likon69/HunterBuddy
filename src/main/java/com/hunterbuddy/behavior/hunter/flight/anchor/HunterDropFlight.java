@@ -3,7 +3,7 @@ package com.hunterbuddy.behavior.hunter.flight.anchor;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import java.util.Locale;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterDropFlight {
     public static final int NEED = 0;

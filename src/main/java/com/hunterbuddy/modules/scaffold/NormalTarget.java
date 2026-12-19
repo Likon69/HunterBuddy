@@ -1,11 +1,11 @@
 package com.hunterbuddy.modules.scaffold;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 final class NormalTarget {
     private static final long HOLD_MS = 150;
@@ -30,17 +30,17 @@ final class NormalTarget {
     }
 
     PlacementTarget find(long now) {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        ClientPlayerEntity player = mc.player;
-        Vec3d eye = player.getEyePos();
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer player = mc.player;
+        Vec3 eye = player.getEyePosition();
         double reach = SupportHit.reach(settings);
         if (target != null && now < expires && SupportHit.usable(target.position())
-            && (!target.hit().isInsideBlock() || settings.airPlace.get()) && SupportHit.visible(target.hit(), eye, reach)) {
+            && (!target.hit().isInside() || settings.airPlace.get()) && SupportHit.visible(target.hit(), eye, reach)) {
             return pending ? null : target;
         }
         reset();
         if (settings.airPlace.get()) {
-            BlockPos position = underFeet(player.getEntityPos());
+            BlockPos position = underFeet(player.position());
             if (!SupportHit.usable(position)) return null;
             BlockHitResult hit = SupportHit.air(position, eye, reach);
             if (hit == null) return null;
@@ -48,15 +48,15 @@ final class NormalTarget {
             expires = now + HOLD_MS;
             return target;
         }
-        ScaffoldPath path = ScaffoldPath.create(player.getEntityPos(), player.getVelocity(),
-            MovementKeys.direction(mc.options, player.getYaw()), settings.velocityPredict.get());
+        ScaffoldPath path = ScaffoldPath.create(player.position(), player.getDeltaMovement(),
+            MovementKeys.direction(mc.options, player.getYRot()), settings.velocityPredict.get());
         target = search(path, eye, reach, false);
         if (target == null) target = search(path, eye, reach, true);
         expires = now + HOLD_MS;
         return target;
     }
 
-    private PlacementTarget search(ScaffoldPath path, Vec3d eye, double reach, boolean extend) {
+    private PlacementTarget search(ScaffoldPath path, Vec3 eye, double reach, boolean extend) {
         BlockPos previous = null;
         for (int step = 0; step <= settings.lookahead.get() * 2; step++) {
             BlockPos position = path.at(step * 0.5);
@@ -73,17 +73,17 @@ final class NormalTarget {
         return null;
     }
 
-    private PlacementTarget bridge(BlockPos position, Vec3d eye, double reach) {
+    private PlacementTarget bridge(BlockPos position, Vec3 eye, double reach) {
         if (!SupportHit.usable(position)) return null;
         PlacementTarget best = null;
         double nearest = Double.MAX_VALUE;
         for (Direction side : Direction.values()) {
             if (side == Direction.UP) continue;
-            BlockPos candidate = position.offset(side);
+            BlockPos candidate = position.relative(side);
             if (!SupportHit.usable(candidate)) continue;
             BlockHitResult hit = SupportHit.find(candidate, eye, reach);
             if (hit == null) continue;
-            double distance = hit.getPos().squaredDistanceTo(eye);
+            double distance = hit.getLocation().distanceToSqr(eye);
             if (distance < nearest) {
                 nearest = distance;
                 best = new PlacementTarget(candidate, hit);
@@ -92,7 +92,7 @@ final class NormalTarget {
         return best;
     }
 
-    static BlockPos underFeet(Vec3d feet) {
-        return BlockPos.ofFloored(feet).down();
+    static BlockPos underFeet(Vec3 feet) {
+        return BlockPos.containing(feet).below();
     }
 }

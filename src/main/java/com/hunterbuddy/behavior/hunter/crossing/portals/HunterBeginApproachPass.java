@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hunter.crossing.portals;
 
-import net.minecraft.util.math.BlockPos;
 import com.hunterbuddy.behavior.hunter.flight.following.HunterTrailCourse;
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.result.NodeResult;
 import com.hunterbuddy.behavior.core.result.Success;
@@ -28,7 +28,7 @@ final class HunterBeginApproachPass extends Action {
         }
         Sensors sensors = ctx.sensors();
         BlockPos stand = check.reused().stand();
-        boolean near = stand != null && Math.sqrt(stand.getSquaredDistance(sensors.x(), sensors.y(), sensors.z())) < HunterTrailCourse.landingRisk(sensors, check.route().settings());
+        boolean near = stand != null && Math.sqrt(stand.distToLowCornerSqr(sensors.x(), sensors.y(), sensors.z())) < HunterTrailCourse.landingRisk(sensors, check.route().settings());
         boolean airborne = sensors.gliding() || !sensors.onGround() && !sensors.inWater() && !sensors.inLava() && !near;
         approach.noteObsidian(check.route().player().obsidian());
         HunterPortalApproachStep step = approach.choose(airborne);

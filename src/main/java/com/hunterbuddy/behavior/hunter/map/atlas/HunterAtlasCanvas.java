@@ -12,8 +12,8 @@ import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
 
 public final class HunterAtlasCanvas {
     public static final double NO_ROTATION = 0;
@@ -66,11 +66,11 @@ public final class HunterAtlasCanvas {
     public record Segment(double x1, double y1, double x2, double y2) {}
     public record Hover(HunterAtlasData.Line line, String state, HunterAtlasData.Role role) {}
 
-    public HunterAtlasCanvas(DrawContext context, View view, HunterGroundPoint mouse, Set<String> selected) {
+    public HunterAtlasCanvas(GuiGraphics context, View view, HunterGroundPoint mouse, Set<String> selected) {
         this(context, null, view, mouse, selected, null);
     }
 
-    public HunterAtlasCanvas(DrawContext context, TextRenderer text, View view, HunterGroundPoint mouse, Set<String> selected, HunterAtlasTerrainTexture terrain) {
+    public HunterAtlasCanvas(GuiGraphics context, Font text, View view, HunterGroundPoint mouse, Set<String> selected, HunterAtlasTerrainTexture terrain) {
         this(new HunterAtlasPixels(context, text, view.screen(), terrain), view, mouse, selected);
     }
 

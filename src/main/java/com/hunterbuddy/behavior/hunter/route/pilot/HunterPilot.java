@@ -4,6 +4,7 @@ import com.hunterbuddy.behavior.core.result.NodeResult;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import java.util.function.LongPredicate;
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterOrderState;
 import com.hunterbuddy.behavior.hunter.trail.exits.HunterLineTrails;
 import com.hunterbuddy.behavior.hunter.route.pilot.HunterPilotPosition;
@@ -47,7 +48,6 @@ import com.hunterbuddy.behavior.hunter.trail.exits.HunterExit;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.util.math.BlockPos;
 
 public final class HunterPilot {
 

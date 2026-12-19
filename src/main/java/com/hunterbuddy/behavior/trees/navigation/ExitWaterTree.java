@@ -43,9 +43,8 @@ import com.hunterbuddy.behavior.resource.Resource;
 import com.hunterbuddy.behavior.resource.SlotIntent;
 import com.hunterbuddy.util.Rockets;
 import java.util.Set;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.Items;
 import com.hunterbuddy.behavior.trees.world.BreakColumnTree;
 import com.hunterbuddy.behavior.trees.flight.TakeoffTree;
 
@@ -70,8 +69,8 @@ public final class ExitWaterTree {
         Node ascend = new Budget("self-ascend", 1, new ProgressGuard(sensors -> sensors.y(), 1, 200,
             new Timeout(3_600, BreakColumnTree.build(ABOVE, 24, world, outputs)))).keyedBy(ctx -> ctx.bb().get(ctx.owner(), HERE).orElseThrow().toString());
         Node platform = new Budget("platform", 1, new Timeout(200, new WithLease(Set.of(Resource.LOOK, Resource.SLOT, Resource.INTERACT), LeasePolicy.WAIT,
-            new Sequence("platform", new SetValue<>(BLOCK, ctx -> world.feet().down()),
-                new PlaceBlock(BLOCK, stack -> stack.isOf(Items.OBSIDIAN), true, world, outputs))))).keyedBy(ctx -> world.feet().toString());
+            new Sequence("platform", new SetValue<>(BLOCK, ctx -> world.feet().below()),
+                new PlaceBlock(BLOCK, stack -> stack.is(Items.OBSIDIAN), true, world, outputs))))).keyedBy(ctx -> world.feet().toString());
         Node headScan = new Timeout(100, new ScanColumn(ABOVE, 2, HEAD, world));
         Node mineHead = new Timeout(300, new WithLease(Set.of(Resource.MINING), LeasePolicy.WAIT, new BreakBlock(BLOCK, true, world, outputs)));
         return new TaskScope(new Timeout(9_600, new Escape(world, swim, sky, water, takeoff, find, travel, ascend, platform, headScan, mineHead)));
@@ -111,7 +110,7 @@ public final class ExitWaterTree {
 
         private void setHere(TickContext ctx) {
             if (!world.available()) return;
-            spot = world.feet(); ctx.bb().set(ctx.owner(), HERE, spot); ctx.bb().set(ctx.owner(), ABOVE, spot.up(2));
+            spot = world.feet(); ctx.bb().set(ctx.owner(), HERE, spot); ctx.bb().set(ctx.owner(), ABOVE, spot.above(2));
         }
 
         private void enter(TickContext ctx, Stage next) {
@@ -138,7 +137,7 @@ public final class ExitWaterTree {
                 return new Running("choose exit branch=" + stage);
             }
             if (stage == Stage.SWIM && ++swimming >= 10 && !ctx.series().yBest(10)) {
-                ctx.bb().set(ctx.owner(), ABOVE, world.feet().up());
+                ctx.bb().set(ctx.owner(), ABOVE, world.feet().above());
                 enter(ctx, Stage.HEAD_SCAN); return new Running("probe ceiling before mining");
             }
             if (stage == Stage.HEAD_SCAN) {

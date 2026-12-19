@@ -56,8 +56,8 @@ public final class McpHunterSettings {
     public JsonObject set(JsonObject args) {
         McpInputs.only(args, "name", "value");
         String name = McpInputs.text(args, "name", null); McpPermissions.hunter(name);
-        var player = net.minecraft.client.MinecraftClient.getInstance().player;
-        if (player != null && player.isGliding() && HunterMcpBridge.botActive() && !control.taken()) throw new IllegalArgumentException("HunterBot is flying: take control first");
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        if (player != null && player.isFallFlying() && HunterMcpBridge.botActive() && !control.taken()) throw new IllegalArgumentException("HunterBot is flying: take control first");
         Setting setting = HunterMcpBridge.settings().get(name);
         if (setting == null || !allowedType(setting)) throw new IllegalArgumentException("Hunter setting type not allowed");
         if (!args.has("value") || !args.get("value").isJsonPrimitive()) throw new IllegalArgumentException("primitive setting value required");

@@ -24,7 +24,7 @@ import com.hunterbuddy.behavior.hunter.trail.map.HunterMapView;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import java.util.Comparator;
 import java.util.stream.Collectors;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterTrailObservation {
     private final HunterMovement movement;

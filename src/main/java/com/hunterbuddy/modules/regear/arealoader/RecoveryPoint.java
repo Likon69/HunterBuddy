@@ -1,6 +1,6 @@
 package com.hunterbuddy.modules.regear.arealoader;
 
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 record RecoveryPoint(int x, int z) {
     private static final int PATH_Y = 64;

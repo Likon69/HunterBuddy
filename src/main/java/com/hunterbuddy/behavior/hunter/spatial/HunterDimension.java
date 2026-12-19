@@ -25,7 +25,7 @@ public enum HunterDimension {
     }
 
     public static boolean hasCeiling(WorldReader world) {
-        return world.client().world.getDimension().hasCeiling();
+        return world.client().level.dimensionType().hasCeiling();
     }
 
     public static HunterDimension from(String key) {

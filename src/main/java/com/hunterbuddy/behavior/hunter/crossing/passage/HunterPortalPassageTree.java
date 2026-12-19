@@ -33,7 +33,8 @@ import com.hunterbuddy.behavior.resource.Resource;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
 import java.util.Set;
 import java.util.function.Supplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.checkFallback;
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.guard;
 
@@ -55,7 +56,7 @@ public final class HunterPortalPassageTree {
         boolean fellBelowEntry() {
             if (HunterDimension.from(check.route().player().dimensionKey()) != check.originDimension()) return false;
             BlockPos stand = check.reused().stand() != null ? check.reused().stand() : check.portalState().site() == null ? null
-                : check.portalState().site().stand().offset(check.portalState().site().front().getOpposite());
+                : check.portalState().site().stand().relative(check.portalState().site().front().getOpposite());
             return aerialEntry() && stand != null && check.route().world().feet().getY() <= stand.getY() - FALL_BELOW_ENTRY;
         }
 
@@ -147,11 +148,11 @@ public final class HunterPortalPassageTree {
 
     private static Node manualAerialEntry(Passage passage) {
         HunterCheckContext check = passage.check();
-        Supplier<BlockPos> opening = () -> check.reused().stand() != null ? check.reused().stand().offset(check.reused().normal().getOpposite())
-            : check.portalState().site().origin().up();
+        Supplier<BlockPos> opening = () -> check.reused().stand() != null ? check.reused().stand().relative(check.reused().normal().getOpposite())
+            : check.portalState().site().origin().above();
         return new Sequence("manual-aerial-entry",
             walk(passage, "approach-opening", () -> check.reused().stand() != null ? check.reused().stand()
-                : check.portalState().site().stand().offset(check.portalState().site().front().getOpposite()), true, HunterManualWalk.RUN_DISTANCE),
+                : check.portalState().site().stand().relative(check.portalState().site().front().getOpposite()), true, HunterManualWalk.RUN_DISTANCE),
             groundIntoOpening(passage, opening));
     }
 

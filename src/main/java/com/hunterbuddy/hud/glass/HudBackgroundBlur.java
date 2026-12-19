@@ -6,7 +6,10 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.DepthTestFunction;
+import com.mojang.blaze3d.shaders.UniformType;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.systems.RenderPass;
 import java.util.OptionalInt;
@@ -24,19 +27,16 @@ import meteordevelopment.meteorclient.renderer.MeteorVertexFormats;
 import meteordevelopment.meteorclient.renderer.Renderer2D;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.Utils;
-import net.minecraft.client.gl.DynamicUniformStorage;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.SimpleFramebuffer;
-import net.minecraft.client.gl.UniformType;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.DynamicUniformStorage;
+import net.minecraft.resources.Identifier;
 
 public final class HudBackgroundBlur implements AutoCloseable {
     private static final RenderPipeline MASK = RenderPipeline.builder()
-        .withLocation(Identifier.of("hunterbuddy", "pipeline/toast/blur"))
-        .withVertexFormat(MeteorVertexFormats.POS2, VertexFormat.DrawMode.TRIANGLES)
-        .withVertexShader(Identifier.of("hunterbuddy", "shaders/toast/blur.vert"))
-        .withFragmentShader(Identifier.of("hunterbuddy", "shaders/toast/blur.frag"))
+        .withLocation(Identifier.fromNamespaceAndPath("hunterbuddy", "pipeline/toast/blur"))
+        .withVertexFormat(MeteorVertexFormats.POS2, VertexFormat.Mode.TRIANGLES)
+        .withVertexShader(Identifier.fromNamespaceAndPath("hunterbuddy", "shaders/toast/blur.vert"))
+        .withFragmentShader(Identifier.fromNamespaceAndPath("hunterbuddy", "shaders/toast/blur.frag"))
         .withSampler("u_Texture")
         .withUniform("MaskData", UniformType.UNIFORM_BUFFER)
         .withDepthTestFunction(DepthTestFunction.NO_DEPTH_TEST)
@@ -45,7 +45,7 @@ public final class HudBackgroundBlur implements AutoCloseable {
         .withBlend(BlendFunction.TRANSLUCENT)
         .build();
     public static final HudBackgroundBlur INSTANCE = new HudBackgroundBlur(0);
-    private final Framebuffer[] targets = new Framebuffer[3];
+    private final RenderTarget[] targets = new RenderTarget[3];
     private final GpuBufferSlice[] blurData = new GpuBufferSlice[3];
     private final MaskData mask = new MaskData();
     private FixedUniformStorage<DownData> downUniforms;
@@ -59,7 +59,7 @@ public final class HudBackgroundBlur implements AutoCloseable {
     private int loadedStrength;
     private boolean available;
     private boolean prepared;
-    private DrawContext frame;
+    private GuiGraphics frame;
     private int masks;
 
     private HudBackgroundBlur(long interval) {
@@ -80,7 +80,7 @@ public final class HudBackgroundBlur implements AutoCloseable {
     }
 
     public void begin(int strength) {
-        DrawContext current = HudRenderer.INSTANCE.drawContext;
+        GuiGraphics current = HudRenderer.INSTANCE.drawContext;
         if (bounded || current != frame || strength != this.strength) {
             frame = current;
             prepared = false;
@@ -93,15 +93,15 @@ public final class HudBackgroundBlur implements AutoCloseable {
         if (!prepared) prepare();
         if (!available) return;
         flush();
-        Framebuffer main = MeteorClient.mc.getFramebuffer();
-        float sx = (float) main.textureWidth / Utils.getWindowWidth();
-        float sy = (float) main.textureHeight / Utils.getWindowHeight();
+        RenderTarget main = MeteorClient.mc.getMainRenderTarget();
+        float sx = (float) main.width / Utils.getWindowWidth();
+        float sy = (float) main.height / Utils.getWindowHeight();
         mask.x = (float) x * sx;
         mask.y = (float) y * sy;
         mask.width = (float) width * sx;
         mask.height = (float) height * sy;
-        mask.screenWidth = main.textureWidth;
-        mask.screenHeight = main.textureHeight;
+        mask.screenWidth = main.width;
+        mask.screenHeight = main.height;
         mask.radius = (float) radius * Math.min(sx, sy);
         mask.alpha = (float) alpha;
         if (masks == MASK_SLOTS) {
@@ -112,15 +112,15 @@ public final class HudBackgroundBlur implements AutoCloseable {
         if (bounded) {
             int left = Math.max(0, (int) Math.floor(mask.x - 1));
             int top = Math.max(0, (int) Math.floor(mask.y - 1));
-            int right = Math.min(main.textureWidth, (int) Math.ceil(mask.x + mask.width + 1));
-            int bottom = Math.min(main.textureHeight, (int) Math.ceil(mask.y + mask.height + 1));
+            int right = Math.min(main.width, (int) Math.ceil(mask.x + mask.width + 1));
+            int bottom = Math.min(main.height, (int) Math.ceil(mask.y + mask.height + 1));
             GpuBufferSlice maskSlice = maskUniforms.write(mask);
             try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
-                .createRenderPass(() -> "HunterBuddy Journal Blur", main.getColorAttachmentView(), OptionalInt.empty())) {
+                .createRenderPass(() -> "HunterBuddy Journal Blur", main.getColorTextureView(), OptionalInt.empty())) {
                 pass.setPipeline(MASK);
-                pass.enableScissor(left, main.textureHeight - bottom, Math.max(0, right - left), Math.max(0, bottom - top));
+                pass.enableScissor(left, main.height - bottom, Math.max(0, right - left), Math.max(0, bottom - top));
                 pass.setUniform("MaskData", maskSlice);
-                pass.bindTexture("u_Texture", targets[0].getColorAttachmentView(), RenderSystem.getSamplerCache().get(FilterMode.LINEAR));
+                pass.bindTexture("u_Texture", targets[0].getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
                 pass.setVertexBuffer(0, FullScreenRenderer.vbo);
                 pass.setIndexBuffer(FullScreenRenderer.ibo, VertexFormat.IndexType.INT);
                 pass.drawIndexed(0, 0, 6, 1);
@@ -129,7 +129,7 @@ public final class HudBackgroundBlur implements AutoCloseable {
         }
         MeshRenderer.begin().attachments(main).pipeline(MASK).fullscreen()
             .uniform("MaskData", maskUniforms.write(mask))
-            .sampler("u_Texture", targets[0].getColorAttachmentView(), RenderSystem.getSamplerCache().get(FilterMode.LINEAR))
+            .sampler("u_Texture", targets[0].getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR))
             .end();
     }
 
@@ -137,17 +137,17 @@ public final class HudBackgroundBlur implements AutoCloseable {
         prepared = true;
         compile();
         if (!available) return;
-        Framebuffer main = MeteorClient.mc.getFramebuffer();
-        if (main.textureWidth < 4 || main.textureHeight < 4) {
+        RenderTarget main = MeteorClient.mc.getMainRenderTarget();
+        if (main.width < 4 || main.height < 4) {
             available = false;
             compiled = -1;
             return;
         }
-        if (targets[0] == null || targets[0].textureWidth != main.textureWidth || targets[0].textureHeight != main.textureHeight) {
+        if (targets[0] == null || targets[0].width != main.width || targets[0].height != main.height) {
             close();
             for (int i = 0; i < targets.length; i++) {
-                targets[i] = new SimpleFramebuffer("HunterBuddy ModuleToast Blur", Math.max(1, main.textureWidth >> i),
-                    Math.max(1, main.textureHeight >> i), false);
+                targets[i] = new TextureTarget("HunterBuddy ModuleToast Blur", Math.max(1, main.width >> i),
+                    Math.max(1, main.height >> i), false);
             }
             downUniforms = new FixedUniformStorage<>("HunterBuddy ModuleToast BlurData", 16, 3);
             maskUniforms = new FixedUniformStorage<>("HunterBuddy ModuleToast MaskData", 32, MASK_SLOTS);
@@ -156,12 +156,12 @@ public final class HudBackgroundBlur implements AutoCloseable {
         if (loadedStrength != strength) {
             downUniforms.clear();
             for (int i = 0; i < targets.length; i++) blurData[i] = downUniforms.write(new DownData(
-                0.5f / targets[i].textureWidth, 0.5f / targets[i].textureHeight, strength));
+                0.5f / targets[i].width, 0.5f / targets[i].height, strength));
             loadedStrength = strength;
         }
         maskUniforms.clear();
         masks = 0;
-        if (!cadence.refresh(System.nanoTime(), revision, main.textureWidth, main.textureHeight, strength)) return;
+        if (!cadence.refresh(System.nanoTime(), revision, main.width, main.height, strength)) return;
         flush();
         pass(main, 1, MeteorRenderPipelines.BLUR_DOWN);
         pass(targets[1], 2, MeteorRenderPipelines.BLUR_DOWN);
@@ -169,10 +169,10 @@ public final class HudBackgroundBlur implements AutoCloseable {
         pass(targets[1], 0, MeteorRenderPipelines.BLUR_UP);
     }
 
-    private void pass(Framebuffer source, int target, RenderPipeline pipeline) {
+    private void pass(RenderTarget source, int target, RenderPipeline pipeline) {
         MeshRenderer.begin().attachments(targets[target]).pipeline(pipeline).fullscreen()
             .uniform("BlurData", blurData[target])
-            .sampler("u_Texture", source.getColorAttachmentView(), RenderSystem.getSamplerCache().get(FilterMode.LINEAR))
+            .sampler("u_Texture", source.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR))
             .end();
     }
 
@@ -181,7 +181,7 @@ public final class HudBackgroundBlur implements AutoCloseable {
         compiled = revision;
         try {
             available = RenderSystem.getDevice().precompilePipeline(MASK, (id, type) -> {
-                try (var in = MeteorClient.mc.getResourceManager().getResourceOrThrow(id).getInputStream()) {
+                try (var in = MeteorClient.mc.getResourceManager().getResourceOrThrow(id).open()) {
                     return new String(in.readAllBytes(), StandardCharsets.UTF_8);
                 } catch (IOException exception) {
                     throw new IllegalStateException(exception);
@@ -203,7 +203,7 @@ public final class HudBackgroundBlur implements AutoCloseable {
     public void close() {
         cadence.invalidate();
         for (int i = 0; i < targets.length; i++) {
-            if (targets[i] != null) targets[i].delete();
+            if (targets[i] != null) targets[i].destroyBuffers();
             targets[i] = null;
             blurData[i] = null;
         }
@@ -213,14 +213,14 @@ public final class HudBackgroundBlur implements AutoCloseable {
         maskUniforms = null;
     }
 
-    private record DownData(float x, float y, float offset) implements DynamicUniformStorage.Uploadable {
+    private record DownData(float x, float y, float offset) implements DynamicUniformStorage.DynamicUniform {
         @Override
         public void write(ByteBuffer buffer) {
             Std140Builder.intoBuffer(buffer).putVec2(x, y).putFloat(offset);
         }
     }
 
-    private static final class MaskData implements DynamicUniformStorage.Uploadable {
+    private static final class MaskData implements DynamicUniformStorage.DynamicUniform {
         float x;
         float y;
         float width;

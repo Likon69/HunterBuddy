@@ -1,6 +1,6 @@
 package com.hunterbuddy.modules.regear.util;
 
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 final class TakeoffJumpPhase {
     private static final int JUMP_PULSE_BUDGET = 6;
@@ -10,9 +10,9 @@ final class TakeoffJumpPhase {
     private TakeoffJumpPhase() {
     }
 
-    static void pre(MinecraftClient mc, TakeoffAttempt attempt, TakeoffControl control) {
-        boolean pulse = mc.player.age % 2 == 0;
-        if (!mc.player.isOnGround()) {
+    static void pre(Minecraft mc, TakeoffAttempt attempt, TakeoffControl control) {
+        boolean pulse = mc.player.tickCount % 2 == 0;
+        if (!mc.player.onGround()) {
             setJump(mc, pulse);
         } else if (!attempt.jumped) {
             firstJump(mc, attempt, control);
@@ -21,10 +21,10 @@ final class TakeoffJumpPhase {
         }
     }
 
-    static void post(MinecraftClient mc, TakeoffAttempt attempt, TakeoffControl control) {
-        if (mc.player.isGliding()) {
+    static void post(Minecraft mc, TakeoffAttempt attempt, TakeoffControl control) {
+        if (mc.player.isFallFlying()) {
             control.enterBoosting();
-        } else if (!mc.player.isOnGround()) {
+        } else if (!mc.player.onGround()) {
             countAirborne(attempt, control);
         } else {
             attempt.airborneTicks = 0;
@@ -32,7 +32,7 @@ final class TakeoffJumpPhase {
         }
     }
 
-    private static void firstJump(MinecraftClient mc, TakeoffAttempt attempt, TakeoffControl control) {
+    private static void firstJump(Minecraft mc, TakeoffAttempt attempt, TakeoffControl control) {
         Utils.holdJump(mc);
         attempt.jumped = true;
         attempt.jumpHoldTicks = JUMP_PULSE_BUDGET;
@@ -45,7 +45,7 @@ final class TakeoffJumpPhase {
         control.toDeploying();
     }
 
-    private static void setJump(MinecraftClient mc, boolean pressed) {
+    private static void setJump(Minecraft mc, boolean pressed) {
         if (pressed) {
             Utils.holdJump(mc);
         } else {

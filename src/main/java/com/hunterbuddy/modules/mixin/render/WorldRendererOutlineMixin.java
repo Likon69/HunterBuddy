@@ -2,11 +2,11 @@ package com.hunterbuddy.modules.mixin.render;
 
 import com.hunterbuddy.modules.Shader;
 import com.hunterbuddy.render.HbGlowShader;
-import net.minecraft.client.gl.PostEffectProcessor;
-import net.minecraft.client.gl.ShaderLoader;
 import java.util.Set;
-import net.minecraft.client.render.WorldRenderer;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.PostChain;
+import net.minecraft.client.renderer.ShaderManager;
+import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -42,19 +42,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * scoping the redirect to {@code render} is unambiguous. {@code render} itself has
  * no overload.
  */
-@Mixin(WorldRenderer.class)
+@Mixin(LevelRenderer.class)
 public class WorldRendererOutlineMixin {
     @Redirect(
-        method = "render",
+        method = "renderLevel",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/gl/ShaderLoader;loadPostEffect(Lnet/minecraft/util/Identifier;Ljava/util/Set;)Lnet/minecraft/client/gl/PostEffectProcessor;"
+            target = "Lnet/minecraft/client/renderer/ShaderManager;getPostChain(Lnet/minecraft/resources/Identifier;Ljava/util/Set;)Lnet/minecraft/client/renderer/PostChain;"
         )
     )
-    private @Nullable PostEffectProcessor hb$skipVanillaOutline(ShaderLoader loader, Identifier id, Set<Identifier> stages) {
+    private @Nullable PostChain hb$skipVanillaOutline(ShaderManager loader, Identifier id, Set<Identifier> stages) {
         if (HbGlowShader.enabled()) return null;
 
-        return loader.loadPostEffect(id, stages);
+        return loader.getPostChain(id, stages);
     }
 
     /**
@@ -72,7 +72,7 @@ public class WorldRendererOutlineMixin {
      *
      * <p>Cancelled rather than redirected so it holds whoever the caller is.
      */
-    @Inject(method = "drawEntityOutlinesFramebuffer", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "doEntityOutline", at = @At("HEAD"), cancellable = true)
     private void hb$skipVanillaOutlineBlit(CallbackInfo ci) {
         if (HbGlowShader.enabled()) ci.cancel();
     }

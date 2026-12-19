@@ -13,12 +13,12 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.gui.screen.ingame.CraftingScreen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CraftingScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public class InventoryCleaner extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -99,9 +99,9 @@ public class InventoryCleaner extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         if (!screenAllowed()) return;
-        if (!mc.player.currentScreenHandler.getCursorStack().isEmpty()) return;
+        if (!mc.player.containerMenu.getCarried().isEmpty()) return;
 
         if (ticksLeft > 0) {
             ticksLeft--;
@@ -117,17 +117,17 @@ public class InventoryCleaner extends Module {
     }
 
     private boolean screenAllowed() {
-        if (mc.currentScreen == null) return inventoryScreen.get();
-        if (mc.currentScreen instanceof InventoryScreen) return inventoryScreen.get();
-        if (mc.currentScreen instanceof CraftingScreen) return craftingTableScreen.get();
-        if (mc.currentScreen instanceof HandledScreen) return containersScreen.get();
+        if (mc.screen == null) return inventoryScreen.get();
+        if (mc.screen instanceof InventoryScreen) return inventoryScreen.get();
+        if (mc.screen instanceof CraftingScreen) return craftingTableScreen.get();
+        if (mc.screen instanceof AbstractContainerScreen) return containersScreen.get();
         return false;
     }
 
     private int findSlotToThrow() {
         int start = hotbar.get() ? 0 : 9;
         for (int i = start; i < 36; i++) {
-            ItemStack stack = mc.player.getInventory().getStack(i);
+            ItemStack stack = mc.player.getInventory().getItem(i);
             if (stack.isEmpty()) continue;
             if (shouldThrow(stack)) return i;
         }

@@ -66,9 +66,9 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.client.gui.screen.NoticeScreen;
-import net.minecraft.client.gui.screen.TitleScreen;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.screens.AlertScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.network.chat.Component;
 
 public final class TreeJava extends Module {
     private final SettingGroup general = settings.getDefaultGroup();
@@ -89,7 +89,7 @@ public final class TreeJava extends Module {
         .name("rocket-reserve").description("Minimum rockets kept by the consumable policy.")
         .defaultValue(1).min(0).build());
     private final BehaviorMessages messages = new BehaviorMessages(text -> info("%s", CoordinateCensor.apply(text)), HunterBuddyAddon.LOG::info,
-        () -> mc.world != null);
+        () -> mc.level != null);
     private final AlertPlugin alerts = new AlertPlugin(this::notifyBehavior, messages::stopped);
     private final JsonlSink jsonl = new JsonlSink(MeteorClient.FOLDER.toPath().resolve("hunterbuddy/bt"));
     private final BehaviorEngine engine = new BehaviorEngine(new Clock(), alerts::stopped,
@@ -151,7 +151,7 @@ public final class TreeJava extends Module {
         engine.persistence(store, new ResumeGate(world, this::resumeRefusal));
         engine.registerSharedOwner(WorldKnowledge.OWNER);
         engine.gates().connect(mining::ownsMining, engine.outputs()::ownBaritone);
-        mcSensors.screenOwner(() -> inventory.isOurs() || net.minecraft.client.MinecraftClient.getInstance().currentScreen instanceof HunterMapScreen);
+        mcSensors.screenOwner(() -> inventory.isOurs() || net.minecraft.client.Minecraft.getInstance().screen instanceof HunterMapScreen);
         engine.flightKeeper(new KeepFlying(world, baritone, engine.outputs()));
         engine.registerRoutine(new GateSurvivalRoutine());
         engine.registerRoutine(new GateCombatRoutine(world, baritone, engine.outputs()));
@@ -294,7 +294,7 @@ public final class TreeJava extends Module {
     public void tickEngine() {
         serverFacts.beginTick();
         try {
-            serverFacts.bind(mc.player == null ? -1 : mc.player.getId(), mc.getNetworkHandler() == null ? null : mc.getNetworkHandler().getConnection());
+            serverFacts.bind(mc.player == null ? -1 : mc.player.getId(), mc.getConnection() == null ? null : mc.getConnection().getConnection());
             engine.advanceNativeOutputs();
             messages.flush();
             if (!isActive()) return;
@@ -333,10 +333,10 @@ public final class TreeJava extends Module {
         disable();
         if (report == null || !report.disconnect() || report == disconnectedStop) return;
         disconnectedStop = report;
-        mc.send(() -> {
+        mc.schedule(() -> {
             if (!world.available()) return;
-            mc.disconnect(Text.literal(report.detail()));
-            mc.setScreen(new NoticeScreen(() -> mc.setScreen(new TitleScreen()), Text.literal("TreeJava stopped"), Text.literal(CoordinateCensor.apply(report.detail()))));
+            mc.disconnectFromWorld(Component.literal(report.detail()));
+            mc.setScreen(new AlertScreen(() -> mc.setScreen(new TitleScreen()), Component.literal("TreeJava stopped"), Component.literal(CoordinateCensor.apply(report.detail()))));
         });
     }
 

@@ -6,9 +6,8 @@ import com.hunterbuddy.behavior.nodes.flow.Deferred;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.world.item.ItemStack;
 import com.hunterbuddy.behavior.farmer.logistics.LogisticsInventory;
-import net.minecraft.item.ItemStack;
-
 import com.hunterbuddy.behavior.trees.inventory.EquipmentTree;
 import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 

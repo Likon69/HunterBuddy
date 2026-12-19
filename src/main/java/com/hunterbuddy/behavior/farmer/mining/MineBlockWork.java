@@ -6,7 +6,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.function.Predicate;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class MineBlockWork {
     private final Set<BlockPos> patch = new LinkedHashSet<>();
@@ -42,7 +42,7 @@ public final class MineBlockWork {
     public void changedSurface(BlockPos point) {
         surfaceColumns.add(point);
         for (int x = -1; x <= 1; x++) {
-            for (int z = -1; z <= 1; z++) surfaceColumns.add(point.add(x, 0, z));
+            for (int z = -1; z <= 1; z++) surfaceColumns.add(point.offset(x, 0, z));
         }
     }
 }

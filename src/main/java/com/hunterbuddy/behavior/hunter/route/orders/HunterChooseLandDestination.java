@@ -8,7 +8,7 @@ import com.hunterbuddy.behavior.core.runtime.Key;
 import com.hunterbuddy.behavior.core.runtime.Scope;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterChooseLandDestination extends Action {
     private static final Key<BlockPos> DESTINATION = new Key<>("hunter-land-destination", BlockPos.class, Scope.OWNER, false);

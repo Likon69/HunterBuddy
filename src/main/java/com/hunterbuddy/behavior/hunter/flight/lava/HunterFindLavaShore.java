@@ -8,7 +8,7 @@ import com.hunterbuddy.behavior.core.result.OperationFailure;
 import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterFindLavaShore extends Action {
     private static final int SURFACE_CLIMB_COST = 1;
@@ -30,7 +30,7 @@ public final class HunterFindLavaShore extends Action {
             if (shore == null) return fail(FailureCode.NO_OPTION, "no dry standing cell within reach");
             int lavaAbove = HunterLavaTerrain.lavaAboveHead(route.world(), reach + SURFACE_CLIMB_COST);
             int surfaceCost = lavaAbove + SURFACE_CLIMB_COST;
-            if (lavaAbove > 0 && (int) Math.ceil(Math.sqrt(shore.getSquaredDistance(feet))) >= surfaceCost) return fail(FailureCode.NO_OPTION, "the shore is not shorter than the surface exit");
+            if (lavaAbove > 0 && (int) Math.ceil(Math.sqrt(shore.distSqr(feet))) >= surfaceCost) return fail(FailureCode.NO_OPTION, "the shore is not shorter than the surface exit");
             ctx.bb().set(ctx.owner(), stand, shore);
             return Success.INSTANCE;
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

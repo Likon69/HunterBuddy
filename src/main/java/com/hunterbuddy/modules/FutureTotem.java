@@ -9,11 +9,11 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
  * Keeps a totem of undying in the off hand, the way Future 2.9 did it.
@@ -88,13 +88,13 @@ public class FutureTotem extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.interactionManager == null) return;
+        if (mc.player == null || mc.gameMode == null) return;
         if (!mc.player.isAlive()) return;
         if (pauseInCreative.get() && mc.player.isCreative()) return;
 
         // Any container other than your own inventory renumbers the slots, so the
         // indices below would point at somebody else's chest.
-        if (mc.player.currentScreenHandler != mc.player.playerScreenHandler) {
+        if (mc.player.containerMenu != mc.player.inventoryMenu) {
             reset();
             return;
         }
@@ -106,10 +106,10 @@ public class FutureTotem extends Module {
         // the chat box have no slots to fight over, and standing down for them
         // would leave you unarmed for no reason. A swap already under way still
         // finishes, or its item would stay stuck to the pointer.
-        if (mc.currentScreen instanceof HandledScreen<?> && fromSlot == -1) return;
+        if (mc.screen instanceof AbstractContainerScreen<?> && fromSlot == -1) return;
 
-        ScreenHandler handler = mc.player.playerScreenHandler;
-        ItemStack cursor = handler.getCursorStack();
+        AbstractContainerMenu handler = mc.player.inventoryMenu;
+        ItemStack cursor = handler.getCarried();
 
         // Armed and empty handed is the finished state, and the only one worth
         // leaving on. Armed with something still in the cursor is the middle of a
@@ -145,13 +145,13 @@ public class FutureTotem extends Module {
             if (!QuietClicks.readyOrSettle()) return;
             fromSlot = source;
             click(source);
-            cursor = handler.getCursorStack();
+            cursor = handler.getCarried();
         }
 
         if (cursor.getItem() == Items.TOTEM_OF_UNDYING && !armed() && since >= step * 2) {
             if (!QuietClicks.readyOrSettle()) return;
             click(OFFHAND_SLOT);
-            cursor = handler.getCursorStack();
+            cursor = handler.getCarried();
 
             if (cursor.isEmpty()) {
                 reset();
@@ -180,17 +180,17 @@ public class FutureTotem extends Module {
     }
 
     private boolean armed() {
-        return mc.player.getOffHandStack().getItem() == Items.TOTEM_OF_UNDYING;
+        return mc.player.getOffhandItem().getItem() == Items.TOTEM_OF_UNDYING;
     }
 
     /** Where the item that came out of the off hand goes: its own slot if it is still free, else any. */
     private int putBackSlot() {
-        if (fromSlot != -1 && mc.player.playerScreenHandler.getSlot(fromSlot).getStack().isEmpty()) {
+        if (fromSlot != -1 && mc.player.inventoryMenu.getSlot(fromSlot).getItem().isEmpty()) {
             return fromSlot;
         }
 
         for (int i = FIRST_SLOT; i <= LAST_SLOT; i++) {
-            if (mc.player.playerScreenHandler.getSlot(i).getStack().isEmpty()) return i;
+            if (mc.player.inventoryMenu.getSlot(i).getItem().isEmpty()) return i;
         }
 
         return -1;
@@ -203,8 +203,8 @@ public class FutureTotem extends Module {
     }
 
     private void click(int slot) {
-        mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, slot, 0,
-            SlotActionType.PICKUP, mc.player);
+        mc.gameMode.handleInventoryMouseClick(mc.player.inventoryMenu.containerId, slot, 0,
+            ClickType.PICKUP, mc.player);
     }
 
     private int findTotem() {
@@ -224,7 +224,7 @@ public class FutureTotem extends Module {
     }
 
     private boolean isTotem(int slot) {
-        return mc.player.playerScreenHandler.getSlot(slot).getStack().getItem() == Items.TOTEM_OF_UNDYING;
+        return mc.player.inventoryMenu.getSlot(slot).getItem().getItem() == Items.TOTEM_OF_UNDYING;
     }
 
     /** How many totems are left, counting the one in your off hand. */
@@ -233,8 +233,8 @@ public class FutureTotem extends Module {
 
         int total = 0;
 
-        for (int i = 0; i < mc.player.getInventory().size(); i++) {
-            if (mc.player.getInventory().getStack(i).getItem() == Items.TOTEM_OF_UNDYING) total++;
+        for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
+            if (mc.player.getInventory().getItem(i).getItem() == Items.TOTEM_OF_UNDYING) total++;
         }
 
         return total;

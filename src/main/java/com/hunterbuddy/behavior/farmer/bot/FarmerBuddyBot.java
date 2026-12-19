@@ -56,9 +56,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import meteordevelopment.meteorclient.settings.SettingGroup;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.Items;
 import com.hunterbuddy.behavior.farmer.base.BaseVisitFacts;
 import com.hunterbuddy.behavior.farmer.mining.MaterialSite;
 import com.hunterbuddy.behavior.farmer.mission.MissionJournal;
@@ -140,7 +139,7 @@ public final class FarmerBuddyBot implements Bot, LiveWorldBot {
                 return new Fail(FailureCode.UNREACHABLE, "return to last support deferred until mission retreat");
             }
             TargetPoint last = mission.tick().bb().get(context.owner(), FarmerTracker.LAST_SAFE).orElse(null);
-            BlockPos destination = last == null ? world.feet() : BlockPos.ofFloored(last.x(), last.y(), last.z());
+            BlockPos destination = last == null ? world.feet() : BlockPos.containing(last.x(), last.y(), last.z());
             return GroundTravel.build(destination, 2, baritone, outputs);
         });
         Guard guard = new Guard(new Condition("farmer-recovery", sensors -> true), recovery);
@@ -316,7 +315,7 @@ public final class FarmerBuddyBot implements Bot, LiveWorldBot {
     }
 
     private boolean canWaitAtBase(TickContext ctx) {
-        if (!mission.facts().waitAtBase() || !world.client().player.isOnGround() || !regearAvailable
+        if (!mission.facts().waitAtBase() || !world.client().player.onGround() || !regearAvailable
             || mission.fuelDue() || LogisticsInventory.needsRegear(world, activeProfile)
             || mission.storageUnavailable() || mission.stock().isEmpty() || mission.capacity() == 0
             || journal.carried(ctx, mission.step().index() - 1) > 0

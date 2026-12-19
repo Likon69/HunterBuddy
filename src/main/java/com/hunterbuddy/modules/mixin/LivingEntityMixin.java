@@ -10,8 +10,8 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.ai.brain.Brain;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.Brain;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -23,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin {
     @Shadow
-    private int jumpingCooldown;
+    private int noJumpDelay;
 
     @Shadow
     public abstract Brain<?> getBrain();
@@ -33,14 +33,14 @@ public abstract class LivingEntityMixin {
     @Unique
     private final CachedModule<NoJumpDelay> hunterBuddy$noJumpDelay = new CachedModule<>(NoJumpDelay.class);
 
-    @Inject(at = @At("HEAD"), method = "tickMovement")
+    @Inject(at = @At("HEAD"), method = "aiStep")
     private void hunterBuddy$clearJumpCooldown(CallbackInfo ci) {
         if (hunterBuddy$isLocalPlayer() && hunterBuddy$cooldownBlocked()) {
-            this.jumpingCooldown = 0;
+            this.noJumpDelay = 0;
         }
     }
 
-    @Inject(at = @At("RETURN"), method = "isGliding", cancellable = true)
+    @Inject(at = @At("RETURN"), method = "isFallFlying", cancellable = true)
     private void hunterBuddy$alterGliding(CallbackInfoReturnable<Boolean> cir) {
         if (!hunterBuddy$isLocalPlayer()) return;
         ElytraBounce bounce = hunterBuddy$bounce.get();
@@ -51,8 +51,8 @@ public abstract class LivingEntityMixin {
     }
 
     @WrapOperation(
-        method = "calcGlidingVelocity(Lnet/minecraft/util/math/Vec3d;)Lnet/minecraft/util/math/Vec3d;",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/entity/LivingEntity;getPitch()F")
+        method = "updateFallFlyingMovement(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getXRot()F")
     )
     private float hunterBuddy$sustainedPitch(LivingEntity entity, Operation<Float> original) {
         if (entity != MeteorClient.mc.player) return original.call(entity);

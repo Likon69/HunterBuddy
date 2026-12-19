@@ -12,8 +12,7 @@ import com.hunterbuddy.behavior.mc.flight.FlightTerrain;
 import com.hunterbuddy.behavior.resource.MovementIntent;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
 
 public final class Touchdown extends Action {

@@ -22,8 +22,8 @@ import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 
 /**
  * The heading error, read as a distance instead of a number.
@@ -118,18 +118,18 @@ public class FollowerHeadingHud extends HudElement {
         animTime += dt;
 
         WaypointFollower follower = Modules.get().get(WaypointFollower.class);
-        boolean live = MeteorClient.mc.player != null && MeteorClient.mc.world != null
+        boolean live = MeteorClient.mc.player != null && MeteorClient.mc.level != null
             && follower != null && follower.isActive();
 
-        float yaw = MeteorClient.mc.player == null ? 0.0f : MathHelper.wrapDegrees(MeteorClient.mc.player.getYaw());
+        float yaw = MeteorClient.mc.player == null ? 0.0f : Mth.wrapDegrees(MeteorClient.mc.player.getYRot());
         float targetYaw = live ? follower.hudTargetYaw() : Float.NaN;
 
         if (Float.isNaN(targetYaw)) {
             if (HudEditing.active()) {
                 // The demo runs the real path: a target twelve degrees right of
                 // wherever you look, a ghost further out, plausible numbers.
-                renderTape(renderer, yaw, MathHelper.wrapDegrees(yaw + 12.0f),
-                    new float[]{MathHelper.wrapDegrees(yaw + 38.0f)},
+                renderTape(renderer, yaw, Mth.wrapDegrees(yaw + 12.0f),
+                    new float[]{Mth.wrapDegrees(yaw + 38.0f)},
                     "wp 3/10", "3.2 km", "~8m 40s", 0.5, false);
                 return;
             }
@@ -145,7 +145,7 @@ public class FollowerHeadingHud extends HudElement {
         float[] ghostYaws = new float[Math.max(0, ghostCount)];
 
         for (int i = 0; i < ghostYaws.length; i++) {
-            ghostYaws[i] = MathHelper.wrapDegrees(follower.hudYawTo(route.get(index + 1 + i)));
+            ghostYaws[i] = Mth.wrapDegrees(follower.hudYawTo(route.get(index + 1 + i)));
         }
 
         int done = follower.hudCompleted();
@@ -161,7 +161,7 @@ public class FollowerHeadingHud extends HudElement {
             || state == WaypointFollower.HudState.MANUAL
             || state == WaypointFollower.HudState.AREA_LOADER;
 
-        renderTape(renderer, yaw, MathHelper.wrapDegrees(targetYaw), ghostYaws,
+        renderTape(renderer, yaw, Mth.wrapDegrees(targetYaw), ghostYaws,
             String.format(Locale.ROOT, "wp %d/%d", Math.min(done + 1, total), total),
             distance < 0.0 ? "--" : TravelFormat.formatDistance(distance),
             eta < 0 ? "--" : "~" + TravelFormat.formatTime(eta),
@@ -180,7 +180,7 @@ public class FollowerHeadingHud extends HudElement {
         double footH = showFoot.get() ? lineHeight + 3.0 * scale : 0.0;
         double height = tapeH + footH;
 
-        double error = MathHelper.wrapDegrees(targetYaw - yaw);
+        double error = Mth.wrapDegrees(targetYaw - yaw);
         boolean aligned = Math.abs(error) <= Math.max(deadzone, 2.0);
 
         SettingColor diamondC = held ? tapeColor.get() : markColor.get();
@@ -202,7 +202,7 @@ public class FollowerHeadingHud extends HudElement {
         int first = (int) Math.ceil((yaw - half) / 15.0) * 15;
 
         for (int mark = first; mark <= yaw + half; mark += 15) {
-            double dx = MathHelper.wrapDegrees(mark - yaw) * pxPerDeg;
+            double dx = Mth.wrapDegrees(mark - yaw) * pxPerDeg;
             double tx = cx + dx;
             if (tx < x0 + 1.0 || tx > x0 + width - 1.0) continue;
 
@@ -236,7 +236,7 @@ public class FollowerHeadingHud extends HudElement {
         int ghostIndex = 0;
 
         if (!held) for (float ghost : ghostYaws) {
-            double dx = MathHelper.wrapDegrees(ghost - yaw);
+            double dx = Mth.wrapDegrees(ghost - yaw);
             ghostIndex++;
             if (Math.abs(dx) > half - 2.0) continue;
             double gx = cx + dx * pxPerDeg;
@@ -245,7 +245,7 @@ public class FollowerHeadingHud extends HudElement {
 
             if (anim) {
                 double gb = 0.5 + 0.5 * Math.sin(animTime * Math.PI * 2.0 / 2.6 + ghostIndex * 1.9);
-                ga = (int) MathHelper.clamp(ga * (0.65 + 0.45 * gb), 20.0, 255.0);
+                ga = (int) Mth.clamp(ga * (0.65 + 0.45 * gb), 20.0, 255.0);
             }
 
             tri(renderer, gx - gs, y0 + 2.0 * scale, gx + gs, y0 + 2.0 * scale, gx, y0 + 2.0 * scale + gs * 1.6,

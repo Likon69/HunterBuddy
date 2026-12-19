@@ -5,7 +5,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterCruiseAltitude {
     private static final int PREFERRED_Y = 112;
@@ -46,17 +46,17 @@ public final class HunterCruiseAltitude {
                 double fraction = (double) sample / samples;
                 HunterGroundPoint point = new HunterGroundPoint(from.x() + (to.x() - from.x()) * fraction,
                     from.z() + (to.z() - from.z()) * fraction);
-                if (world.loaded(BlockPos.ofFloored(point.x(), y, point.z()))) return point;
+                if (world.loaded(BlockPos.containing(point.x(), y, point.z()))) return point;
             }
         }
         return null;
     }
 
     private boolean clear(HunterGroundPoint arrival, int y) {
-        BlockPos cell = BlockPos.ofFloored(arrival.x(), y, arrival.z());
+        BlockPos cell = BlockPos.containing(arrival.x(), y, arrival.z());
         if (!world.loaded(cell)) return false;
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) for (int dy = -1; dy <= 2; dy++) {
-            BlockPos sample = cell.add(dx, dy, dz);
+            BlockPos sample = cell.offset(dx, dy, dz);
             if (!world.inBounds(sample) || !world.loaded(sample) || !world.state(sample).isAir()) return false;
         }
         return true;

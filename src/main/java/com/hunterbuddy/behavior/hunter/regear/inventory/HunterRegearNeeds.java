@@ -13,8 +13,8 @@ import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public final class HunterRegearNeeds {
     private static final int MAIN_INVENTORY_SLOTS = 36;
@@ -156,7 +156,7 @@ public final class HunterRegearNeeds {
 
     private static List<Integer> slots(HunterSupplyKind kind, List<ItemStack> contents) {
         Comparator<Integer> order = kind == HunterSupplyKind.ELYTRAS
-            ? Comparator.comparingInt(slot -> -(contents.get(slot).getMaxDamage() - contents.get(slot).getDamage()))
+            ? Comparator.comparingInt(slot -> -(contents.get(slot).getMaxDamage() - contents.get(slot).getDamageValue()))
             : Comparator.naturalOrder();
         return IntStream.range(0, contents.size()).filter(slot -> kind.filter.test(contents.get(slot))).boxed().sorted(order).toList();
     }

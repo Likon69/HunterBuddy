@@ -1,7 +1,7 @@
 package com.hunterbuddy.modules.caveair;
 
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 
 record CellBox(int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
     static CellBox ofCells(int minX, int minY, int minZ, int cellsX, int cellsY, int cellsZ) {
@@ -20,7 +20,7 @@ record CellBox(int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
         return (minZ + maxZ) / 2.0;
     }
 
-    double distanceSquaredTo(Vec3d point) {
+    double distanceSquaredTo(Vec3 point) {
         double dx = axisGap(point.x, minX, maxX);
         double dy = axisGap(point.y, minY, maxY);
         double dz = axisGap(point.z, minZ, maxZ);

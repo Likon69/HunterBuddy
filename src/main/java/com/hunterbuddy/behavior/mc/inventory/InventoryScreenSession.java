@@ -3,21 +3,21 @@ package com.hunterbuddy.behavior.mc.inventory;
 import com.hunterbuddy.behavior.mc.runtime.WorldIdentity;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.function.LongSupplier;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.screen.GenericContainerScreenHandler;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.ShulkerBoxScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ShulkerBoxMenu;
+import net.minecraft.world.inventory.Slot;
 
 final class InventoryScreenSession {
     private final WorldReader world;
     private final LongSupplier ticks;
-    private ScreenHandler handler;
+    private AbstractContainerMenu handler;
     private Screen screen;
     private BlockPos opened;
-    private net.minecraft.block.Block requestedBlock;
+    private net.minecraft.world.level.block.Block requestedBlock;
     private volatile WorldIdentity identity;
     private BlockPos requested;
     private long requestedAt;
@@ -27,7 +27,7 @@ final class InventoryScreenSession {
         this.ticks = ticks;
     }
 
-    ScreenHandler handler() {
+    AbstractContainerMenu handler() {
         return handler;
     }
 
@@ -43,9 +43,9 @@ final class InventoryScreenSession {
         return requested != null;
     }
 
-    void beginRequest(BlockPos pos, net.minecraft.block.Block block) {
+    void beginRequest(BlockPos pos, net.minecraft.world.level.block.Block block) {
         identity = world.identity();
-        requested = pos.toImmutable();
+        requested = pos.immutable();
         requestedBlock = block;
         requestedAt = ticks.getAsLong();
     }
@@ -64,21 +64,21 @@ final class InventoryScreenSession {
 
     boolean isOurs() {
         return world.available() && identity != null && identity.equals(world.identity()) && handler != null
-            && world.client().player.currentScreenHandler == handler && world.client().currentScreen == screen;
+            && world.client().player.containerMenu == handler && world.client().screen == screen;
     }
 
     boolean ready() {
-        return isOurs() && (handler.syncId > 0 || handler == world.client().player.playerScreenHandler);
+        return isOurs() && (handler.containerId > 0 || handler == world.client().player.inventoryMenu);
     }
 
     boolean container() {
-        return ready() && (handler instanceof GenericContainerScreenHandler || handler instanceof ShulkerBoxScreenHandler);
+        return ready() && (handler instanceof ChestMenu || handler instanceof ShulkerBoxMenu);
     }
 
     boolean at(BlockPos pos) { return container() && pos.equals(opened); }
 
     boolean enderChest() {
-        return container() && opened != null && world.loaded(opened) && world.state(opened).isOf(net.minecraft.block.Blocks.ENDER_CHEST);
+        return container() && opened != null && world.loaded(opened) && world.state(opened).is(net.minecraft.world.level.block.Blocks.ENDER_CHEST);
     }
 
     void forgetScreen() {
@@ -91,32 +91,32 @@ final class InventoryScreenSession {
     void claim() {
         if (requested == null || !world.available() || world.legacyRegear() || !identity.equals(world.identity())) return;
         if (!world.loaded(requested) || world.state(requested).getBlock() != requestedBlock) return;
-        ScreenHandler candidate = world.client().player.currentScreenHandler;
-        if ((requestedBlock instanceof net.minecraft.block.ShulkerBoxBlock) != (candidate instanceof ShulkerBoxScreenHandler)) return;
-        boolean claimableContainer = ((candidate instanceof GenericContainerScreenHandler || candidate instanceof ShulkerBoxScreenHandler)
-            && candidate.syncId > 0 && world.client().currentScreen instanceof HandledScreen<?>);
+        AbstractContainerMenu candidate = world.client().player.containerMenu;
+        if ((requestedBlock instanceof net.minecraft.world.level.block.ShulkerBoxBlock) != (candidate instanceof ShulkerBoxMenu)) return;
+        boolean claimableContainer = ((candidate instanceof ChestMenu || candidate instanceof ShulkerBoxMenu)
+            && candidate.containerId > 0 && world.client().screen instanceof AbstractContainerScreen<?>);
         if (claimableContainer) {
             handler = candidate;
-            screen = world.client().currentScreen;
+            screen = world.client().screen;
             opened = requested;
             requested = null;
         }
     }
 
     void claimPlayerScreen() {
-        handler = world.client().player.playerScreenHandler;
+        handler = world.client().player.inventoryMenu;
         screen = null;
         identity = world.identity();
         opened = null;
     }
 
     void claimManualScreen() {
-        handler = world.client().player.currentScreenHandler;
-        screen = world.client().currentScreen;
+        handler = world.client().player.containerMenu;
+        screen = world.client().screen;
         identity = world.identity(); opened = null;
     }
 
     Slot playerSlot(int index) {
-        return handler.slots.stream().filter(slot -> slot.inventory == world.client().player.getInventory() && slot.getIndex() == index).findFirst().orElseThrow();
+        return handler.slots.stream().filter(slot -> slot.container == world.client().player.getInventory() && slot.getContainerSlot() == index).findFirst().orElseThrow();
     }
 }

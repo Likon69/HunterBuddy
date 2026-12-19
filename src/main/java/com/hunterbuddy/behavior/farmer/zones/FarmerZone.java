@@ -2,7 +2,7 @@ package com.hunterbuddy.behavior.farmer.zones;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class FarmerZone {
     private final List<BlockPos> hull;

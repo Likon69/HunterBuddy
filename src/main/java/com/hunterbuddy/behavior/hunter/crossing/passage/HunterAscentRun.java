@@ -5,7 +5,7 @@ import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.resource.Outputs;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class HunterAscentRun {
     private static final int GLIDE_START_BLOCKS_ABOVE_FEET = 3;
@@ -131,7 +131,7 @@ final class HunterAscentRun {
         return hazards.reading().ceiling().stream().filter(pos -> !refused.contains(pos)).findFirst().orElse(null);
     }
 
-    void refuse(BlockPos pos) { if (pos != null) refused.add(pos.toImmutable()); }
+    void refuse(BlockPos pos) { if (pos != null) refused.add(pos.immutable()); }
 
     boolean solidAbove() { return target() != null; }
 
@@ -172,7 +172,7 @@ final class HunterAscentRun {
         BlockPos solid = column == null ? null : column.solid();
         String reach = solid == null ? "none" : String.format(java.util.Locale.ROOT, "%.1f", solid.getY() + BLOCK_CENTRE_OFFSET - world.eyes().y());
         log.accept("ROCKET_ASCENT stage=climb y=" + world.feet().getY() + " rockets=" + rockets + " mined=" + blocks + " solid=" + (solid == null ? "none" : solid.toShortString())
-            + " reach=" + reach + " pitch=" + String.format(java.util.Locale.ROOT, "%.0f", world.client().player.getPitch()) + " water=" + (column != null && column.water()));
+            + " reach=" + reach + " pitch=" + String.format(java.util.Locale.ROOT, "%.0f", world.client().player.getXRot()) + " water=" + (column != null && column.water()));
     }
 
     int falling() { return hazards.reading() == null ? 0 : hazards.reading().falling(); }

@@ -8,12 +8,12 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.mixininterface.IClientPlayerInteractionManager;
-import net.minecraft.block.BlockState;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 
 public class ToolHold {
-    private final MinecraftClient mc = MeteorClient.mc;
+    private final Minecraft mc = MeteorClient.mc;
     private final Supplier<HMine.Swap> mode;
     private final BooleanSupplier alternative;
     private int taken = -1;
@@ -91,11 +91,11 @@ public class ToolHold {
     }
 
     private void select(int slot) {
-        if (this.mc.player == null || this.mc.interactionManager == null || this.mc.getNetworkHandler() == null) return;
+        if (this.mc.player == null || this.mc.gameMode == null || this.mc.getConnection() == null) return;
         this.own = true;
         try {
             this.mc.player.getInventory().setSelectedSlot(slot);
-            ((IClientPlayerInteractionManager) this.mc.interactionManager).meteor$syncSelected();
+            ((IClientPlayerInteractionManager) this.mc.gameMode).meteor$syncSelected();
         } finally {
             this.own = false;
         }

@@ -4,17 +4,17 @@ import com.hunterbuddy.behavior.farmer.profile.FarmerProfile;
 import com.hunterbuddy.behavior.farmer.zones.FarmerZone;
 import java.util.HashSet;
 import java.util.Set;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.ChunkStatus;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import com.hunterbuddy.behavior.mc.world.MineGeometry;
 import com.hunterbuddy.behavior.farmer.survey.PatchMeasurement;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 
 public final class ChunkMaterialScan {
-    private final WorldChunk chunk;
+    private final LevelChunk chunk;
     private final WorldReader world;
     private final FarmerZone zone;
     private final FarmerProfile profile;
@@ -26,12 +26,12 @@ public final class ChunkMaterialScan {
     private PatchMeasurement patch;
     private MaterialSite found;
 
-    public ChunkMaterialScan(WorldChunk chunk, WorldReader world, FarmerZone zone, FarmerProfile profile) {
+    public ChunkMaterialScan(LevelChunk chunk, WorldReader world, FarmerZone zone, FarmerProfile profile) {
         this.chunk = chunk;
         this.world = world;
         this.zone = zone;
         this.profile = profile;
-        section = chunk.getSectionArray().length - 1;
+        section = chunk.getSections().length - 1;
     }
 
     public boolean step() {
@@ -42,15 +42,15 @@ public final class ChunkMaterialScan {
             patch = null;
             if (found != null) return true;
         }
-        if (world.client().world.getChunkManager().getChunk(chunk.getPos().x, chunk.getPos().z, ChunkStatus.FULL, false) != chunk) {
+        if (world.client().level.getChunkSource().getChunk(chunk.getPos().x, chunk.getPos().z, ChunkStatus.FULL, false) != chunk) {
             uncertain = true;
             return true;
         }
-        ChunkSection[] sections = chunk.getSectionArray();
+        LevelChunkSection[] sections = chunk.getSections();
         if (section < 0) return true;
         if (!tested) {
             tested = true;
-            if (!sections[section].hasAny(state -> profile.blocks().contains(state.getBlock()))) cell = 4096;
+            if (!sections[section].maybeHas(state -> profile.blocks().contains(state.getBlock()))) cell = 4096;
         }
         if (cell >= 4096) {
             section--;
@@ -59,8 +59,8 @@ public final class ChunkMaterialScan {
             return section < 0;
         }
         int index = cell++;
-        int x = chunk.getPos().getStartX() + (index & 15);
-        int z = chunk.getPos().getStartZ() + ((index >> 4) & 15);
+        int x = chunk.getPos().getMinBlockX() + (index & 15);
+        int z = chunk.getPos().getMinBlockZ() + ((index >> 4) & 15);
         int y = world.bottomY() + section * 16 + (15 - (index >> 8));
         BlockPos point = new BlockPos(x, y, z);
         if (!zone.contains(x + 0.5, z + 0.5) || measured.contains(point.asLong())
@@ -68,7 +68,7 @@ public final class ChunkMaterialScan {
         boolean exposed = PatchMeasurement.exposed(point, world);
         if (!exposed && profile.strategy().equals("layer")) return false;
         for (Direction direction : Direction.values()) {
-            BlockPos neighbor = point.offset(direction);
+            BlockPos neighbor = point.relative(direction);
             if (world.inBounds(neighbor) && zone.contains(neighbor.getX() + 0.5, neighbor.getZ() + 0.5)
                 && !world.loaded(neighbor)) uncertain = true;
         }

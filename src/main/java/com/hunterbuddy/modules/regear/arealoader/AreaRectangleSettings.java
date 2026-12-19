@@ -4,7 +4,7 @@ import meteordevelopment.meteorclient.settings.BlockPosSetting;
 import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class AreaRectangleSettings {
     final Setting<BlockPos> startPos;
@@ -15,13 +15,13 @@ final class AreaRectangleSettings {
         startPos = group.add(new BlockPosSetting.Builder()
             .name("start-position")
             .description("Where the rectangle starts. The Y value is ignored.")
-            .defaultValue(BlockPos.ORIGIN)
+            .defaultValue(BlockPos.ZERO)
             .visible(modeSettings.shownWithCoordinatesIn(AreaLoaderModes.Rectangle))
             .build());
         targetPos = group.add(new BlockPosSetting.Builder()
             .name("end-position")
             .description("Where the rectangle ends. The Y value is ignored.")
-            .defaultValue(BlockPos.ORIGIN)
+            .defaultValue(BlockPos.ZERO)
             .visible(modeSettings.shownWithCoordinatesIn(AreaLoaderModes.Rectangle))
             .build());
         rowGap = group.add(new IntSetting.Builder()

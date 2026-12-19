@@ -11,8 +11,8 @@ import com.hunterbuddy.behavior.hunter.crossing.approach.HunterFindNativeLanding
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckRecord;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 
 public final class HunterReadSeenPortal extends Action {
     private final HunterCheckContext check;

@@ -2,7 +2,7 @@ package com.hunterbuddy.modules.caveair;
 
 import java.util.HashSet;
 import java.util.Set;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 record ClusterBounds(int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
     static ClusterBounds of(Set<BlockPos> cells) {

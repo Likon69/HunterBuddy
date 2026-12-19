@@ -24,7 +24,7 @@ import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.Mth;
 
 public class SpiralCoverageHud extends HudElement {
     public static final HudElementInfo<SpiralCoverageHud> INFO = new HudElementInfo<>(
@@ -340,7 +340,7 @@ public class SpiralCoverageHud extends HudElement {
                 double dzw = b[1] - a[1];
                 double lenSq = dxw * dxw + dzw * dzw;
                 double t = lenSq > 1.0e-6
-                    ? MathHelper.clamp(((curX - a[0]) * dxw + (curZ - a[1]) * dzw) / lenSq, 0.0, 1.0)
+                    ? Mth.clamp(((curX - a[0]) * dxw + (curZ - a[1]) * dzw) / lenSq, 0.0, 1.0)
                     : 0.0;
                 double splitX = ax + (bx - ax) * t;
                 double splitY = ay + (by - ay) * t;
@@ -449,7 +449,7 @@ public class SpiralCoverageHud extends HudElement {
         double lenSq = dx * dx + dz * dz;
         if (lenSq <= 1.0e-6) return 0.0;
 
-        return MathHelper.clamp(((curX - a[0]) * dx + (curZ - a[1]) * dz) / lenSq, 0.0, 1.0);
+        return Mth.clamp(((curX - a[0]) * dx + (curZ - a[1]) * dz) / lenSq, 0.0, 1.0);
     }
 
     private static double pathLength(List<double[]> pts, int curSeg, double progress) {
@@ -462,7 +462,7 @@ public class SpiralCoverageHud extends HudElement {
         }
 
         if (curSeg >= 0 && curSeg + 1 < pts.size()) {
-            length += segmentLength(pts.get(curSeg), pts.get(curSeg + 1)) * MathHelper.clamp(progress, 0.0, 1.0);
+            length += segmentLength(pts.get(curSeg), pts.get(curSeg + 1)) * Mth.clamp(progress, 0.0, 1.0);
         }
 
         return length;
@@ -499,7 +499,7 @@ public class SpiralCoverageHud extends HudElement {
     private static double shownProgress(String mode, List<double[]> pts, int curSeg, double progress) {
         if ("RECT".equals(mode)) {
             double total = pathLength(pts, pts.size() - 1, 0.0);
-            return total > 0.0 ? MathHelper.clamp(pathLength(pts, curSeg, progress) / total, 0.0, 1.0) : 0.0;
+            return total > 0.0 ? Mth.clamp(pathLength(pts, curSeg, progress) / total, 0.0, 1.0) : 0.0;
         }
         if ("CIRCLE".equals(mode)) {
             double perTurn = (pts.size() - 1 - curSeg) / 2.0;
@@ -517,7 +517,7 @@ public class SpiralCoverageHud extends HudElement {
                 if (i < curSeg) done += len;
                 else if (i == curSeg) done += len * progress;
             }
-            return lap > 0.0 ? MathHelper.clamp(done / lap, 0.0, 1.0) : 0.0;
+            return lap > 0.0 ? Mth.clamp(done / lap, 0.0, 1.0) : 0.0;
         }
         return progress;
     }

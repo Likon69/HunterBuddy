@@ -8,10 +8,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import net.minecraft.registry.Registries;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.sounds.SoundEvent;
 
 public final class PetSfxBank {
     public static final PetSfxBank EMPTY = new PetSfxBank(new Sample[PetSfxAction.ALL.length][]);
@@ -22,12 +22,12 @@ public final class PetSfxBank {
     }
 
     public static PetSfxBank load(ResourceManager manager, Consumer<String> log) {
-        return load(manager, id -> Registries.SOUND_EVENT.containsId(id) ? Registries.SOUND_EVENT.get(id) : null, log);
+        return load(manager, id -> BuiltInRegistries.SOUND_EVENT.containsKey(id) ? BuiltInRegistries.SOUND_EVENT.getValue(id) : null, log);
     }
 
     static PetSfxBank load(ResourceManager manager, Function<Identifier, SoundEvent> sounds, Consumer<String> log) {
-        Identifier id = Identifier.of("hunterbuddy", "pet/sfx.json");
-        try (var reader = new InputStreamReader(manager.getResourceOrThrow(id).getInputStream(), StandardCharsets.UTF_8)) {
+        Identifier id = Identifier.fromNamespaceAndPath("hunterbuddy", "pet/sfx.json");
+        try (var reader = new InputStreamReader(manager.getResourceOrThrow(id).open(), StandardCharsets.UTF_8)) {
             JsonObject data = JsonParser.parseReader(reader).getAsJsonObject();
             Sample[][] samples = new Sample[PetSfxAction.ALL.length][];
             int unknown = 0;
@@ -72,7 +72,7 @@ public final class PetSfxBank {
         if (sound == null) return null;
         return switch (sound.getNamespace()) {
             case "minecraft" -> sounds.apply(sound);
-            case "hunterbuddy" -> SoundEvent.of(sound);
+            case "hunterbuddy" -> SoundEvent.createVariableRangeEvent(sound);
             default -> null;
         };
     }

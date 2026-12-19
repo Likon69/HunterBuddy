@@ -5,7 +5,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.mc.flight.FlightTerrain;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.function.Predicate;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterLandingFloorSearch {
     public static final int RADIUS = 8;
@@ -29,7 +29,7 @@ public final class HunterLandingFloorSearch {
         HunterDimension dimension = HunterDimension.from(world.identity().dimensionKey());
         return pos -> flightCanTake(dimension, center.getY(), pos.getY()) && world.inBounds(pos) && world.loaded(pos)
             && world.state(pos).isAir() && FlightTerrain.landing(pos, world) && HunterPortalSite.dry(world, pos)
-            && !HunterHarmfulBlock.harms(world.state(pos.down()));
+            && !HunterHarmfulBlock.harms(world.state(pos.below()));
     }
 
     static BlockPos scan(BlockPos center, int inner, int outer, Predicate<BlockPos> floor) {
@@ -80,7 +80,7 @@ public final class HunterLandingFloorSearch {
             for (int layer = 0; layer < LAYERS; layer++) {
                 int dy = layer == 0 ? 0 : (layer + 1) / 2 * (layer % 2 == 1 ? -1 : 1);
                 BlockPos pos = new BlockPos(center.getX() + dx, center.getY() + dy, center.getZ() + dz);
-                double distance = center.getSquaredDistance(pos);
+                double distance = center.distSqr(pos);
                 if (distance >= bestDistance) continue;
                 if (floor.test(pos)) {
                     best = pos;

@@ -4,10 +4,10 @@ import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.Locale;
-import net.minecraft.block.Blocks;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.block.Blocks;
 
 public final class HunterCrossingDiag {
     private HunterCrossingDiag() {}
@@ -47,9 +47,9 @@ public final class HunterCrossingDiag {
             int drop = point.getY() - y;
             if (!world.inBounds(probe) || !world.loaded(probe)) return "nothing found unloaded depth=" + drop;
             var state = world.state(probe);
-            String block = Registries.BLOCK.getId(state.getBlock()).getPath();
-            if (!state.getFluidState().isEmpty()) return (state.isOf(Blocks.LAVA) || state.getFluidState().isIn(FluidTags.LAVA) ? "lava " : "fluid ") + block + " first=" + drop;
-            if (!state.isReplaceable()) return "solid " + block + " first=" + drop;
+            String block = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+            if (!state.getFluidState().isEmpty()) return (state.is(Blocks.LAVA) || state.getFluidState().is(FluidTags.LAVA) ? "lava " : "fluid ") + block + " first=" + drop;
+            if (!state.canBeReplaced()) return "solid " + block + " first=" + drop;
         }
         return "nothing found depth=" + (point.getY() - world.bottomY());
     }

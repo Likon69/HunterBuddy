@@ -11,35 +11,35 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.utils.misc.input.KeyAction;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
-import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
-import net.minecraft.screen.GenericContainerScreenHandler;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.phys.Vec3;
 import org.lwjgl.glfw.GLFW;
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 final class SorterActivation {
-    private record AutoStart(ClientWorld world, SorterProfile profile, BlockPos pos) { }
+    private record AutoStart(ClientLevel world, SorterProfile profile, BlockPos pos) { }
 
     private static final long AUTO_START_DELAY = 30_000_000_000L;
     private static final long OPEN_DELAY = 5_000_000_000L;
 
     private final ShulkerSorter owner;
     private final SorterSafety safety;
-    private ClientWorld inputWorld;
+    private ClientLevel inputWorld;
     private SorterProfile inputProfile;
     private BlockPos inputPos;
     private long interactedAt;
-    private GenericContainerScreenHandler inputHandler;
-    private GenericContainerScreenHandler manuallyClosing;
+    private ChestMenu inputHandler;
+    private ChestMenu manuallyClosing;
     private AutoStart pendingAutoStart;
     private boolean dryRunNotified;
     private long lastAutoStart;
     private boolean pendingResume;
     private String resumeProfileKey;
-    private ClientWorld resumeWorld;
+    private ClientLevel resumeWorld;
     private long resumeClearSince;
     private boolean internalToggle;
 
@@ -61,16 +61,16 @@ final class SorterActivation {
 
     @EventHandler(priority = EventPriority.LOWEST)
     private void onInteract(InteractBlockEvent event) {
-        if (event.isCancelled() || !canWatchInput() || mc.currentScreen != null) {
+        if (event.isCancelled() || !canWatchInput() || mc.screen != null) {
             return;
         }
         forgetInput();
         SorterProfile profile = SorterStore.get();
         BlockPos pos = owner.setup().registeredPosition(profile, event.result.getBlockPos());
         if (profile.inputs.contains(SorterStore.pos(pos))) {
-            inputWorld = mc.world;
+            inputWorld = mc.level;
             inputProfile = profile;
-            inputPos = pos.toImmutable();
+            inputPos = pos.immutable();
             interactedAt = System.nanoTime();
         }
     }
@@ -80,10 +80,10 @@ final class SorterActivation {
         if (event.isCancelled()) {
             return;
         }
-        if (event.screen instanceof GenericContainerScreen screen && canWatchInput()
-            && inputPos != null && mc.world == inputWorld && SorterStore.get() == inputProfile
+        if (event.screen instanceof ContainerScreen screen && canWatchInput()
+            && inputPos != null && mc.level == inputWorld && SorterStore.get() == inputProfile
             && System.nanoTime() - interactedAt <= OPEN_DELAY) {
-            inputHandler = screen.getScreenHandler();
+            inputHandler = screen.getMenu();
         } else {
             forgetInput();
         }
@@ -92,25 +92,25 @@ final class SorterActivation {
     @EventHandler(priority = EventPriority.LOWEST)
     private void onKey(KeyEvent event) {
         if (event.action == KeyAction.Press && !event.isCancelled() && canWatchInput()
-            && inputHandler != null && mc.player.currentScreenHandler == inputHandler
-            && (event.input.key() == GLFW.GLFW_KEY_ESCAPE || mc.options.inventoryKey.matchesKey(event.input))) {
+            && inputHandler != null && mc.player.containerMenu == inputHandler
+            && (event.input.key() == GLFW.GLFW_KEY_ESCAPE || mc.options.keyInventory.matches(event.input))) {
             manuallyClosing = inputHandler;
         }
     }
 
     @EventHandler
     private void onPacketSent(PacketEvent.Sent event) {
-        if (!(event.packet instanceof CloseHandledScreenC2SPacket packet) || !canWatchInput()
+        if (!(event.packet instanceof ServerboundContainerClosePacket packet) || !canWatchInput()
             || inputHandler == null || manuallyClosing != inputHandler
-            || mc.player.currentScreenHandler != inputHandler || packet.getSyncId() != inputHandler.syncId
-            || mc.world != inputWorld || SorterStore.get() != inputProfile
+            || mc.player.containerMenu != inputHandler || packet.getContainerId() != inputHandler.containerId
+            || mc.level != inputWorld || SorterStore.get() != inputProfile
             || !inputProfile.inputs.contains(SorterStore.pos(inputPos))) {
             return;
         }
         manuallyClosing = null;
         boolean occupied = false;
-        for (int slot = 0; slot < inputHandler.getRows() * 9; slot++) {
-            if (!inputHandler.getSlot(slot).getStack().isEmpty()) {
+        for (int slot = 0; slot < inputHandler.getRowCount() * 9; slot++) {
+            if (!inputHandler.getSlot(slot).getItem().isEmpty()) {
                 occupied = true;
                 break;
             }
@@ -159,15 +159,15 @@ final class SorterActivation {
             pendingResume = false;
             resumeProfileKey = null;
         }
-        if (!canWatchInput() || mc.world != inputWorld
-            || inputHandler != null && mc.player.currentScreenHandler != inputHandler
+        if (!canWatchInput() || mc.level != inputWorld
+            || inputHandler != null && mc.player.containerMenu != inputHandler
             || inputHandler == null && System.nanoTime() - interactedAt > OPEN_DELAY) {
             forgetInput();
         }
         if (pendingAutoStart != null) {
             AutoStart requested = pendingAutoStart;
             pendingAutoStart = null;
-            if (canWatchInput() && !owner.dryRun() && mc.world == requested.world()
+            if (canWatchInput() && !owner.dryRun() && mc.level == requested.world()
                 && SorterStore.get() == requested.profile()
                 && requested.profile().inputs.contains(SorterStore.pos(requested.pos())) && readyScreen()
                 && safety.waitingReason(owner.ignoreFriends()) == null) {
@@ -175,11 +175,11 @@ final class SorterActivation {
                 activate();
             }
         }
-        if (resumeWorld != mc.world) {
-            resumeWorld = mc.world;
+        if (resumeWorld != mc.level) {
+            resumeWorld = mc.level;
             resumeClearSince = 0;
         }
-        if (!pendingResume || owner.isActive() || mc.world == null || mc.player == null
+        if (!pendingResume || owner.isActive() || mc.level == null || mc.player == null
             || owner.setup().isInspecting() || !readyScreen()
             || !SorterStore.key().equals(resumeProfileKey)
             || safety.waitingReason(owner.ignoreFriends()) != null || !nearInput()) {
@@ -196,17 +196,17 @@ final class SorterActivation {
 
     private boolean canWatchInput() {
         return !owner.isActive() && owner.autoStart() && !owner.setup().isInspecting()
-            && mc.world != null && mc.player != null;
+            && mc.level != null && mc.player != null;
     }
 
     private boolean readyScreen() {
-        return mc.currentScreen == null && mc.player.currentScreenHandler == mc.player.playerScreenHandler
-            && mc.player.currentScreenHandler.getCursorStack().isEmpty();
+        return mc.screen == null && mc.player.containerMenu == mc.player.inventoryMenu
+            && mc.player.containerMenu.getCarried().isEmpty();
     }
 
     private boolean nearInput() {
         for (SorterProfile.Pos pos : SorterStore.get().inputs) {
-            if (mc.player.squaredDistanceTo(Vec3d.ofCenter(SorterStore.blockPos(pos))) <= 64 * 64) {
+            if (mc.player.distanceToSqr(Vec3.atCenterOf(SorterStore.blockPos(pos))) <= 64 * 64) {
                 return true;
             }
         }

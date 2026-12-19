@@ -12,11 +12,10 @@ import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
-import net.minecraft.block.Blocks;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.mc.inventory.ShulkerSignature;
@@ -177,7 +176,7 @@ public final class LogisticsContext {
         TemporaryEquipment item = equipment(role);
         if (item.pickedUpConfirmed()) return false;
         return item.tracked() && world.loaded(item.pos()) && (item.enderChest()
-            ? world.state(item.pos()).isOf(Blocks.ENDER_CHEST) : item.signature().matchesBlock(world.state(item.pos())));
+            ? world.state(item.pos()).is(Blocks.ENDER_CHEST) : item.signature().matchesBlock(world.state(item.pos())));
     }
 
     public boolean returned(String role) {
@@ -220,12 +219,12 @@ public final class LogisticsContext {
         if (facts.site() == null || !LogisticsSite.inside(facts.origin(), facts.activeZone())) return false;
         for (BlockPos pos : LogisticsSite.shell(facts.origin())) {
             if (facts.exitBreaking() && pos.equals(facts.door()) && world.cleared(pos)) continue;
-            if (!world.loaded(pos) || !world.state(pos).isFullCube(world.client().world, pos)) return false;
+            if (!world.loaded(pos) || !world.state(pos).isCollisionShapeFullBlock(world.client().level, pos)) return false;
         }
         for (int i = 0; i < facts.walls().size(); i++) {
             BlockPos pos = LogisticsFacts.position(facts.walls().get(i));
             if (facts.exitBreaking() && pos.equals(facts.door()) && world.cleared(pos)) continue;
-            String actual = Registries.ITEM.getId(world.state(pos).getBlock().asItem()).toString();
+            String actual = BuiltInRegistries.ITEM.getKey(world.state(pos).getBlock().asItem()).toString();
             if (!actual.equals(facts.wallItems().get(i))) throw new IllegalStateException("recorded protection replaced at " + pos);
         }
         return facts.walls().size() == 32;

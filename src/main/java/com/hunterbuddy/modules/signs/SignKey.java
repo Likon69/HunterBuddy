@@ -1,6 +1,6 @@
 package com.hunterbuddy.modules.signs;
 
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public record SignKey(String dimension, int x, int y, int z) {
     public static SignKey of(String dimension, BlockPos pos) {

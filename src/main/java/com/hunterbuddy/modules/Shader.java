@@ -6,6 +6,7 @@ import com.hunterbuddy.render.HbRenderPipelines;
 import com.hunterbuddy.render.ImageFrustum;
 import com.hunterbuddy.util.DugHoles;
 import com.hunterbuddy.util.PortalBlocks;
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -26,7 +27,6 @@ import meteordevelopment.meteorclient.renderer.MeshRenderer;
 import meteordevelopment.meteorclient.renderer.ShapeMode;
 import meteordevelopment.meteorclient.utils.render.MeshBuilderVertexConsumerProvider;
 import meteordevelopment.meteorclient.utils.render.SimpleBlockRenderer;
-import net.minecraft.client.gl.Framebuffer;
 import meteordevelopment.meteorclient.settings.BoolSetting.Builder;
 import meteordevelopment.meteorclient.settings.ColorSetting;
 import meteordevelopment.meteorclient.settings.DoubleSetting;
@@ -39,43 +39,42 @@ import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.entity.AbstractFurnaceBlockEntity;
-import net.minecraft.block.entity.BarrelBlockEntity;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.BrewingStandBlockEntity;
-import net.minecraft.block.entity.ChestBlockEntity;
-import net.minecraft.block.entity.ChiseledBookshelfBlockEntity;
-import net.minecraft.block.entity.CrafterBlockEntity;
-import net.minecraft.block.entity.DecoratedPotBlockEntity;
-import net.minecraft.block.entity.DispenserBlockEntity;
-import net.minecraft.block.entity.EnderChestBlockEntity;
-import net.minecraft.block.entity.HopperBlockEntity;
-import net.minecraft.block.entity.ShulkerBoxBlockEntity;
-import net.minecraft.block.entity.TrappedChestBlockEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.SpawnGroup;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.entity.decoration.ItemFrameEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
-import net.minecraft.entity.vehicle.BoatEntity;
-import net.minecraft.entity.vehicle.AbstractMinecartEntity;
-import net.minecraft.entity.vehicle.HopperMinecartEntity;
-import net.minecraft.entity.vehicle.StorageMinecartEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.client.world.ClientChunkManager;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.world.Heightmap;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.multiplayer.ClientChunkCache;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl;
+import net.minecraft.world.entity.vehicle.boat.Boat;
+import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
+import net.minecraft.world.entity.vehicle.minecart.AbstractMinecartContainer;
+import net.minecraft.world.entity.vehicle.minecart.MinecartHopper;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BrewingStandBlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.ChiseledBookShelfBlockEntity;
+import net.minecraft.world.level.block.entity.CrafterBlockEntity;
+import net.minecraft.world.level.block.entity.DecoratedPotBlockEntity;
+import net.minecraft.world.level.block.entity.DispenserBlockEntity;
+import net.minecraft.world.level.block.entity.EnderChestBlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
+import net.minecraft.world.level.block.entity.TrappedChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 public class Shader extends Module {
     /**
@@ -344,7 +343,7 @@ public class Shader extends Module {
 
     private volatile DugHoles.Feature[] holesRenderList = new DugHoles.Feature[0];
     private volatile ExecutorService holesExecutor;
-    private ClientWorld holesLastWorld;
+    private ClientLevel holesLastWorld;
     private int holesTickCounter;
     private int holesEpoch;
 
@@ -438,20 +437,20 @@ public class Shader extends Module {
 
     private SettingColor getColorForEntity(Entity e) {
         if (e == mc.player) return selfColor.get();
-        if (e instanceof PlayerEntity) return playersColor.get();
-        if (e instanceof EndCrystalEntity) return crystalsColor.get();
-        if (e instanceof EnderPearlEntity) return pearlsColor.get();
+        if (e instanceof Player) return playersColor.get();
+        if (e instanceof EndCrystal) return crystalsColor.get();
+        if (e instanceof ThrownEnderpearl) return pearlsColor.get();
         if (e instanceof ItemEntity) return itemsColor.get();
-        if (e instanceof BoatEntity) return vehiclesColor.get();
-        if (e instanceof HopperMinecartEntity) return hopperColor.get();
-        if (e instanceof StorageMinecartEntity) return chestColor.get();
-        if (e instanceof AbstractMinecartEntity) return vehiclesColor.get();
+        if (e instanceof Boat) return vehiclesColor.get();
+        if (e instanceof MinecartHopper) return hopperColor.get();
+        if (e instanceof AbstractMinecartContainer) return chestColor.get();
+        if (e instanceof AbstractMinecart) return vehiclesColor.get();
         if (e instanceof LivingEntity le) {
-            SpawnGroup g = le.getType().getSpawnGroup();
-            if (g == SpawnGroup.MONSTER) return shadeForType(le.getType(), monstersColor.get());
-            if (g == SpawnGroup.CREATURE || g == SpawnGroup.AMBIENT
-                || g == SpawnGroup.WATER_CREATURE || g == SpawnGroup.WATER_AMBIENT) return shadeForType(le.getType(), animalsColor.get());
-            String id = net.minecraft.registry.Registries.ENTITY_TYPE.getId(le.getType()).toString();
+            MobCategory g = le.getType().getCategory();
+            if (g == MobCategory.MONSTER) return shadeForType(le.getType(), monstersColor.get());
+            if (g == MobCategory.CREATURE || g == MobCategory.AMBIENT
+                || g == MobCategory.WATER_CREATURE || g == MobCategory.WATER_AMBIENT) return shadeForType(le.getType(), animalsColor.get());
+            String id = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(le.getType()).toString();
             if (id.equals("minecraft:armor_stand")) return armorColor.get();
         }
         return othersColor.get();
@@ -479,7 +478,7 @@ public class Shader extends Module {
 
         return typeColorCache.computeIfAbsent(type, t -> {
             int spread = typeColorSpread.get();
-            String id = net.minecraft.registry.Registries.ENTITY_TYPE.getId(t).toString();
+            String id = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(t).toString();
 
             float[] hsb = java.awt.Color.RGBtoHSB(clamp(base.r), clamp(base.g), clamp(base.b), null);
 
@@ -540,28 +539,28 @@ public class Shader extends Module {
     }
 
     private boolean isTarget(Entity e) {
-        if (e == null || e.isRemoved() || mc.world == null) return false;
+        if (e == null || e.isRemoved() || mc.level == null) return false;
         if (e == mc.player) {
             if (self.get()) return true;
             if (hand.get() && handHasItem()) return true;
             return false;
         }
-        if (e instanceof PlayerEntity) return players.get();
-        if (e instanceof EndCrystalEntity) return crystals.get();
-        if (e instanceof EnderPearlEntity) return pearls.get();
+        if (e instanceof Player) return players.get();
+        if (e instanceof EndCrystal) return crystals.get();
+        if (e instanceof ThrownEnderpearl) return pearls.get();
         if (e instanceof ItemEntity) return items.get();
-        if (e instanceof StorageMinecartEntity) return storages.get();
-        if (e instanceof AbstractMinecartEntity) return vehicles.get();
-        if (e instanceof BoatEntity) return vehicles.get();
+        if (e instanceof AbstractMinecartContainer) return storages.get();
+        if (e instanceof AbstractMinecart) return vehicles.get();
+        if (e instanceof Boat) return vehicles.get();
         if (e instanceof LivingEntity le) {
-            SpawnGroup g = le.getType().getSpawnGroup();
-            if (g == SpawnGroup.MONSTER) return monsters.get();
-            if (g == SpawnGroup.CREATURE || g == SpawnGroup.AMBIENT
-                || g == SpawnGroup.WATER_CREATURE || g == SpawnGroup.WATER_AMBIENT) return animals.get();
-            String id = net.minecraft.registry.Registries.ENTITY_TYPE.getId(le.getType()).toString();
+            MobCategory g = le.getType().getCategory();
+            if (g == MobCategory.MONSTER) return monsters.get();
+            if (g == MobCategory.CREATURE || g == MobCategory.AMBIENT
+                || g == MobCategory.WATER_CREATURE || g == MobCategory.WATER_AMBIENT) return animals.get();
+            String id = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(le.getType()).toString();
             if (id.equals("minecraft:armor_stand")) return armor.get();
         }
-        String id = net.minecraft.registry.Registries.ENTITY_TYPE.getId(e.getType()).toString();
+        String id = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString();
         if (id.equals("minecraft:painting") || id.equals("minecraft:item_frame")
             || id.equals("minecraft:glow_item_frame")) return others.get();
         return false;
@@ -569,7 +568,7 @@ public class Shader extends Module {
 
     private boolean handHasItem() {
         if (mc.player == null) return false;
-        ItemStack main = mc.player.getMainHandStack();
+        ItemStack main = mc.player.getMainHandItem();
         return main != null && !main.isEmpty();
     }
 
@@ -578,11 +577,11 @@ public class Shader extends Module {
         glowTargets.clear();
         storageTargets.clear();
         portalPositions.clear();
-        if (mc.world == null || mc.player == null) return;
+        if (mc.level == null || mc.player == null) return;
         if (!outline.get() && !storages.get() && !spawners.get() && !portals.get()) return;
         if (outline.get() || storages.get()) {
-            for (Entity e : mc.world.getEntities()) {
-                if (!outline.get() && !(e instanceof StorageMinecartEntity)) continue;
+            for (Entity e : mc.level.entitiesForRendering()) {
+                if (!outline.get() && !(e instanceof AbstractMinecartContainer)) continue;
                 if (!isTarget(e)) continue;
                 glowTargets.add(e);
             }
@@ -594,12 +593,12 @@ public class Shader extends Module {
             for (BlockEntity be : Utils.blockEntities()) {
                 boolean spawner = isSpawnerBlock(be);
                 if (spawner ? !spawners.get() : !storages.get() || !isStorageBlock(be)) continue;
-                storageTargets.add(be.getPos());
+                storageTargets.add(be.getBlockPos());
             }
         }
         if (portals.get()) {
-            ChunkPos center = mc.player.getChunkPos();
-            PortalBlocks.forEach(center.x, center.z, mc.options.getViewDistance().getValue(), portalPositions::add);
+            ChunkPos center = mc.player.chunkPosition();
+            PortalBlocks.forEach(center.x, center.z, mc.options.renderDistance().get(), portalPositions::add);
         }
     }
 
@@ -617,8 +616,8 @@ public class Shader extends Module {
     }
 
     private boolean isSpawnerBlock(BlockEntity be) {
-        return be instanceof net.minecraft.block.entity.MobSpawnerBlockEntity
-            || be instanceof net.minecraft.block.entity.TrialSpawnerBlockEntity;
+        return be instanceof net.minecraft.world.level.block.entity.SpawnerBlockEntity
+            || be instanceof net.minecraft.world.level.block.entity.TrialSpawnerBlockEntity;
     }
 
     private boolean isStorageBlock(BlockEntity be) {
@@ -631,7 +630,7 @@ public class Shader extends Module {
             || be instanceof DispenserBlockEntity
             || be instanceof CrafterBlockEntity
             || be instanceof BrewingStandBlockEntity
-            || be instanceof ChiseledBookshelfBlockEntity
+            || be instanceof ChiseledBookShelfBlockEntity
             || be instanceof DecoratedPotBlockEntity;
     }
 
@@ -680,17 +679,17 @@ public class Shader extends Module {
      */
     @EventHandler
     private void onRender(Render3DEvent event) {
-        if (mc.world == null) return;
+        if (mc.level == null) return;
         if (storageTargets.isEmpty() && portalPositions.isEmpty()) return;
 
-        Framebuffer target = HbGlowShader.captureTarget();
+        RenderTarget target = HbGlowShader.captureTarget();
         if (target == null) return;
 
         boolean any = false;
 
         for (BlockPos pos : storageTargets) {
             if (!inView(pos)) continue;
-            BlockEntity be = mc.world.getBlockEntity(pos);
+            BlockEntity be = mc.level.getBlockEntity(pos);
             if (be == null || be.isRemoved()) continue;
 
             if (!any) {
@@ -708,8 +707,8 @@ public class Shader extends Module {
 
             for (BlockPos pos : portalPositions) {
                 if (!inView(pos)) continue;
-                BlockState state = mc.world.getBlockState(pos);
-                if (!state.isOf(Blocks.NETHER_PORTAL)) continue;
+                BlockState state = mc.level.getBlockState(pos);
+                if (!state.is(Blocks.NETHER_PORTAL)) continue;
 
                 if (!any) {
                     blockMesh.begin();
@@ -734,14 +733,14 @@ public class Shader extends Module {
     }
 
     private static boolean inView(BlockPos pos) {
-        return ImageFrustum.visible(new Box(pos).expand(FRUSTUM_MARGIN));
+        return ImageFrustum.visible(new AABB(pos).inflate(FRUSTUM_MARGIN));
     }
 
     @EventHandler
     private void onHolesChunkData(ChunkDataEvent event) {
         if (!holes.get()) return;
 
-        WorldChunk chunk = event.chunk();
+        LevelChunk chunk = event.chunk();
         if (chunk == null) return;
 
         queueHolesChunk(chunk.getPos().toLong(), holesTickCounter);
@@ -759,11 +758,11 @@ public class Shader extends Module {
         int lz = pos.getZ() & 15;
         int availableTick = holesTickCounter + 40;
 
-        queueHolesChunk(ChunkPos.toLong(cx, cz), availableTick);
-        if (lx <= 3) queueHolesChunk(ChunkPos.toLong(cx - 1, cz), availableTick);
-        if (lx >= 12) queueHolesChunk(ChunkPos.toLong(cx + 1, cz), availableTick);
-        if (lz <= 3) queueHolesChunk(ChunkPos.toLong(cx, cz - 1), availableTick);
-        if (lz >= 12) queueHolesChunk(ChunkPos.toLong(cx, cz + 1), availableTick);
+        queueHolesChunk(ChunkPos.asLong(cx, cz), availableTick);
+        if (lx <= 3) queueHolesChunk(ChunkPos.asLong(cx - 1, cz), availableTick);
+        if (lx >= 12) queueHolesChunk(ChunkPos.asLong(cx + 1, cz), availableTick);
+        if (lz <= 3) queueHolesChunk(ChunkPos.asLong(cx, cz - 1), availableTick);
+        if (lz >= 12) queueHolesChunk(ChunkPos.asLong(cx, cz + 1), availableTick);
     }
 
     @EventHandler
@@ -772,10 +771,10 @@ public class Shader extends Module {
             holesLastWorld = null;
             return;
         }
-        if (mc.world == null) return;
+        if (mc.level == null) return;
 
-        if (mc.world != holesLastWorld) {
-            holesLastWorld = mc.world;
+        if (mc.level != holesLastWorld) {
+            holesLastWorld = mc.level;
             holesCache.clear();
             holesPending.clear();
             holesInFlight.clear();
@@ -798,7 +797,7 @@ public class Shader extends Module {
 
     @EventHandler
     private void onHolesRender(Render3DEvent event) {
-        if (!holes.get() || mc.world == null) return;
+        if (!holes.get() || mc.level == null) return;
 
         DugHoles.Feature[] features = holesRenderList;
         if (features.length == 0) return;
@@ -836,27 +835,27 @@ public class Shader extends Module {
             {x1, y2, z1}, {x1, y2, z2}, {x2, y2, z1}, {x2, y2, z2}
         };
 
-        Vec3d cam = mc.gameRenderer.getCamera().getCameraPos();
-        double tanHalfFov = Math.tan(Math.toRadians(mc.options.getFov().getValue() / 2.0));
-        int screenHeight = mc.getWindow().getFramebufferHeight();
+        Vec3 cam = mc.gameRenderer.getMainCamera().position();
+        double tanHalfFov = Math.tan(Math.toRadians(mc.options.fov().get() / 2.0));
+        int screenHeight = mc.getWindow().getHeight();
 
         for (int[] edge : HOLES_EDGES) {
             double[] a = corners[edge[0]];
             double[] b = corners[edge[1]];
-            Vec3d p1 = new Vec3d(a[0], a[1], a[2]);
-            Vec3d p2 = new Vec3d(b[0], b[1], b[2]);
-            Vec3d mid = p1.add(p2).multiply(0.5);
-            Vec3d side = p2.subtract(p1).crossProduct(mid.subtract(cam));
-            if (side.lengthSquared() < 1.0e-12) continue;
+            Vec3 p1 = new Vec3(a[0], a[1], a[2]);
+            Vec3 p2 = new Vec3(b[0], b[1], b[2]);
+            Vec3 mid = p1.add(p2).scale(0.5);
+            Vec3 side = p2.subtract(p1).cross(mid.subtract(cam));
+            if (side.lengthSqr() < 1.0e-12) continue;
             side = side.normalize();
 
             double halfW1 = p1.distanceTo(cam) * tanHalfFov * lineWidthPx / screenHeight;
             double halfW2 = p2.distanceTo(cam) * tanHalfFov * lineWidthPx / screenHeight;
 
-            Vec3d p1a = p1.add(side.multiply(halfW1));
-            Vec3d p1b = p1.subtract(side.multiply(halfW1));
-            Vec3d p2a = p2.add(side.multiply(halfW2));
-            Vec3d p2b = p2.subtract(side.multiply(halfW2));
+            Vec3 p1a = p1.add(side.scale(halfW1));
+            Vec3 p1b = p1.subtract(side.scale(halfW1));
+            Vec3 p2a = p2.add(side.scale(halfW2));
+            Vec3 p2b = p2.subtract(side.scale(halfW2));
 
             event.renderer.quad(
                 p1a.x, p1a.y, p1a.z,
@@ -910,11 +909,11 @@ public class Shader extends Module {
     }
 
     private void sweepHolesChunks() {
-        if (!(mc.world.getChunkManager() instanceof ClientChunkManager manager)) return;
+        if (!(mc.level.getChunkSource() instanceof ClientChunkCache manager)) return;
 
-        AtomicReferenceArray<WorldChunk> chunks = manager.chunks.chunks;
+        AtomicReferenceArray<LevelChunk> chunks = manager.storage.chunks;
         for (int i = 0; i < chunks.length(); i++) {
-            WorldChunk chunk = chunks.get(i);
+            LevelChunk chunk = chunks.get(i);
             if (chunk == null) continue;
 
             long key = chunk.getPos().toLong();
@@ -927,7 +926,7 @@ public class Shader extends Module {
     private void pruneHolesCache() {
         holesCache.keySet().removeIf(key -> {
             ChunkPos cp = new ChunkPos(key);
-            return !mc.world.isChunkLoaded(cp.x, cp.z);
+            return !mc.level.hasChunk(cp.x, cp.z);
         });
     }
 
@@ -951,7 +950,7 @@ public class Shader extends Module {
     private void dispatchHolesChunks() {
         if (holesExecutor == null || mc.player == null || holesPending.isEmpty()) return;
 
-        ClientWorld world = mc.world;
+        ClientLevel world = mc.level;
         if (world == null) return;
 
         double limit = holesRenderDistance.get() + 32;
@@ -964,15 +963,15 @@ public class Shader extends Module {
         while (it.hasNext()) {
             java.util.Map.Entry<Long, Integer> e = it.next();
             ChunkPos cp = new ChunkPos(e.getKey());
-            if (!world.getChunkManager().isChunkLoaded(cp.x, cp.z)) {
+            if (!world.getChunkSource().hasChunk(cp.x, cp.z)) {
                 it.remove();
                 continue;
             }
 
             if (e.getValue() > holesTickCounter) continue;
 
-            double cx = cp.getStartX() + 8.0;
-            double cz = cp.getStartZ() + 8.0;
+            double cx = cp.getMinBlockX() + 8.0;
+            double cz = cp.getMinBlockZ() + 8.0;
             double dx = cx - px, dz = cz - pz;
             double distSq = dx * dx + dz * dz;
             if (distSq > limitSq) continue;
@@ -991,11 +990,11 @@ public class Shader extends Module {
         }
     }
 
-    private boolean holesNeighborsLoaded(ClientWorld world, ChunkPos cp) {
+    private boolean holesNeighborsLoaded(ClientLevel world, ChunkPos cp) {
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 if (dx == 0 && dz == 0) continue;
-                if (!world.getChunkManager().isChunkLoaded(cp.x + dx, cp.z + dz)) return false;
+                if (!world.getChunkSource().hasChunk(cp.x + dx, cp.z + dz)) return false;
             }
         }
         return true;
@@ -1011,7 +1010,7 @@ public class Shader extends Module {
         }
         holesPending.remove(key);
 
-        ClientWorld world = mc.world;
+        ClientLevel world = mc.level;
         if (world == null) {
             holesInFlight.remove(key);
             return;
@@ -1022,19 +1021,19 @@ public class Shader extends Module {
             holesMinTunnelLength.get(), holesMinShaftDepth.get(), holesMinStairSteps.get(),
             holesPocketMaxSize.get(), holesMinCover.get(),
             holesTunnels.get(), holesShafts.get(), holesStairs.get(), holesPockets.get());
-        int worldMinY = world.getBottomY();
+        int worldMinY = world.getMinY();
         int epoch = holesEpoch;
 
         executor.submit(() -> runHolesAnalysis(key, cp, world, params, worldMinY, epoch));
     }
 
-    private void runHolesAnalysis(long key, ChunkPos cp, ClientWorld world, DugHoles.Params params, int worldMinY, int epoch) {
+    private void runHolesAnalysis(long key, ChunkPos cp, ClientLevel world, DugHoles.Params params, int worldMinY, int epoch) {
         long start = System.nanoTime();
         try {
             BlockSourceImpl src = new BlockSourceImpl(world);
             int maxY = src.computeMaxY(cp);
             List<DugHoles.Feature> features = maxY >= worldMinY
-                ? DugHoles.analyze(src, cp.getStartX(), cp.getStartZ(), 16, 16, 4, worldMinY, maxY, params)
+                ? DugHoles.analyze(src, cp.getMinBlockX(), cp.getMinBlockZ(), 16, 16, 4, worldMinY, maxY, params)
                 : List.of();
             holesResults.add(new HolesResult(key, features, true, System.nanoTime() - start, epoch));
         } catch (Exception e) {
@@ -1080,47 +1079,47 @@ public class Shader extends Module {
     private record HolesScored(DugHoles.Feature feature, double distSq) {}
 
     private static final class BlockSourceImpl implements DugHoles.BlockSource {
-        private final ClientWorld world;
-        private final java.util.HashMap<Long, WorldChunk> chunkCache = new java.util.HashMap<>();
-        private final BlockPos.Mutable cursor = new BlockPos.Mutable();
+        private final ClientLevel world;
+        private final java.util.HashMap<Long, LevelChunk> chunkCache = new java.util.HashMap<>();
+        private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
-        BlockSourceImpl(ClientWorld world) {
+        BlockSourceImpl(ClientLevel world) {
             this.world = world;
         }
 
-        WorldChunk chunkAt(int cx, int cz) {
-            long key = ChunkPos.toLong(cx, cz);
+        LevelChunk chunkAt(int cx, int cz) {
+            long key = ChunkPos.asLong(cx, cz);
             if (chunkCache.containsKey(key)) return chunkCache.get(key);
 
-            WorldChunk chunk = world.getChunkManager().getWorldChunk(cx, cz);
+            LevelChunk chunk = world.getChunkSource().getChunkNow(cx, cz);
             chunkCache.put(key, chunk);
             return chunk;
         }
 
         int computeMaxY(ChunkPos cp) {
-            int minX = cp.getStartX() - 4;
-            int maxX = cp.getStartX() + 19;
-            int minZ = cp.getStartZ() - 4;
-            int maxZ = cp.getStartZ() + 19;
+            int minX = cp.getMinBlockX() - 4;
+            int maxX = cp.getMinBlockX() + 19;
+            int minZ = cp.getMinBlockZ() - 4;
+            int maxZ = cp.getMinBlockZ() + 19;
             int best = Integer.MIN_VALUE;
 
             for (int x = minX; x <= maxX; x++) {
                 for (int z = minZ; z <= maxZ; z++) {
-                    WorldChunk chunk = chunkAt(x >> 4, z >> 4);
+                    LevelChunk chunk = chunkAt(x >> 4, z >> 4);
                     if (chunk == null) continue;
 
-                    int h = chunk.getHeightmap(Heightmap.Type.WORLD_SURFACE).get(x & 15, z & 15);
+                    int h = chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE).getFirstAvailable(x & 15, z & 15);
                     if (h > best) best = h;
                 }
             }
 
-            if (best == Integer.MIN_VALUE) best = world.getTopYInclusive();
+            if (best == Integer.MIN_VALUE) best = world.getMaxY();
             return best + 1;
         }
 
         @Override
         public BlockState get(int x, int y, int z) {
-            WorldChunk chunk = chunkAt(x >> 4, z >> 4);
+            LevelChunk chunk = chunkAt(x >> 4, z >> 4);
             if (chunk == null) return null;
 
             cursor.set(x, y, z);

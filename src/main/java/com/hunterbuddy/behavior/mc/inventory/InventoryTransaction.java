@@ -1,12 +1,12 @@
 package com.hunterbuddy.behavior.mc.inventory;
 
 import java.util.Objects;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.world.inventory.ClickType;
 
 public record InventoryTransaction(int syncId, int fromSlot, int toSlot, String expectedItemId,
-                                   int expectedCount, SlotActionType action, int transferCount) {
+                                   int expectedCount, ClickType action, int transferCount) {
     public InventoryTransaction(int syncId, int fromSlot, int toSlot, String expectedItemId,
-                                int expectedCount, SlotActionType action) {
+                                int expectedCount, ClickType action) {
         this(syncId, fromSlot, toSlot, expectedItemId, expectedCount, action, 0);
     }
     public InventoryTransaction {
@@ -15,11 +15,11 @@ public record InventoryTransaction(int syncId, int fromSlot, int toSlot, String 
         if (syncId < 0 || fromSlot < 0 || toSlot < 0 || expectedItemId.isBlank() || expectedCount < 0) {
             throw new IllegalArgumentException("invalid inventory transaction");
         }
-        if (action != SlotActionType.SWAP && action != SlotActionType.PICKUP && action != SlotActionType.QUICK_MOVE) {
+        if (action != ClickType.SWAP && action != ClickType.PICKUP && action != ClickType.QUICK_MOVE) {
             throw new IllegalArgumentException("only validated SWAP, PICKUP and QUICK_MOVE transactions are supported");
         }
-        if (transferCount < 0 || transferCount > 0 && (action != SlotActionType.PICKUP
+        if (transferCount < 0 || transferCount > 0 && (action != ClickType.PICKUP
             || transferCount >= expectedCount)) throw new IllegalArgumentException("bounded pickup must transfer part of a nonempty stack");
-        if (expectedCount == 0 && action != SlotActionType.SWAP) throw new IllegalArgumentException("empty source is supported only for SWAP");
+        if (expectedCount == 0 && action != ClickType.SWAP) throw new IllegalArgumentException("empty source is supported only for SWAP");
     }
 }

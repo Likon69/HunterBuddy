@@ -17,7 +17,7 @@ import com.hunterbuddy.behavior.trace.Kind;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
-import net.minecraft.item.Item;
+import net.minecraft.world.item.Item;
 
 public final class BaritoneGoTo extends Action {
     private final Key<Goal> goalKey;

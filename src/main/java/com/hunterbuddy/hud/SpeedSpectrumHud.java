@@ -21,7 +21,7 @@ import com.hunterbuddy.hud.glass.HudBackgroundBlur;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * An equalizer that dances to the flight instead of to music.
@@ -152,8 +152,8 @@ public class SpeedSpectrumHud extends HudElement {
 
         double speedBs;
 
-        if (MeteorClient.mc.player != null && MeteorClient.mc.world != null) {
-            Vec3d velocity = MeteorClient.mc.player.getVelocity();
+        if (MeteorClient.mc.player != null && MeteorClient.mc.level != null) {
+            Vec3 velocity = MeteorClient.mc.player.getDeltaMovement();
             speedBs = pulse.ease("speed", Math.hypot(velocity.x, velocity.z) * 20.0, dt, 0.35);
 
             int rockets = SessionStats.get().rocketsUsed();

@@ -7,7 +7,7 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.mc.inventory.ShulkerSignature;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 
 public final class ChooseShulker extends Node {
     private final LogisticsContext logistics;
@@ -43,7 +43,7 @@ public final class ChooseShulker extends Node {
         }
         ShulkerSignature signature = ShulkerSignature.of(contents.get(selected), logistics.world());
         if (requireCapacity && !role.equals(LogisticsRoles.RESERVE) && signature.contents().stream()
-            .allMatch(stack -> !stack.isEmpty() && stack.getCount() == stack.getMaxCount())) {
+            .allMatch(stack -> !stack.isEmpty() && stack.getCount() == stack.getMaxStackSize())) {
             cycle.noteUnavailable("shulker " + role + " full");
             logistics.facts().noteIncomplete(cycle.unavailable());
             logistics.save(ctx, cycle.unavailable());
@@ -92,15 +92,15 @@ public final class ChooseShulker extends Node {
 
     private boolean acceptsPlayer(ShulkerSignature signature) {
         List<ItemStack> player = new ArrayList<>(LogisticsInventory.player(logistics.world()));
-        player.add(logistics.world().client().player.getOffHandStack());
+        player.add(logistics.world().client().player.getOffhandItem());
         for (ItemStack item : player) {
             boolean accepted = role.equals(LogisticsRoles.MATERIAL)
                 ? LogisticsInventory.accepted(logistics.profile()).test(item)
                 : LogisticsInventory.miscellaneous(logistics.profile()).test(item);
             if (!accepted) continue;
             for (ItemStack destination : signature.contents()) {
-                if (destination.isEmpty() || ItemStack.areItemsAndComponentsEqual(item, destination)
-                    && destination.getCount() < destination.getMaxCount()) return true;
+                if (destination.isEmpty() || ItemStack.isSameItemSameComponents(item, destination)
+                    && destination.getCount() < destination.getMaxStackSize()) return true;
             }
         }
         return false;

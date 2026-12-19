@@ -19,11 +19,11 @@ import com.hunterbuddy.util.ServerSlot;
 import java.util.ArrayList;
 import java.util.List;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.item.Items;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.BlockHitResult;
 import java.util.function.Predicate;
 
 public final class HunterPlaceUnderFall extends Action {
@@ -77,15 +77,15 @@ public final class HunterPlaceUnderFall extends Action {
             Sensors sensors = ctx.sensors();
             if (sensors.inLava()) return fail(FailureCode.REFUSED, "in lava while dropping");
             if (HunterGroundBelow.dryFloorUnderfoot(route.world())) {
-                if (sentCell != null && !confirmedNoted && !route.world().state(sentCell).isReplaceable()) noteConfirmed(ctx);
-                return finish(ctx, route.world().feet().down());
+                if (sentCell != null && !confirmedNoted && !route.world().state(sentCell).canBeReplaced()) noteConfirmed(ctx);
+                return finish(ctx, route.world().feet().below());
             }
             if (ctx.tick() - startedAt >= HunterDropPhysics.ANCHOR_WAIT_TICKS) return fail(FailureCode.NOT_CONFIRMED, "falling anchor was not placed within the catch budget");
             if (sentCell == null) {
                 BlockPos fallback = HunterDropPhysics.driftCompensatedLandingPos(HunterDropPhysics.Motion.of(sensors));
-                if (!route.world().state(fallback).isReplaceable()) return finish(ctx, fallback);
+                if (!route.world().state(fallback).canBeReplaced()) return finish(ctx, fallback);
             } else {
-                boolean full = !route.world().state(sentCell).isReplaceable();
+                boolean full = !route.world().state(sentCell).canBeReplaced();
                 boolean feetAbove = feetAbove(route.world().client().player.getY(), sentCell.getY());
                 if (full && !confirmedNoted) noteConfirmed(ctx);
                 if (move(feetAbove, full, route.pendingCells().pending(sentCell, ctx.tick())) == Move.WAIT) {
@@ -104,22 +104,22 @@ public final class HunterPlaceUnderFall extends Action {
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }
     }
 
-    private List<BlockPos> candidateCells(TickContext ctx, ClientPlayerEntity player, BlockPos fallback) {
+    private List<BlockPos> candidateCells(TickContext ctx, LocalPlayer player, BlockPos fallback) {
         List<BlockPos> cells = new ArrayList<>();
         if (catchable(fallback, ctx.tick()) && PlacementUtils.canPlace(fallback, false)) cells.add(fallback);
-        for (BlockPos cell : AirCatch.cells(player.getEntityPos(), player.getVelocity(), player.getEyePos(), cell -> catchable(cell, ctx.tick()))) {
+        for (BlockPos cell : AirCatch.cells(player.position(), player.getDeltaMovement(), player.getEyePosition(), cell -> catchable(cell, ctx.tick()))) {
             if (!cells.contains(cell)) cells.add(cell);
         }
         return cells;
     }
 
     private void aimAhead(TickContext ctx) {
-        ClientPlayerEntity player = route.world().client().player;
-        int slot = route.world().findSlot(stack -> stack.isOf(Items.OBSIDIAN));
+        LocalPlayer player = route.world().client().player;
+        int slot = route.world().findSlot(stack -> stack.is(Items.OBSIDIAN));
         if (slot < 0) return;
         BlockPos fallback = HunterDropPhysics.driftCompensatedLandingPos(HunterDropPhysics.Motion.of(ctx.sensors()));
         for (BlockPos cell : candidateCells(ctx, player, fallback)) {
-            BlockHitResult hit = AirCatch.hit(cell, player.getEyePos(), this::supporting);
+            BlockHitResult hit = AirCatch.hit(cell, player.getEyePosition(), this::supporting);
             if (hit == null) continue;
             aimAt(ctx, player, hit, slot);
             return;
@@ -127,20 +127,20 @@ public final class HunterPlaceUnderFall extends Action {
     }
 
     private NodeResult send(TickContext ctx) {
-        ClientPlayerEntity player = route.world().client().player;
+        LocalPlayer player = route.world().client().player;
         BlockPos fallback = HunterDropPhysics.driftCompensatedLandingPos(HunterDropPhysics.Motion.of(ctx.sensors()));
         List<BlockPos> cells = candidateCells(ctx, player, fallback);
-        int slot = route.world().findSlot(stack -> stack.isOf(Items.OBSIDIAN));
+        int slot = route.world().findSlot(stack -> stack.is(Items.OBSIDIAN));
         if (cells.isEmpty() || slot < 0) return new Running("no catch cell within reach");
-        int budget = AirCatch.blocksPerTick(player.getVelocity().y) + 1;
+        int budget = AirCatch.blocksPerTick(player.getDeltaMovement().y) + 1;
         boolean sent = false;
         for (BlockPos cell : cells) {
             if (budget == 0) break;
-            BlockHitResult hit = AirCatch.hit(cell, player.getEyePos(), this::supporting);
+            BlockHitResult hit = AirCatch.hit(cell, player.getEyePosition(), this::supporting);
             if (hit == null) continue;
             if (!sent) route.lava().noteCellChosen(ctx.tick());
             aimAt(ctx, player, hit, slot);
-            if (!PlacementUtils.placeHit(hit, Hand.MAIN_HAND, true)) continue;
+            if (!PlacementUtils.placeHit(hit, InteractionHand.MAIN_HAND, true)) continue;
             route.pendingCells().add(cell, ctx.tick());
             if (!sent) { sentCell = cell; confirmedNoted = false; }
             sent = true;
@@ -154,7 +154,7 @@ public final class HunterPlaceUnderFall extends Action {
     }
 
     private boolean catchable(BlockPos cell, long tick) {
-        return allowed.test(cell) && route.world().inBounds(cell) && route.world().loaded(cell) && route.world().state(cell).isReplaceable() && !route.pendingCells().pending(cell, tick);
+        return allowed.test(cell) && route.world().inBounds(cell) && route.world().loaded(cell) && route.world().state(cell).canBeReplaced() && !route.pendingCells().pending(cell, tick);
     }
 
     enum Move { SEND, WAIT }
@@ -170,19 +170,19 @@ public final class HunterPlaceUnderFall extends Action {
         route.runtime().log("AIR_CATCH_CONFIRMED cell=" + HunterCellText.of(sentCell) + " tick=" + ctx.tick() + " obsidian=" + route.world().count(Items.OBSIDIAN));
     }
 
-    private void aimAt(TickContext ctx, ClientPlayerEntity player, BlockHitResult hit, int slot) {
+    private void aimAt(TickContext ctx, LocalPlayer player, BlockHitResult hit, int slot) {
         float[] angles = PlacementUtils.rotationsForHit(hit);
         angles[1] = Math.clamp(angles[1], -MAX_PLACEMENT_PITCH, MAX_PLACEMENT_PITCH);
         route.outputs().look(ctx.owner(), new LookIntent(angles[0], angles[1]));
-        player.setYaw(angles[0]);
-        player.setPitch(angles[1]);
+        player.setYRot(angles[0]);
+        player.setXRot(angles[1]);
         route.outputs().slot(ctx.owner(), new SlotIntent(slot, true));
         if (player.getInventory().getSelectedSlot() != slot) InvUtils.swap(slot, false);
         if (ServerSlot.get().slot() != slot) ServerSlot.get().select(slot);
     }
 
     private boolean supporting(BlockPos pos) {
-        return !route.world().state(pos).isReplaceable() && !route.world().state(pos).getCollisionShape(route.world().client().world, pos).isEmpty();
+        return !route.world().state(pos).canBeReplaced() && !route.world().state(pos).getCollisionShape(route.world().client().level, pos).isEmpty();
     }
 
     private NodeResult finish(TickContext ctx, BlockPos platform) {
@@ -193,7 +193,7 @@ public final class HunterPlaceUnderFall extends Action {
 
     public static void holdReady(HunterRoute route, TickContext ctx) {
         route.outputs().look(ctx.owner(), new LookIntent(ctx.sensors().yaw(), STRAIGHT_DOWN));
-        int slot = route.world().findSlot(stack -> stack.isOf(Items.OBSIDIAN));
+        int slot = route.world().findSlot(stack -> stack.is(Items.OBSIDIAN));
         if (slot >= 0) route.outputs().slot(ctx.owner(), new SlotIntent(slot, true));
     }
 }

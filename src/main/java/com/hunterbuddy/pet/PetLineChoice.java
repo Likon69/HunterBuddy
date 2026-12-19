@@ -3,7 +3,7 @@ package com.hunterbuddy.pet;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Random;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 
 public final class PetLineChoice {
     private final Map<Identifier, Integer> uses = new HashMap<>();

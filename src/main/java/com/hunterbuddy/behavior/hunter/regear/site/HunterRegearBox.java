@@ -10,15 +10,15 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.ShulkerBoxBlock;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.item.Items;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
+import net.minecraft.core.BlockPos;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 
 public final class HunterRegearBox {
     private static final int[][] RING = {{0, 2}, {1, 2}, {-1, 0}, {-1, 1}, {0, -1}, {1, -1}, {2, 0}, {2, 1}};
@@ -41,12 +41,12 @@ public final class HunterRegearBox {
     }
 
     List<BlockPos> floor() {
-        return known() ? List.of(center, center.add(1, 0, 0), center.add(0, 0, 1), center.add(1, 0, 1)) : List.of();
+        return known() ? List.of(center, center.offset(1, 0, 0), center.offset(0, 0, 1), center.offset(1, 0, 1)) : List.of();
     }
 
     List<BlockPos> ring(int height) {
         List<BlockPos> cells = new ArrayList<>();
-        if (known()) for (int[] offset : RING) cells.add(center.add(offset[0], height, offset[1]));
+        if (known()) for (int[] offset : RING) cells.add(center.offset(offset[0], height, offset[1]));
         return cells;
     }
 
@@ -55,7 +55,7 @@ public final class HunterRegearBox {
     }
 
     private List<BlockPos> roofCells() {
-        return List.of(center.add(0, 3, 0), center.add(1, 3, 0), center.add(0, 3, 1), center.add(1, 3, 1));
+        return List.of(center.offset(0, 3, 0), center.offset(1, 3, 0), center.offset(0, 3, 1), center.offset(1, 3, 1));
     }
 
     List<BlockPos> walls() {
@@ -81,18 +81,18 @@ public final class HunterRegearBox {
     }
 
     List<BlockPos> standingCells() {
-        return known() ? List.of(center.add(0, 1, 0), center.add(1, 1, 0), center.add(0, 1, 1), center.add(1, 1, 1)) : List.of();
+        return known() ? List.of(center.offset(0, 1, 0), center.offset(1, 1, 0), center.offset(0, 1, 1), center.offset(1, 1, 1)) : List.of();
     }
 
     List<BlockPos> interior() {
         List<BlockPos> cells = new ArrayList<>(standingCells());
-        for (BlockPos cell : standingCells()) cells.add(cell.up());
+        for (BlockPos cell : standingCells()) cells.add(cell.above());
         return cells;
     }
 
-    public BlockPos serviceCell() { return center.add(1, 1, 1); }
+    public BlockPos serviceCell() { return center.offset(1, 1, 1); }
 
-    BlockPos shulkerCell() { return center.add(1, 1, 0); }
+    BlockPos shulkerCell() { return center.offset(1, 1, 0); }
 
     BlockPos farthestFloor(BlockPos from) {
         BlockPos best = center;
@@ -150,14 +150,14 @@ public final class HunterRegearBox {
     }
 
     boolean dropsNear(WorldReader world) {
-        return known() && !world.client().world.getEntitiesByClass(ItemEntity.class, new Box(center).expand(8),
-            entity -> entity.isAlive() && entity.getStack().isOf(Items.OBSIDIAN) && ownDrop(entity.getBlockPos())).isEmpty();
+        return known() && !world.client().level.getEntitiesOfClass(ItemEntity.class, new AABB(center).inflate(8),
+            entity -> entity.isAlive() && entity.getItem().is(Items.OBSIDIAN) && ownDrop(entity.blockPosition())).isEmpty();
     }
 
     static boolean dropsNear(WorldReader world, BlockPos origin) {
-        return !world.client().world.getEntitiesByClass(ItemEntity.class, new Box(origin).expand(8),
-            entity -> entity.isAlive() && entity.getStack().isOf(Items.OBSIDIAN)
-                && entity.getBlockPos().getSquaredDistance(origin) <= 64).isEmpty();
+        return !world.client().level.getEntitiesOfClass(ItemEntity.class, new AABB(origin).inflate(8),
+            entity -> entity.isAlive() && entity.getItem().is(Items.OBSIDIAN)
+                && entity.blockPosition().distSqr(origin) <= 64).isEmpty();
     }
 
     public void release(MiningBridge mining) {
@@ -197,23 +197,23 @@ public final class HunterRegearBox {
     }
 
     static boolean filled(WorldReader world, BlockPos pos) {
-        return !world.inBounds(pos) || !world.loaded(pos) || !world.state(pos).isReplaceable();
+        return !world.inBounds(pos) || !world.loaded(pos) || !world.state(pos).canBeReplaced();
     }
 
     static boolean closed(WorldReader world, BlockPos pos) {
         if (!world.inBounds(pos) || !world.loaded(pos)) return true;
         BlockState state = world.state(pos);
-        return !state.isReplaceable() && !state.isAir() && Block.isShapeFullCube(state.getCollisionShape(world.client().world, pos));
+        return !state.canBeReplaced() && !state.isAir() && Block.isShapeFullBlock(state.getCollisionShape(world.client().level, pos));
     }
 
     public static boolean floorFilled(WorldReader world, BlockPos pos) {
-        return world.inBounds(pos) && world.loaded(pos) && !world.state(pos).isAir() && !world.state(pos).isReplaceable();
+        return world.inBounds(pos) && world.loaded(pos) && !world.state(pos).isAir() && !world.state(pos).canBeReplaced();
     }
 
     static boolean obstruction(WorldReader world, BlockPos pos) {
         if (!world.inBounds(pos) || !world.loaded(pos)) return false;
         BlockState state = world.state(pos);
-        return !state.isAir() && !state.isReplaceable() && !state.isOf(Blocks.ENDER_CHEST);
+        return !state.isAir() && !state.canBeReplaced() && !state.is(Blocks.ENDER_CHEST);
     }
 
     static boolean breakable(WorldReader world, BlockPos pos) {
@@ -221,16 +221,16 @@ public final class HunterRegearBox {
     }
 
     static boolean occupies(WorldReader world, BlockPos pos) {
-        return world.client().player.getBoundingBox().intersects(new Box(pos));
+        return world.client().player.getBoundingBox().intersects(new AABB(pos));
     }
 
     static boolean empty(WorldReader world, BlockPos pos) {
         return world.inBounds(pos) && world.loaded(pos)
-            && (world.state(pos).isAir() || world.state(pos).isReplaceable() && world.state(pos).getFluidState().isEmpty());
+            && (world.state(pos).isAir() || world.state(pos).canBeReplaced() && world.state(pos).getFluidState().isEmpty());
     }
 
     public static boolean portalAt(WorldReader world, BlockPos pos) {
-        return world.inBounds(pos) && world.loaded(pos) && world.state(pos).isOf(net.minecraft.block.Blocks.NETHER_PORTAL);
+        return world.inBounds(pos) && world.loaded(pos) && world.state(pos).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL);
     }
 
     public static boolean portalNear(WorldReader world, BlockPos center, int radius) {
@@ -240,7 +240,7 @@ public final class HunterRegearBox {
     static boolean portalNear(java.util.function.Predicate<BlockPos> portal, BlockPos center, int radius) {
         for (int dx = -radius; dx <= 1 + radius; dx++) {
             for (int dz = -radius; dz <= 1 + radius; dz++) {
-                for (int dy = -1; dy <= 4; dy++) if (portal.test(center.add(dx, dy, dz))) return true;
+                for (int dy = -1; dy <= 4; dy++) if (portal.test(center.offset(dx, dy, dz))) return true;
             }
         }
         return false;
@@ -256,14 +256,14 @@ public final class HunterRegearBox {
     }
 
     public static boolean lavaNear(WorldReader world, BlockPos origin, int from, int to) {
-        return lavaNear(pos -> world.inBounds(pos) && world.loaded(pos) && world.state(pos).getFluidState().isIn(FluidTags.LAVA), origin, from, to);
+        return lavaNear(pos -> world.inBounds(pos) && world.loaded(pos) && world.state(pos).getFluidState().is(FluidTags.LAVA), origin, from, to);
     }
 
     static boolean lavaNear(java.util.function.Predicate<BlockPos> lavaAt, BlockPos origin, int from, int to) {
         for (int dx = -LAVA_RADIUS; dx <= LAVA_RADIUS; dx++) {
             for (int dz = -LAVA_RADIUS; dz <= LAVA_RADIUS; dz++) {
                 for (int dy = from; dy <= to; dy++) {
-                    if (lavaAt.test(origin.add(dx, dy, dz))) return true;
+                    if (lavaAt.test(origin.offset(dx, dy, dz))) return true;
                 }
             }
         }

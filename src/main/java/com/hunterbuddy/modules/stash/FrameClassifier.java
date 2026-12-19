@@ -1,8 +1,8 @@
 package com.hunterbuddy.modules.stash;
 
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.decoration.ItemFrameEntity;
-import net.minecraft.item.ItemStack;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.item.ItemStack;
 
 public final class FrameClassifier {
     private final StashDetectionSettings detection;
@@ -11,9 +11,9 @@ public final class FrameClassifier {
         this.detection = detection;
     }
 
-    public StashType classify(ItemFrameEntity frame) {
-        ItemStack held = frame.getHeldItemStack();
-        if (detection.detects(StashType.MAP_ITEM_FRAME) && held.contains(DataComponentTypes.MAP_ID)) {
+    public StashType classify(ItemFrame frame) {
+        ItemStack held = frame.getItem();
+        if (detection.detects(StashType.MAP_ITEM_FRAME) && held.has(DataComponents.MAP_ID)) {
             return StashType.MAP_ITEM_FRAME;
         }
         return detection.detects(StashType.ITEM_FRAME) ? StashType.ITEM_FRAME : null;

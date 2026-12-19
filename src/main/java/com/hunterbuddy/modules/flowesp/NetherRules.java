@@ -1,6 +1,6 @@
 package com.hunterbuddy.modules.flowesp;
 
-import net.minecraft.fluid.FluidState;
+import net.minecraft.world.level.material.FluidState;
 
 final class NetherRules implements ScanRules {
     private static final int SCAN_TOP = 128;

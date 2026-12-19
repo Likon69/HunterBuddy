@@ -19,10 +19,9 @@ import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Set;
 import java.util.function.Supplier;
-import net.minecraft.block.ChestBlock;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.ChestBlock;
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
 import com.hunterbuddy.behavior.nodes.flow.TreeOperations;

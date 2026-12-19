@@ -4,14 +4,14 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
 import static org.lwjgl.glfw.GLFW.glfwGetTime;
 
 import com.hunterbuddy.modules.Shader;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import meteordevelopment.meteorclient.events.render.Render2DEvent;
 import meteordevelopment.meteorclient.renderer.MeshRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.SimpleFramebuffer;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -25,12 +25,12 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>That framebuffer cannot be read at HUD time though — vanilla's
  * {@code entity_outline} post effect overwrites it in place with the thin
- * sobel outline. So {@link #captureFrom(Framebuffer)} copies it mid-frame, just
+ * sobel outline. So {@link #captureFrom(RenderTarget)} copies it mid-frame, just
  * after the outline vertices are flushed, into a buffer we own.
  *
  * <p>Frame order:
  * <ol>
- *   <li>{@code WorldRendererGlowMixin} -> {@link #captureFrom(Framebuffer)}</li>
+ *   <li>{@code WorldRendererGlowMixin} -> {@link #captureFrom(RenderTarget)}</li>
  *   <li>{@code GameRendererHandGlowMixin} -> {@link HandGlowState#flush()},
  *       which draws the first-person hand into the same buffer</li>
  *   <li>{@link #onRender2D} -> separable gaussian + composite onto the screen</li>
@@ -38,10 +38,10 @@ import org.jetbrains.annotations.Nullable;
  */
 public final class HbGlowShader {
     /** Copy of the silhouettes, plus whatever we add to it (the hand). */
-    private static Framebuffer capture;
+    private static RenderTarget capture;
 
     /** Ping-pong target for the horizontal half of the blur. */
-    private static Framebuffer scratch;
+    private static RenderTarget scratch;
 
     private static boolean hasContent;
 
@@ -60,25 +60,25 @@ public final class HbGlowShader {
      * Snapshots vanilla's entity-outline framebuffer. Depth is reset so anything
      * we draw on top afterwards (the hand) is not occluded by world geometry.
      */
-    public static void captureFrom(@Nullable Framebuffer source) {
+    public static void captureFrom(@Nullable RenderTarget source) {
         if (source == null || !enabled()) return;
 
-        int width = mc.getWindow().getFramebufferWidth();
-        int height = mc.getWindow().getFramebufferHeight();
+        int width = mc.getWindow().getWidth();
+        int height = mc.getWindow().getHeight();
         if (width <= 0 || height <= 0) return;
 
         ensureBuffers(width, height);
 
-        int copyWidth = Math.min(source.textureWidth, capture.textureWidth);
-        int copyHeight = Math.min(source.textureHeight, capture.textureHeight);
+        int copyWidth = Math.min(source.width, capture.width);
+        int copyHeight = Math.min(source.height, capture.height);
         if (copyWidth <= 0 || copyHeight <= 0) return;
 
         var encoder = RenderSystem.getDevice().createCommandEncoder();
         encoder.copyTextureToTexture(
-            source.getColorAttachment(), capture.getColorAttachment(),
+            source.getColorTexture(), capture.getColorTexture(),
             0, 0, 0, 0, 0, copyWidth, copyHeight
         );
-        encoder.clearDepthTexture(capture.getDepthAttachment(), 1.0);
+        encoder.clearDepthTexture(capture.getDepthTexture(), 1.0);
 
         hasContent = true;
     }
@@ -87,7 +87,7 @@ public final class HbGlowShader {
      * The buffer extra silhouettes should be drawn into, or {@code null} when
      * nothing has been captured this frame.
      */
-    public static @Nullable Framebuffer captureTarget() {
+    public static @Nullable RenderTarget captureTarget() {
         return hasContent ? capture : null;
     }
 
@@ -107,8 +107,8 @@ public final class HbGlowShader {
         if (!hasContent || !enabled()) return;
 
         Shader shader = module();
-        int width = capture.textureWidth;
-        int height = capture.textureHeight;
+        int width = capture.width;
+        int height = capture.height;
 
         float time = (float) glfwGetTime();
         float radius = shader.glowEnabled() ? (float) shader.glowWidth() : 0.0f;
@@ -126,21 +126,21 @@ public final class HbGlowShader {
         // NEAREST everywhere: both passes read the silhouette as discrete texels.
         // Linear filtering would blend a transparent neighbour's black into the
         // colour and hand the distance search fractional coverage it cannot use.
-        var nearest = RenderSystem.getSamplerCache().get(FilterMode.NEAREST);
+        var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
 
         // Pass 1 — horizontal dilation, the cheap rejection mask.
         MeshRenderer.begin()
-            .attachments(scratch.getColorAttachmentView(), null)
+            .attachments(scratch.getColorTextureView(), null)
             .pipeline(HbRenderPipelines.GLOW_MASK)
             .fullscreen()
             .uniform("PostData", GlowUniforms.post(width, height, time))
             .uniform("MaskData", GlowUniforms.mask(reach))
-            .sampler("u_Texture", capture.getColorAttachmentView(), nearest)
+            .sampler("u_Texture", capture.getColorTextureView(), nearest)
             .end();
 
         // Pass 2 — distance-field outline, glow and fill onto the main framebuffer.
         MeshRenderer.begin()
-            .attachments(mc.getFramebuffer())
+            .attachments(mc.getMainRenderTarget())
             .pipeline(HbRenderPipelines.GLOW_COMPOSITE)
             .fullscreen()
             .uniform("PostData", GlowUniforms.post(width, height, time))
@@ -148,8 +148,8 @@ public final class HbGlowShader {
                 thickness, radius, (float) shader.glowIntensity(),
                 (float) shader.fillOpacity(), shader.glowSamples(), flags
             ))
-            .sampler("u_Origin", capture.getColorAttachmentView(), nearest)
-            .sampler("u_Mask", scratch.getColorAttachmentView(), nearest)
+            .sampler("u_Origin", capture.getColorTextureView(), nearest)
+            .sampler("u_Mask", scratch.getColorTextureView(), nearest)
             .end();
     }
 
@@ -157,12 +157,12 @@ public final class HbGlowShader {
         if (capture == null) {
             // Depth is needed so the hand's outline geometry has a depth
             // attachment to render against; the blur scratch never does.
-            capture = new SimpleFramebuffer("HunterBuddy Glow Capture", width, height, true);
-            scratch = new SimpleFramebuffer("HunterBuddy Glow Blur", width, height, false);
+            capture = new TextureTarget("HunterBuddy Glow Capture", width, height, true);
+            scratch = new TextureTarget("HunterBuddy Glow Blur", width, height, false);
             return;
         }
 
-        if (capture.textureWidth != width || capture.textureHeight != height) {
+        if (capture.width != width || capture.height != height) {
             capture.resize(width, height);
             scratch.resize(width, height);
         }

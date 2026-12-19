@@ -2,10 +2,10 @@ package com.hunterbuddy.modules.regear.arealoader.modes;
 
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.misc.AutoReconnect;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
-import net.minecraft.text.Text;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
 
 final class PathCompletion {
     private static final String MESSAGE = "[Search Area] Path is complete";
@@ -18,9 +18,9 @@ final class PathCompletion {
         if (autoReconnect != null && autoReconnect.isActive()) {
             autoReconnect.toggle();
         }
-        ClientPlayNetworkHandler handler = MinecraftClient.getInstance().getNetworkHandler();
+        ClientPacketListener handler = Minecraft.getInstance().getConnection();
         if (handler != null) {
-            handler.onDisconnect(new DisconnectS2CPacket(Text.literal(MESSAGE)));
+            handler.handleDisconnect(new ClientboundDisconnectPacket(Component.literal(MESSAGE)));
         }
     }
 }

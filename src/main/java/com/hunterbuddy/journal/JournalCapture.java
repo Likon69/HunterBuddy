@@ -5,8 +5,8 @@ import java.util.Map;
 import java.util.regex.Pattern;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.text.Text;
-import net.minecraft.text.TranslatableTextContent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.core.Logger;
 
@@ -52,7 +52,7 @@ public final class JournalCapture {
         if (target != null && JournalContext.current().serverDepth == 0) target.add(time, source, level, message);
     }
 
-    public static void chat(Text text, boolean signed) {
+    public static void chat(Component text, boolean signed) {
         if (!enabled() || signed || JournalContext.current().serverDepth > 0 || serverText(text)) return;
         String message = text.getString();
         if (chatEcho(message)) return;
@@ -60,19 +60,19 @@ public final class JournalCapture {
         if (origin == null) origin = caller();
         if (origin == null) return;
         JournalSource source = identify(message, origin);
-        Text body = text.getSiblings().isEmpty() ? text : text.getSiblings().getLast();
+        Component body = text.getSiblings().isEmpty() ? text : text.getSiblings().getLast();
         JournalEntry.Level level = level(body);
         record(System.currentTimeMillis(), source, level, message);
     }
 
-    private static JournalEntry.Level level(Text text) {
+    private static JournalEntry.Level level(Component text) {
         JournalEntry.Level result = JournalEntry.Level.INFO;
         var color = text.getStyle().getColor();
         if (color != null) {
-            if (color.getRgb() == 0xff5555 || color.getRgb() == 0xaa0000) return JournalEntry.Level.ERROR;
-            if (color.getRgb() == 0xffff55 || color.getRgb() == 0xffaa00) result = JournalEntry.Level.WARN;
+            if (color.getValue() == 0xff5555 || color.getValue() == 0xaa0000) return JournalEntry.Level.ERROR;
+            if (color.getValue() == 0xffff55 || color.getValue() == 0xffaa00) result = JournalEntry.Level.WARN;
         }
-        for (Text child : text.getSiblings()) {
+        for (Component child : text.getSiblings()) {
             JournalEntry.Level nested = level(child);
             if (nested == JournalEntry.Level.ERROR) return nested;
             if (nested == JournalEntry.Level.WARN) result = nested;
@@ -114,12 +114,12 @@ public final class JournalCapture {
         return JournalSource.identify(message.substring(0, Math.min(80, message.length())));
     }
 
-    private static boolean serverText(Text text) {
-        if (text.getContent() instanceof TranslatableTextContent content) {
+    private static boolean serverText(Component text) {
+        if (text.getContents() instanceof TranslatableContents content) {
             String key = content.getKey();
             if (key.startsWith("death.") || key.startsWith("multiplayer.player.") || key.startsWith("chat.type.")) return true;
         }
-        for (Text child : text.getSiblings()) if (serverText(child)) return true;
+        for (Component child : text.getSiblings()) if (serverText(child)) return true;
         return false;
     }
 }

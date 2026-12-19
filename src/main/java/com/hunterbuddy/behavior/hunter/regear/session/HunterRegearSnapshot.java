@@ -4,7 +4,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.hunterbuddy.behavior.hunter.regear.inventory.HunterRegearChest;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearBox;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class HunterRegearSnapshot {
     private HunterRegearSnapshot() {}

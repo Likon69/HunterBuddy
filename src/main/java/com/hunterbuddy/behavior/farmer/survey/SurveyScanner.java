@@ -11,10 +11,9 @@ import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.chunk.ChunkStatus;
-import net.minecraft.world.chunk.WorldChunk;
-
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import com.hunterbuddy.behavior.farmer.mining.ChunkMaterialScan;
 import com.hunterbuddy.behavior.mc.world.LoadedChunks;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
@@ -58,8 +57,8 @@ public final class SurveyScanner {
     }
 
     private void refresh(TickContext ctx) {
-        List<WorldChunk> loaded = LoadedChunks.read(world);
-        for (WorldChunk chunk : loaded) {
+        List<LevelChunk> loaded = LoadedChunks.read(world);
+        for (LevelChunk chunk : loaded) {
             ChunkPos position = chunk.getPos();
             if (!coverage.intersects(position.x, position.z)) continue;
             String key = ZoneCoverage.key(position.x, position.z);
@@ -77,7 +76,7 @@ public final class SurveyScanner {
             current = pending.removeFirst();
             String key = ZoneCoverage.key(current.x, current.z);
             queued.remove(key);
-            WorldChunk chunk = world.client().world.getChunkManager().getChunk(current.x, current.z, ChunkStatus.FULL, false);
+            LevelChunk chunk = world.client().level.getChunkSource().getChunk(current.x, current.z, ChunkStatus.FULL, false);
             if (chunk == null) continue;
             attempted.add(key);
             scan = new ChunkMaterialScan(chunk, world, zone, profile);

@@ -10,10 +10,10 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import java.util.List;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 import com.hunterbuddy.behavior.hunter.map.scale.HunterMapTooltip;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.text.Text;
 
 final class HunterMapAreaSelection {
     private static final int OUTLINE_COLOR = HunterMapTheme.AREA_OUTLINE;
@@ -70,7 +70,7 @@ final class HunterMapAreaSelection {
         canvas.surface().line(new HunterAtlasCanvas.Segment(a.x(), a.z(), b.x(), b.z()), color, 1, 0, false);
     }
 
-    void draw(DrawContext context, TextRenderer text, HunterAtlasCanvas probe) {
+    void draw(GuiGraphics context, Font text, HunterAtlasCanvas probe) {
         int left = (int) Math.min(start.x(), corner.x()), right = (int) Math.max(start.x(), corner.x());
         int top = (int) Math.min(start.z(), corner.z()), bottom = (int) Math.max(start.z(), corner.z());
         context.fill(left, top, right + 1, bottom + 1, FILL_COLOR);
@@ -78,7 +78,7 @@ final class HunterMapAreaSelection {
         context.fill(left, bottom, right + 1, bottom + 1, OUTLINE_COLOR);
         context.fill(left, top, left + 1, bottom + 1, OUTLINE_COLOR);
         context.fill(right, top, right + 1, bottom + 1, OUTLINE_COLOR);
-        HunterMapTooltip.show(text, Text.literal(size(probe)), (int) corner.x(), (int) corner.z());
+        HunterMapTooltip.show(text, Component.literal(size(probe)), (int) corner.x(), (int) corner.z());
     }
 
     private String size(HunterAtlasCanvas probe) {

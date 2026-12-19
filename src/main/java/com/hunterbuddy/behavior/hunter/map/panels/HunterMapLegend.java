@@ -6,10 +6,10 @@ import com.hunterbuddy.behavior.hunter.map.theme.HunterMapRound;
 import com.hunterbuddy.behavior.hunter.map.menus.HunterMapMenu;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import java.util.List;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 
 public final class HunterMapLegend implements HunterMapMenu {
     private static final int PADDING = 8;
@@ -28,11 +28,11 @@ public final class HunterMapLegend implements HunterMapMenu {
     private int offset;
     private int maximum;
 
-    @Override public void open(Anchor anchor, TextRenderer text) { x = anchor.left(); y = anchor.top(); offset = 0; }
+    @Override public void open(Anchor anchor, Font text) { x = anchor.left(); y = anchor.top(); offset = 0; }
 
     public void scroll(double vertical) { offset = Math.clamp(offset - (int) Math.round(vertical * WHEEL_ROWS), 0, maximum); }
 
-    private void layout(TextRenderer text, Display viewport, List<HunterMapLegendContent.Entry> rows) {
+    private void layout(Font text, Display viewport, List<HunterMapLegendContent.Entry> rows) {
         int widest = HunterMapFont.width(text, "CONTROLS / LEGEND");
         for (var row : rows) widest = Math.max(widest, HunterMapFont.width(text, row.label()) + SWATCH + PADDING);
         width = Math.max(1, Math.min(widest + PADDING * 2, viewport.width() - PADDING * 2));
@@ -46,8 +46,8 @@ public final class HunterMapLegend implements HunterMapMenu {
     }
 
     @Override public void draw(Display viewport) {
-        DrawContext context = viewport.context();
-        TextRenderer text = viewport.text();
+        GuiGraphics context = viewport.context();
+        Font text = viewport.text();
         int header = HEADER + HunterMapFont.extra(text);
         var rows = HunterMapLegendContent.rows();
         layout(text, viewport, rows);
@@ -56,10 +56,10 @@ public final class HunterMapLegend implements HunterMapMenu {
         context.enableScissor(x, y + header, x + width, y + height - PADDING);
         String tooltip = drawRows(context, text, viewport, rows);
         context.disableScissor();
-        if (tooltip != null) HunterMapTooltip.show(text, Text.literal(tooltip), viewport.mouse().x(), viewport.mouse().y());
+        if (tooltip != null) HunterMapTooltip.show(text, Component.literal(tooltip), viewport.mouse().x(), viewport.mouse().y());
     }
 
-    private String drawRows(DrawContext context, TextRenderer text, Display viewport, List<HunterMapLegendContent.Entry> rows) {
+    private String drawRows(GuiGraphics context, Font text, Display viewport, List<HunterMapLegendContent.Entry> rows) {
         String tooltip = null;
         int header = HEADER + HunterMapFont.extra(text);
         int rowHeight = HunterMapFont.height(text) + ROW_GAP;
@@ -77,7 +77,7 @@ public final class HunterMapLegend implements HunterMapMenu {
         return tooltip;
     }
 
-    private static void drawSymbol(DrawContext context, HunterMapLegendContent.Entry row, int x, int y) {
+    private static void drawSymbol(GuiGraphics context, HunterMapLegendContent.Entry row, int x, int y) {
         switch (row.symbol()) {
             case SECTION -> {}
             case SWATCH -> context.fill(x, y, x + SWATCH, y + SWATCH, row.color());
@@ -96,7 +96,7 @@ public final class HunterMapLegend implements HunterMapMenu {
         }
     }
 
-    @Override public boolean click(Click click, TextRenderer text) {
+    @Override public boolean click(MouseButtonEvent click, Font text) {
         boolean inside = click.x() >= x && click.x() < x + width && click.y() >= y && click.y() < y + height;
         return inside;
     }

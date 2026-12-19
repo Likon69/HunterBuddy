@@ -15,11 +15,11 @@ import meteordevelopment.meteorclient.events.packets.InventoryEvent;
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 
 public final class InventoryBridge {
@@ -84,7 +84,7 @@ public final class InventoryBridge {
         return clicks.click(transaction, lease, nowMs, confirmed);
     }
 
-    public ManualTicket manualClick(int slot, int button, SlotActionType action, Lease lease, long nowMs) {
+    public ManualTicket manualClick(int slot, int button, ClickType action, Lease lease, long nowMs) {
         return manual.click(slot, button, action, lease, nowMs);
     }
 
@@ -293,7 +293,7 @@ public final class InventoryBridge {
         private final int revision;
         private final int slot;
         private final int button;
-        private final SlotActionType action;
+        private final ClickType action;
         private final long started;
         private final List<ItemStack> before;
         private final ItemStack beforeCursor;
@@ -301,9 +301,9 @@ public final class InventoryBridge {
         private ItemStack cursor;
         private boolean confirmed;
         private boolean failed;
-        ManualTicket(ScreenHandler handler, int slot, int button, SlotActionType action, long now) {
-            syncId = handler.syncId; revision = handler.getRevision(); this.slot = slot; this.button = button; this.action = action; started = now;
-            before = handler.slots.stream().map(value -> value.getStack().copy()).toList(); beforeCursor = handler.getCursorStack().copy();
+        ManualTicket(AbstractContainerMenu handler, int slot, int button, ClickType action, long now) {
+            syncId = handler.containerId; revision = handler.getStateId(); this.slot = slot; this.button = button; this.action = action; started = now;
+            before = handler.slots.stream().map(value -> value.getItem().copy()).toList(); beforeCursor = handler.getCarried().copy();
         }
         public boolean confirmed() { return confirmed; }
         public boolean failed() { return failed; }
@@ -313,30 +313,30 @@ public final class InventoryBridge {
         void fail() { failed = true; }
         void receive(int receivedSlot, ItemStack stack) { received.put(receivedSlot, stack); }
         void cursor(ItemStack stack) { cursor = stack; }
-        void confirm(ScreenHandler handler) {
+        void confirm(AbstractContainerMenu handler) {
             if (confirmed || failed) return;
             ItemStack source = received.get(slot);
             if (source == null) return;
             ItemStack original = before.get(slot);
-            if (action == SlotActionType.SWAP) {
-                var mc = net.minecraft.client.MinecraftClient.getInstance();
-                Slot destination = handler.slots.stream().filter(value -> value.inventory == mc.player.getInventory() && value.getIndex() == button).findFirst().orElse(null);
-                confirmed = destination != null && received.containsKey(destination.id) && ItemStack.areEqual(source,
-                    before.get(destination.id)) && ItemStack.areEqual(received.get(destination.id), original);
-            } else if (action == SlotActionType.QUICK_MOVE) {
+            if (action == ClickType.SWAP) {
+                var mc = net.minecraft.client.Minecraft.getInstance();
+                Slot destination = handler.slots.stream().filter(value -> value.container == mc.player.getInventory() && value.getContainerSlot() == button).findFirst().orElse(null);
+                confirmed = destination != null && received.containsKey(destination.index) && ItemStack.matches(source,
+                    before.get(destination.index)) && ItemStack.matches(received.get(destination.index), original);
+            } else if (action == ClickType.QUICK_MOVE) {
                 int moved = original.getCount() - matchingCount(source, original);
                 int gained = 0;
-                for (Slot target : handler.slots) if (target.id != slot && received.containsKey(target.id)) gained += matchingCount(received.get(target.id),
-                    original) - matchingCount(before.get(target.id), original);
+                for (Slot target : handler.slots) if (target.index != slot && received.containsKey(target.index)) gained += matchingCount(received.get(target.index),
+                    original) - matchingCount(before.get(target.index), original);
                 confirmed = moved > 0 && gained == moved;
             } else if (cursor != null) {
                 if (beforeCursor.isEmpty()) {
                     int taken = button == 0 ? original.getCount() : (original.getCount() + 1) / 2;
                     confirmed = matchingCount(cursor, original) == taken && matchingCount(source, original) == original.getCount() - taken;
-                } else if (original.isEmpty() || ItemStack.areItemsAndComponentsEqual(original, beforeCursor)) {
+                } else if (original.isEmpty() || ItemStack.isSameItemSameComponents(original, beforeCursor)) {
                     int moved = matchingCount(source, beforeCursor) - matchingCount(original, beforeCursor);
                     confirmed = moved > 0 && matchingCount(cursor, beforeCursor) == beforeCursor.getCount() - moved;
-                } else confirmed = ItemStack.areEqual(source, beforeCursor) && ItemStack.areEqual(cursor, original);
+                } else confirmed = ItemStack.matches(source, beforeCursor) && ItemStack.matches(cursor, original);
             }
         }
     }

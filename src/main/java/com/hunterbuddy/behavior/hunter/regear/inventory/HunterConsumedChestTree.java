@@ -21,8 +21,8 @@ import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
 import com.hunterbuddy.behavior.trees.inventory.EquipmentTree;
 import java.util.Set;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.Items;
 
 public final class HunterConsumedChestTree {
     private HunterConsumedChestTree() {}
@@ -30,11 +30,11 @@ public final class HunterConsumedChestTree {
     public static Node place(HunterRoute route, HunterRegearChest chest) {
         Key<BlockPos> key = new Key<>("hunter-regear-" + chest.name() + "-chest", BlockPos.class, Scope.OWNER, false);
         Node placement = new Timeout(100, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
-            new PlaceBlock(key, stack -> stack.isOf(Items.ENDER_CHEST), true, route.world(), route.outputs())));
+            new PlaceBlock(key, stack -> stack.is(Items.ENDER_CHEST), true, route.world(), route.outputs())));
         if (chest == route.regear().spare()) placement = HunterRegearTree.placementAttempt(route, "spare-chest", placement);
         return new Sequence("place-" + chest.name() + "-chest",
             new SetValue<>(key, ctx -> chest.pos()),
-            EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world()), stack -> stack.isOf(Items.ENDER_CHEST), 4, route.outputs(), route.journal()),
+            EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world()), stack -> stack.is(Items.ENDER_CHEST), 4, route.outputs(), route.journal()),
             new HunterRequireSpareChest(route, chest),
             placement,
             new HunterNoteChestPlaced(route, chest));
@@ -57,7 +57,7 @@ public final class HunterConsumedChestTree {
 
     static Node pickUpObsidian(HunterRoute route, HunterRegearChest chest) {
         return new Timeout(500, new Sequence("pick-up-obsidian",
-            new PickupItem(chest.pos(), stack -> stack.isOf(Items.OBSIDIAN), () -> chest.baseline(), "obsidian",
+            new PickupItem(chest.pos(), stack -> stack.is(Items.OBSIDIAN), () -> chest.baseline(), "obsidian",
                 route.world(), route.baritone(), route.outputs(), route.journal()),
             new HunterConfirmObsidian(route, chest)));
     }

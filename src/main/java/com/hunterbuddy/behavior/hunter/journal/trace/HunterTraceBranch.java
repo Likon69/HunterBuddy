@@ -8,7 +8,7 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterTraceBranch extends Action {
     private static final String NONE = "none";
@@ -36,7 +36,7 @@ public final class HunterTraceBranch extends Action {
         String now = selector.children().stream().filter(Node::active).map(Node::name).findFirst().orElse(NONE);
         if (!now.equals(last)) log.accept("PILOT_BRANCH from=" + last + " to=" + now);
         last = now;
-        if (session.area() != null) traceEmergency(emergency.get(), BlockPos.ofFloored(ctx.sensors().x(), ctx.sensors().y(), ctx.sensors().z()));
+        if (session.area() != null) traceEmergency(emergency.get(), BlockPos.containing(ctx.sensors().x(), ctx.sensors().y(), ctx.sensors().z()));
         return new Running("tracing the active pilot branch");
     }
 

@@ -6,8 +6,8 @@ import java.io.ByteArrayInputStream;
 import java.io.FileNotFoundException;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
-import net.minecraft.resource.Resource;
-import net.minecraft.resource.ResourceManager;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -28,11 +28,11 @@ final class PetSfxTest {
         assertSame(PetSfxBank.EMPTY, PetSfxBank.load(resources("{"), id -> null, text -> { }));
         assertSame(PetSfxBank.EMPTY, PetSfxBank.load(resources("[]"), id -> null, text -> { }));
         assertSame(PetSfxBank.EMPTY, PetSfxBank.load(resources("{\"step\": 7}"), id -> null, text -> { }));
-        PetResources.INSTANCE.reload(resources("{\"step\": []}"));
+        PetResources.INSTANCE.onResourceManagerReload(resources("{\"step\": []}"));
         assertNotSame(PetSfxBank.EMPTY, PetResources.INSTANCE.sfx);
         assertEquals(0, PetResources.INSTANCE.sfx.samples[PetSfxAction.STEP.ordinal()].length);
         int revision = PetResources.INSTANCE.revision;
-        PetResources.INSTANCE.reload(resources("invalid"));
+        PetResources.INSTANCE.onResourceManagerReload(resources("invalid"));
         assertSame(PetSfxBank.EMPTY, PetResources.INSTANCE.sfx);
         assertEquals(revision + 1, PetResources.INSTANCE.revision);
     }

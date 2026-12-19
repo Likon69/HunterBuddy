@@ -4,16 +4,16 @@ import com.hunterbuddy.util.QuietClicks;
 import com.hunterbuddy.util.Rockets;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.util.Hand;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Inventory;
 
 public final class FollowerRocket {
     private static final int COOLDOWN_TICKS = 10;
     private static final int HOTBAR_END = 9;
     private static final int MAIN_END = 36;
 
-    private final MinecraftClient mc = MeteorClient.mc;
+    private final Minecraft mc = MeteorClient.mc;
     private int cooldown;
 
     public void tick() {
@@ -25,7 +25,7 @@ public final class FollowerRocket {
     }
 
     public void use() {
-        if (mc.player == null || mc.interactionManager == null || cooldown > 0) return;
+        if (mc.player == null || mc.gameMode == null || cooldown > 0) return;
         int hotbar = findPlain(0, HOTBAR_END);
         if (hotbar >= 0) {
             fireFromHotbar(hotbar);
@@ -36,9 +36,9 @@ public final class FollowerRocket {
     }
 
     private int findPlain(int from, int to) {
-        PlayerInventory inventory = mc.player.getInventory();
+        Inventory inventory = mc.player.getInventory();
         for (int slot = from; slot < to; slot++) {
-            if (Rockets.isPlain(inventory.getStack(slot))) return slot;
+            if (Rockets.isPlain(inventory.getItem(slot))) return slot;
         }
         return -1;
     }
@@ -57,7 +57,7 @@ public final class FollowerRocket {
     }
 
     private void interact() {
-        mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+        mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
         cooldown = COOLDOWN_TICKS;
     }
 }

@@ -30,7 +30,7 @@ import com.hunterbuddy.behavior.nodes.recovery.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.recovery.Succeed;
 import java.util.Set;
 import java.util.function.Function;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class HunterAscentSteps {
     private static final Key<BlockPos> MINE_TARGET = new Key<>("rocket-ascent-mine-block", BlockPos.class, Scope.OWNER, false);

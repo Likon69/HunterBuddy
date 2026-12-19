@@ -1,9 +1,9 @@
 package com.hunterbuddy.modules.waypointfollow;
 
 import meteordevelopment.meteorclient.MeteorClient;
-import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.Screen;
 
 public final class XaeroMapFocus {
     private static final String MAP_SCREEN_CLASS = "xaero.map.gui.GuiMap";
@@ -13,10 +13,10 @@ public final class XaeroMapFocus {
     }
 
     public static boolean textFieldFocused() {
-        Screen screen = MeteorClient.mc.currentScreen;
+        Screen screen = MeteorClient.mc.screen;
         if (screen == null || !MAP_SCREEN_CLASS.equals(screen.getClass().getName())) return false;
-        Element focused = screen.getFocused();
-        return focused instanceof TextFieldWidget
+        GuiEventListener focused = screen.getFocused();
+        return focused instanceof EditBox
             || (focused != null && focused.getClass().getName().contains(TEXT_FIELD_MARK));
     }
 }

@@ -9,10 +9,10 @@ import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonStyle;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import java.util.List;
 import java.util.function.Supplier;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 
 public final class HunterMapPopup implements HunterMapMenu {
     public enum Box { NONE, EMPTY, CHECKED }
@@ -34,13 +34,13 @@ public final class HunterMapPopup implements HunterMapMenu {
         this.items = items;
     }
 
-    @Override public void open(Anchor anchor, TextRenderer text) { this.anchor = anchor; }
+    @Override public void open(Anchor anchor, Font text) { this.anchor = anchor; }
 
-    public static int height(TextRenderer text, int items) { return rowHeight(text) * (items + 1) + PADDING; }
+    public static int height(Font text, int items) { return rowHeight(text) * (items + 1) + PADDING; }
 
-    private static int rowHeight(TextRenderer text) { return ROW + HunterMapFont.extra(text); }
+    private static int rowHeight(Font text) { return ROW + HunterMapFont.extra(text); }
 
-    private int width(TextRenderer text, List<Item> rows) {
+    private int width(Font text, List<Item> rows) {
         int widest = HunterMapFont.width(text, title);
         for (Item row : rows) widest = Math.max(widest, row.indent() + HunterMapFont.width(text, CoordinateCensor.apply(row.label())));
         return Math.min(anchor.width(), widest + PADDING * 2);
@@ -49,8 +49,8 @@ public final class HunterMapPopup implements HunterMapMenu {
     private int left(int width) { return Math.clamp(anchor.left(), 0, Math.max(0, anchor.width() - width)); }
 
     @Override public void draw(Display display) {
-        DrawContext context = display.context();
-        TextRenderer text = display.text();
+        GuiGraphics context = display.context();
+        Font text = display.text();
         var pointer = display.mouse();
         List<Item> rows = items.get();
         int width = width(text, rows), x = left(width), y = anchor.top(), row = rowHeight(text);
@@ -64,7 +64,7 @@ public final class HunterMapPopup implements HunterMapMenu {
         boolean hovered() { return pointer.x() >= x && pointer.x() < x + width && pointer.y() >= y && pointer.y() < y + height; }
     }
 
-    private void drawItem(DrawContext context, TextRenderer text, Item item, Row row) {
+    private void drawItem(GuiGraphics context, Font text, Item item, Row row) {
         boolean hovered = row.hovered() && item.action() != null;
         HunterMapRound.fill(context, row.x() + PADDING, row.y(), row.x() + row.width() - PADDING, row.y() + row.height(),
             hovered ? item.style().hover() : item.style().background());
@@ -72,10 +72,10 @@ public final class HunterMapPopup implements HunterMapMenu {
         if (item.box() != Box.NONE) HunterMapCheckBox.draw(context, row.x() + PADDING + 2, row.y() + (row.height() - HunterMapCheckBox.SIZE) / 2, item.box() == Box.CHECKED);
         int room = Math.max(0, row.width() - PADDING * 2 - item.indent());
         HunterMapFont.draw(context, text, HunterMapFont.trim(text, label, room), row.x() + PADDING + item.indent(), row.y() + PADDING, item.style().text());
-        if (row.hovered() && HunterMapFont.width(text, label) > room) HunterMapTooltip.show(text, Text.literal(label), row.pointer().x(), row.pointer().y());
+        if (row.hovered() && HunterMapFont.width(text, label) > room) HunterMapTooltip.show(text, Component.literal(label), row.pointer().x(), row.pointer().y());
     }
 
-    public boolean click(Click click, TextRenderer text) {
+    public boolean click(MouseButtonEvent click, Font text) {
         List<Item> rows = items.get();
         int width = width(text, rows), x = left(width);
         boolean inside = click.x() >= x && click.x() < x + width && click.y() >= anchor.top()

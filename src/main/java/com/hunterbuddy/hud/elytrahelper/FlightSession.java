@@ -1,7 +1,7 @@
 package com.hunterbuddy.hud.elytrahelper;
 
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.phys.Vec3;
 
 public final class FlightSession {
     private static final double TICKS_PER_SECOND = 20.0;
@@ -11,14 +11,14 @@ public final class FlightSession {
     private long lastUpdate;
     private long flyingMillis;
     private boolean wasFlying;
-    private Vec3d startPosition;
-    private Vec3d lastPosition;
+    private Vec3 startPosition;
+    private Vec3 lastPosition;
     private double distance;
     private double peakSpeed;
 
-    public void update(ClientPlayerEntity player, long now) {
-        boolean flying = player.isGliding();
-        Vec3d position = player.getEntityPos();
+    public void update(LocalPlayer player, long now) {
+        boolean flying = player.isFallFlying();
+        Vec3 position = player.position();
         if (flying && !wasFlying) beginFlight(position, now);
         if (flying) accumulate(player, position, now);
         else lastPosition = null;
@@ -55,15 +55,15 @@ public final class FlightSession {
         return startPosition != null;
     }
 
-    public double distanceFromStart(Vec3d position) {
+    public double distanceFromStart(Vec3 position) {
         return position.distanceTo(startPosition);
     }
 
-    public static double speedOf(ClientPlayerEntity player) {
-        return player.getVelocity().length() * TICKS_PER_SECOND;
+    public static double speedOf(LocalPlayer player) {
+        return player.getDeltaMovement().length() * TICKS_PER_SECOND;
     }
 
-    private void beginFlight(Vec3d position, long now) {
+    private void beginFlight(Vec3 position, long now) {
         if (startTime == 0) {
             startTime = now;
             startPosition = position;
@@ -74,7 +74,7 @@ public final class FlightSession {
         lastUpdate = now;
     }
 
-    private void accumulate(ClientPlayerEntity player, Vec3d position, long now) {
+    private void accumulate(LocalPlayer player, Vec3 position, long now) {
         flyingMillis += now - lastUpdate;
         if (lastPosition != null) distance += lastPosition.distanceTo(position);
         lastPosition = position;

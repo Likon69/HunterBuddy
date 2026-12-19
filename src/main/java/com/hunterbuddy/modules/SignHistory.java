@@ -33,9 +33,9 @@ import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
-import net.minecraft.client.gui.screen.ingame.AbstractSignEditScreen;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.network.packet.c2s.play.UpdateSignC2SPacket;
+import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundSignUpdatePacket;
 
 public class SignHistory extends Module {
     private static final int SCAN_INTERVAL = 10;
@@ -172,16 +172,16 @@ public class SignHistory extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        if (mc.world == null || mc.player == null || mc.getNetworkHandler() == null) return;
-        if (mc.getNetworkHandler().getPlayerList().size() <= 1) return;
+        if (mc.level == null || mc.player == null || mc.getConnection() == null) return;
+        if (mc.getConnection().getOnlinePlayers().size() <= 1) return;
 
         followWorld();
         if (!loaded()) return;
 
         ticks++;
-        if (ticks % SCAN_INTERVAL == 0) watch.scan(mc.world, StashDimensions.current());
+        if (ticks % SCAN_INTERVAL == 0) watch.scan(mc.level, StashDimensions.current());
         if (ticks % SAVE_INTERVAL == 0) save();
-        if (restorer.tick(mc.getNetworkHandler())) info("Sign text restored");
+        if (restorer.tick(mc.getConnection())) info("Sign text restored");
         if (styler.tick(mc)) info("Sign colors applied");
     }
 
@@ -190,7 +190,7 @@ public class SignHistory extends Module {
         if (!restore.get() || watch == null || !(event.screen instanceof AbstractSignEditScreen screen)) return;
 
         SignEditScreenAccessor accessor = (SignEditScreenAccessor) screen;
-        SignKey key = SignKey.of(StashDimensions.current(), accessor.getSign().getPos());
+        SignKey key = SignKey.of(StashDimensions.current(), accessor.getSign().getBlockPos());
         SignRecord original = watch.damagedOriginal(key);
         if (original == null) return;
 
@@ -204,10 +204,10 @@ public class SignHistory extends Module {
         if (watch == null || event.isCancelled()) return;
 
         String dimension = StashDimensions.current();
-        if (event.packet instanceof PlayerActionC2SPacket action && breaksSign(action)) {
+        if (event.packet instanceof ServerboundPlayerActionPacket action && breaksSign(action)) {
             watch.forget(SignKey.of(dimension, action.getPos()));
-        } else if (event.packet instanceof UpdateSignC2SPacket update && !restorer.isOwn(update)) {
-            watch.adopt(SignKey.of(dimension, update.getPos()), update.isFront(), new ArrayList<>(Arrays.asList(update.getText())));
+        } else if (event.packet instanceof ServerboundSignUpdatePacket update && !restorer.isOwn(update)) {
+            watch.adopt(SignKey.of(dimension, update.getPos()), update.isFrontText(), new ArrayList<>(Arrays.asList(update.getLines())));
         }
     }
 
@@ -217,10 +217,10 @@ public class SignHistory extends Module {
 
         String dimension = StashDimensions.current();
         if (showDestroyed.get()) {
-            ghostRenderer.boxes(event, watch.destroyed(dimension), mc.player.getEyePos(), range.get(), destroyedSideColor.get(), destroyedLineColor.get(), shapeMode.get());
+            ghostRenderer.boxes(event, watch.destroyed(dimension), mc.player.getEyePosition(), range.get(), destroyedSideColor.get(), destroyedLineColor.get(), shapeMode.get());
         }
         if (showChanged.get()) {
-            ghostRenderer.boxes(event, watch.modified(dimension), mc.player.getEyePos(), range.get(), changedSideColor.get(), changedLineColor.get(), shapeMode.get());
+            ghostRenderer.boxes(event, watch.modified(dimension), mc.player.getEyePosition(), range.get(), changedSideColor.get(), changedLineColor.get(), shapeMode.get());
         }
     }
 
@@ -229,8 +229,8 @@ public class SignHistory extends Module {
         if (watch == null || mc.player == null || !showOriginalText.get()) return;
 
         String dimension = StashDimensions.current();
-        if (showDestroyed.get()) ghostRenderer.labels(watch.destroyed(dimension), mc.player.getEyePos(), range.get(), textColor.get());
-        if (showChanged.get()) ghostRenderer.labels(watch.modified(dimension), mc.player.getEyePos(), range.get(), textColor.get());
+        if (showDestroyed.get()) ghostRenderer.labels(watch.destroyed(dimension), mc.player.getEyePosition(), range.get(), textColor.get());
+        if (showChanged.get()) ghostRenderer.labels(watch.modified(dimension), mc.player.getEyePosition(), range.get(), textColor.get());
     }
 
     private void followWorld() {
@@ -254,9 +254,9 @@ public class SignHistory extends Module {
         return true;
     }
 
-    private boolean breaksSign(PlayerActionC2SPacket action) {
-        return action.getAction() == PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK
-            || action.getAction() == PlayerActionC2SPacket.Action.START_DESTROY_BLOCK && mc.player.isCreative();
+    private boolean breaksSign(ServerboundPlayerActionPacket action) {
+        return action.getAction() == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK
+            || action.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK && mc.player.isCreative();
     }
 
     private void save() {

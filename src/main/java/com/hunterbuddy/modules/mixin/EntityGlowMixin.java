@@ -2,14 +2,14 @@ package com.hunterbuddy.modules.mixin;
 
 import com.hunterbuddy.modules.Shader;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.entity.Entity;
+import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Mixin on {@link Entity#isGlowing()} — when the HunterBuddy Shader module is
+ * Mixin on {@link Entity#isCurrentlyGlowing()} — when the HunterBuddy Shader module is
  * active and the entity is in its target set, force {@code isGlowing()} to
  * return {@code true} so the vanilla outline render layer fires for it.
  *
@@ -21,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(Entity.class)
 public class EntityGlowMixin {
-    @Inject(method = "isGlowing", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "isCurrentlyGlowing", at = @At("HEAD"), cancellable = true)
     private void hb$forceGlowing(CallbackInfoReturnable<Boolean> cir) {
         Shader shader = Modules.get().get(Shader.class);
         if (shader == null || !shader.isActive()) return;

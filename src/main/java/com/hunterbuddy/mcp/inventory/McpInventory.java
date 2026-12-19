@@ -8,11 +8,11 @@ import com.hunterbuddy.behavior.resource.Resource;
 import com.hunterbuddy.behavior.resource.ResourceArbiter;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.inventory.ClickType;
 import com.hunterbuddy.mcp.game.McpCoords;
 import com.hunterbuddy.mcp.server.McpInputs;
 import com.hunterbuddy.mcp.server.McpPermissions;
@@ -39,33 +39,33 @@ public final class McpInventory {
     }
     public JsonObject inventory(JsonObject args) {
         McpInputs.only(args); guard.observed(); bridge.manualRead();
-        var mc = MinecraftClient.getInstance();
+        var mc = Minecraft.getInstance();
         JsonArray slots = new JsonArray();
-        for (int i = 0; i < mc.player.getInventory().size(); i++) {
-            JsonObject item = McpItems.describe(mc.player.getInventory().getStack(i), i);
+        for (int i = 0; i < mc.player.getInventory().getContainerSize(); i++) {
+            JsonObject item = McpItems.describe(mc.player.getInventory().getItem(i), i);
             Integer screenSlot = null;
-            for (var slot : mc.player.currentScreenHandler.slots) if (slot.inventory == mc.player.getInventory() && slot.getIndex() == i) { screenSlot = slot.id; break; }
+            for (var slot : mc.player.containerMenu.slots) if (slot.container == mc.player.getInventory() && slot.getContainerSlot() == i) { screenSlot = slot.index; break; }
             item.addProperty("screenSlot", screenSlot); slots.add(item);
         }
         JsonObject result = new JsonObject(); result.add("slots", slots); result.addProperty("selected", mc.player.getInventory().getSelectedSlot());
-        result.add("offhand", McpItems.describe(mc.player.getOffHandStack(), 40));
+        result.add("offhand", McpItems.describe(mc.player.getOffhandItem(), 40));
         JsonArray armor = new JsonArray();
-        for (var slot : java.util.List.of(net.minecraft.entity.EquipmentSlot.FEET, net.minecraft.entity.EquipmentSlot.LEGS,
-            net.minecraft.entity.EquipmentSlot.CHEST, net.minecraft.entity.EquipmentSlot.HEAD)) {
-            JsonObject item = McpItems.describe(mc.player.getEquippedStack(slot), 36 + slot.getEntitySlotId()); item.addProperty("equipmentSlot", slot.name()); armor.add(item); }
+        for (var slot : java.util.List.of(net.minecraft.world.entity.EquipmentSlot.FEET, net.minecraft.world.entity.EquipmentSlot.LEGS,
+            net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.HEAD)) {
+            JsonObject item = McpItems.describe(mc.player.getItemBySlot(slot), 36 + slot.getIndex()); item.addProperty("equipmentSlot", slot.name()); armor.add(item); }
         result.add("armor", armor); return safe(result);
     }
     public JsonObject screen(JsonObject args) { McpInputs.only(args); guard.observed(); bridge.manualRead(); return snapshot(); }
     private JsonObject snapshot() {
-        var mc = MinecraftClient.getInstance();
+        var mc = Minecraft.getInstance();
         JsonObject result = new JsonObject();
         result.addProperty("screen", screenType(mc));
-        result.addProperty("title", mc.currentScreen == null ? "" : mc.currentScreen.getTitle().getString());
-        result.addProperty("syncId", mc.player.currentScreenHandler.syncId);
+        result.addProperty("title", mc.screen == null ? "" : mc.screen.getTitle().getString());
+        result.addProperty("syncId", mc.player.containerMenu.containerId);
         result.addProperty("authority", bridge.status());
         JsonArray slots = new JsonArray();
-        for (var slot : mc.player.currentScreenHandler.slots) slots.add(McpItems.describe(slot.getStack(), slot.id));
-        result.add("slots", slots); result.add("cursor", McpItems.describe(mc.player.currentScreenHandler.getCursorStack(), -1)); return safe(result);
+        for (var slot : mc.player.containerMenu.slots) slots.add(McpItems.describe(slot.getItem(), slot.index));
+        result.add("slots", slots); result.add("cursor", McpItems.describe(mc.player.containerMenu.getCarried(), -1)); return safe(result);
     }
     private JsonObject safe(JsonObject result) { return coords.sanitize(result, positions.dimension()).getAsJsonObject(); }
     public CompletableFuture<JsonObject> open(JsonObject args) {
@@ -74,11 +74,11 @@ public final class McpInventory {
         BlockPos pos = positions.block(args, false);
         if (!positions.loaded(pos)) throw new IllegalArgumentException("not loaded");
         lease();
-        var mc = MinecraftClient.getInstance();
-        var delta = pos.toCenterPos().subtract(mc.player.getEyePos());
-        mc.player.setYaw((float) Math.toDegrees(Math.atan2(-delta.x, delta.z)));
-        mc.player.setPitch((float) -Math.toDegrees(Math.atan2(delta.y, Math.hypot(delta.x, delta.z))));
-        mc.crosshairTarget = mc.player.raycast(mc.player.getBlockInteractionRange(), 1, false);
+        var mc = Minecraft.getInstance();
+        var delta = pos.getCenter().subtract(mc.player.getEyePosition());
+        mc.player.setYRot((float) Math.toDegrees(Math.atan2(-delta.x, delta.z)));
+        mc.player.setXRot((float) -Math.toDegrees(Math.atan2(delta.y, Math.hypot(delta.x, delta.z))));
+        mc.hitResult = mc.player.pick(mc.player.blockInteractionRange(), 1, false);
         if (!bridge.open(pos, lease)) throw new IllegalArgumentException("container open refused: loaded reachable chest required");
         opening = pos; deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5); pending = new CompletableFuture<>(); return pending;
     }
@@ -86,18 +86,18 @@ public final class McpInventory {
         McpInputs.only(args, "slot", "button", "mode", "hotbar", "confirm"); guard.require();
         if (pending != null) throw new IllegalArgumentException("inventory operation pending");
         lease();
-        var mc = MinecraftClient.getInstance();
-        if (!bridge.isOurs() && !(mc.currentScreen == null ? bridge.claimPlayer(lease)
+        var mc = Minecraft.getInstance();
+        if (!bridge.isOurs() && !(mc.screen == null ? bridge.claimPlayer(lease)
             : bridge.claimManualScreen(lease))) throw new IllegalArgumentException("inventory authority unavailable");
-        int slot = (int) McpInputs.integer(args, "slot", -1, 0, mc.player.currentScreenHandler.slots.size() - 1);
+        int slot = (int) McpInputs.integer(args, "slot", -1, 0, mc.player.containerMenu.slots.size() - 1);
         String mode = McpInputs.text(args, "mode", "pickup");
-        SlotActionType action = switch (mode) { case "pickup" -> SlotActionType.PICKUP; case "quick_move" -> SlotActionType.QUICK_MOVE;
-            case "swap" -> SlotActionType.SWAP; default -> throw new IllegalArgumentException("slot mode not allowed"); };
-        if (action == SlotActionType.SWAP && !args.has("hotbar")) throw new IllegalArgumentException("missing hotbar");
-        int button = action == SlotActionType.SWAP ? (int) McpInputs.integer(args, "hotbar", -1, 0, 8) : (int) McpInputs.integer(args, "button", 0, 0, 1);
-        boolean protectedItem = McpItems.protectedItem(mc.player.currentScreenHandler.slots.get(slot).getStack())
-            || McpItems.protectedItem(mc.player.currentScreenHandler.getCursorStack())
-            || action == SlotActionType.SWAP && McpItems.protectedItem(mc.player.getInventory().getStack(button));
+        ClickType action = switch (mode) { case "pickup" -> ClickType.PICKUP; case "quick_move" -> ClickType.QUICK_MOVE;
+            case "swap" -> ClickType.SWAP; default -> throw new IllegalArgumentException("slot mode not allowed"); };
+        if (action == ClickType.SWAP && !args.has("hotbar")) throw new IllegalArgumentException("missing hotbar");
+        int button = action == ClickType.SWAP ? (int) McpInputs.integer(args, "hotbar", -1, 0, 8) : (int) McpInputs.integer(args, "button", 0, 0, 1);
+        boolean protectedItem = McpItems.protectedItem(mc.player.containerMenu.slots.get(slot).getItem())
+            || McpItems.protectedItem(mc.player.containerMenu.getCarried())
+            || action == ClickType.SWAP && McpItems.protectedItem(mc.player.getInventory().getItem(button));
         McpPermissions.confirm(protectedItem, McpInputs.flag(args, "confirm"));
         ticket = bridge.manualClick(slot, button, action, lease, System.currentTimeMillis());
         deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(3); pending = new CompletableFuture<>(); return pending;
@@ -136,19 +136,19 @@ public final class McpInventory {
         if (lease != null) { leases.release(lease); lease = null; }
     }
     public boolean safeToResume() {
-        var mc = MinecraftClient.getInstance();
-        return mc.player == null || !bridge.transactionPending() && mc.player.currentScreenHandler.getCursorStack().isEmpty();
+        var mc = Minecraft.getInstance();
+        return mc.player == null || !bridge.transactionPending() && mc.player.containerMenu.getCarried().isEmpty();
     }
-    public void closeService() { release(MinecraftClient.getInstance().world == null); }
+    public void closeService() { release(Minecraft.getInstance().level == null); }
 
-    private String screenType(MinecraftClient mc) {
-        if (mc.currentScreen == null) {
+    private String screenType(Minecraft mc) {
+        if (mc.screen == null) {
             return "none";
         }
-        if (mc.currentScreen instanceof InventoryScreen) {
+        if (mc.screen instanceof InventoryScreen) {
             return "inventory";
         }
-        return mc.currentScreen instanceof HandledScreen<?> ? "container" : "other";
+        return mc.screen instanceof AbstractContainerScreen<?> ? "container" : "other";
     }
 
 }

@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.flight.travel;
 
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class HunterNativeRelaunch {
     static final int MAX_RELAUNCHES = 3;
@@ -19,7 +19,7 @@ final class HunterNativeRelaunch {
 
     int begin(BlockPos destination) {
         if (!destination.equals(goal)) {
-            goal = destination.toImmutable();
+            goal = destination.immutable();
             attempts = 0;
         }
         pending = false;

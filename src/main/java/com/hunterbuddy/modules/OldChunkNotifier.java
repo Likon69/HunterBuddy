@@ -9,17 +9,10 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.Block;
-import net.minecraft.block.Blocks;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
-import net.minecraft.world.biome.Biome;
-import net.minecraft.world.biome.BiomeKeys;
-import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.WorldChunk;
-import net.minecraft.registry.RegistryKey;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import xaero.hud.minimap.BuiltInHudModules;
 import xaero.hud.minimap.module.MinimapSession;
 import xaero.hud.minimap.waypoint.set.WaypointSet;
@@ -277,15 +270,15 @@ public class OldChunkNotifier extends Module {
     @net.lenni0451.lambdaevents.EventHandler(priority = -1)
     public void onChunkData(ChunkDataEvent event)
     {
-        if (event.seenChunk() || mc.player == null || mc.world == null) return;
+        if (event.seenChunk() || mc.player == null || mc.level == null) return;
 
         // avoid 2b2t end loading screen
-        if (mc.player.getAbilities().allowFlying) return;
+        if (mc.player.getAbilities().mayfly) return;
 
-        RegistryKey<World> dimension = event.chunk().getWorld().getRegistryKey();
-        if ((dimensionMode.get() == DimensionMode.Nether && !dimension.equals(World.NETHER)) ||
-            (dimensionMode.get() == DimensionMode.End && !dimension.equals(World.END)) ||
-            (dimensionMode.get() == DimensionMode.Overworld && !dimension.equals(World.OVERWORLD))) return;
+        ResourceKey<Level> dimension = event.chunk().getLevel().dimension();
+        if ((dimensionMode.get() == DimensionMode.Nether && !dimension.equals(Level.NETHER)) ||
+            (dimensionMode.get() == DimensionMode.End && !dimension.equals(Level.END)) ||
+            (dimensionMode.get() == DimensionMode.Overworld && !dimension.equals(Level.OVERWORLD))) return;
 
         ChunkPos chunkPos = event.chunk().getPos();
         ChunkKey key = new ChunkKey(dimension, chunkPos.x, chunkPos.z);
@@ -321,12 +314,12 @@ public class OldChunkNotifier extends Module {
 
         boolean offHighway = false;
         if (notifyOffHighway.get()) {
-            Vec3d direction = yawToDirection(directionOfTravel.get());
-            ChunkPos playerChunkPos = mc.player.getChunkPos();
+            Vec3 direction = yawToDirection(directionOfTravel.get());
+            ChunkPos playerChunkPos = mc.player.chunkPosition();
             double distance = distancePointToDirection(
-                new Vec3d(chunkPos.x, 0, chunkPos.z),
+                new Vec3(chunkPos.x, 0, chunkPos.z),
                 direction,
-                new Vec3d(playerChunkPos.x, 0, playerChunkPos.z)
+                new Vec3(playerChunkPos.x, 0, playerChunkPos.z)
             );
             offHighway = distance > distanceOffAxis.get();
         }
@@ -363,7 +356,7 @@ public class OldChunkNotifier extends Module {
      * confirmed states count: the pending ones are exactly the noise the cluster threshold
      * exists to hold back.
      */
-    public boolean isConfirmedOld(RegistryKey<World> dimension, int chunkX, int chunkZ) {
+    public boolean isConfirmedOld(ResourceKey<Level> dimension, int chunkX, int chunkZ) {
         ChunkState state = trackedChunks.get(new ChunkKey(dimension, chunkX, chunkZ));
         return state != null && state.confirmed;
     }
@@ -487,7 +480,7 @@ public class OldChunkNotifier extends Module {
             com.hunterbuddy.util.HuntFeed.get().publish(
                 com.hunterbuddy.util.HuntFeed.Type.OLD_CHUNK,
                 "Old chunks · cluster of " + pendingCluster.size(),
-                new net.minecraft.util.math.BlockPos(pos.x() << 4, 0, pos.z() << 4));
+                new net.minecraft.core.BlockPos(pos.x() << 4, 0, pos.z() << 4));
         }
 
         Set<ChunkKey> confirmedCluster = collectCluster(pos, true);
@@ -572,7 +565,7 @@ public class OldChunkNotifier extends Module {
         int blockX = chunk.x * 16;
         int blockZ = chunk.z * 16;
 
-        if (markersFollowXaeroDimension.get() && chunk.dimension.equals(World.NETHER) && isPreferOverworldWaypointsEnabled()) {
+        if (markersFollowXaeroDimension.get() && chunk.dimension.equals(Level.NETHER) && isPreferOverworldWaypointsEnabled()) {
             long owX = (long) blockX * 8;
             long owZ = (long) blockZ * 8;
             // Beyond ~3.75M Nether, the x8 Overworld projection is past the world border, where a
@@ -872,11 +865,11 @@ public class OldChunkNotifier extends Module {
             "\n**Contains off-highway chunks:** " + (containsOffHighwayChunk ? "Yes" : "No");
     }
 
-    private String dimensionName(RegistryKey<World> dimension) {
-        if (dimension.equals(World.OVERWORLD)) return "Overworld";
-        if (dimension.equals(World.NETHER)) return "Nether";
-        if (dimension.equals(World.END)) return "The End";
-        return dimension.getValue().toString();
+    private String dimensionName(ResourceKey<Level> dimension) {
+        if (dimension.equals(Level.OVERWORLD)) return "Overworld";
+        if (dimension.equals(Level.NETHER)) return "Nether";
+        if (dimension.equals(Level.END)) return "The End";
+        return dimension.identifier().toString();
     }
 
     private WebhookResult sendWebhookRequest(String method, URI webhookUri, String json) {
@@ -1013,7 +1006,7 @@ public class OldChunkNotifier extends Module {
 
 
 
-    private record ChunkKey(RegistryKey<World> dimension, int x, int z) {
+    private record ChunkKey(ResourceKey<Level> dimension, int x, int z) {
         private ChunkKey offset(int offsetX, int offsetZ) {
             return new ChunkKey(dimension, x + offsetX, z + offsetZ);
         }

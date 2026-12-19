@@ -23,7 +23,7 @@ import meteordevelopment.meteorclient.utils.misc.input.KeyAction;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.CompoundTag;
 
 public final class HunterBuddyMenu extends Module implements DockPreferences {
     private final SettingGroup menu = settings.createGroup("Menu");
@@ -70,15 +70,15 @@ public final class HunterBuddyMenu extends Module implements DockPreferences {
     }
 
     private boolean canToggleMenu() {
-        return mc.player != null && (mc.currentScreen == null || mc.currentScreen instanceof HunterBuddyScreen);
+        return mc.player != null && (mc.screen == null || mc.screen instanceof HunterBuddyScreen);
     }
 
     @EventHandler
     private void onFontChanged(CustomFontChangedEvent event) { ChatDock.INSTANCE.fontChanged(); }
 
     @Override
-    public Module fromTag(NbtCompound tag) {
-        return super.fromTag("log".equals(tag.getString("name", "")) ? DockMigration.convert(tag) : tag);
+    public Module fromTag(CompoundTag tag) {
+        return super.fromTag("log".equals(tag.getStringOr("name", "")) ? DockMigration.convert(tag) : tag);
     }
 
     @Override

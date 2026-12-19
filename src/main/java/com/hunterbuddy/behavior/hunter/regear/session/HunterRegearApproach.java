@@ -12,7 +12,7 @@ import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class HunterRegearApproach {
     private final HunterRouteRuntime runtime;
@@ -38,7 +38,7 @@ final class HunterRegearApproach {
         double fall = prediction.fall();
         BlockPos drift = prediction.cell().subtract(here);
         Predicate<BlockPos> inside = point -> session.area() == null || navigation.areaTargets().regear(point)
-            && navigation.areaTargets().platform(point.add(drift));
+            && navigation.areaTargets().platform(point.offset(drift));
         airTargets.add(here);
         airTarget = new HunterCrossingTargets(runtime.regions().grid(), session.dimension(), navigation.trailChunks(), world)
             .shiftTarget(here, airTargets, branch.heading(), here.getY(), List.of(

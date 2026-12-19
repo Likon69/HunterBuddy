@@ -1,6 +1,6 @@
 package com.hunterbuddy.modules.regear.arealoader;
 
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class AreaMath {
     private AreaMath() {

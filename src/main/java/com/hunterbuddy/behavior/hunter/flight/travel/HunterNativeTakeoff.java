@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hunter.flight.travel;
 
 import com.hunterbuddy.behavior.core.runtime.TickContext;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class HunterNativeTakeoff {
     private double takeoffPillarY;

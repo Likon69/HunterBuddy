@@ -2,13 +2,13 @@ package com.hunterbuddy.mcp.server;
 
 import com.google.gson.JsonObject;
 import java.util.function.Supplier;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.GameMenuScreen;
-import net.minecraft.client.gui.screen.multiplayer.ConnectScreen;
-import net.minecraft.client.network.ServerAddress;
-import net.minecraft.client.network.ServerInfo;
-import net.minecraft.client.option.ServerList;
-import net.minecraft.client.world.ClientWorld;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.ServerList;
+import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import com.hunterbuddy.mcp.game.McpScreens;
 
 public final class McpServers {
@@ -17,34 +17,34 @@ public final class McpServers {
     public McpServers(McpConnectPolicy policy, Supplier<String> allowed) { this.policy = policy; this.allowed = allowed; }
     public JsonObject connect(JsonObject args) {
         McpInputs.only(args, "address");
-        var mc = MinecraftClient.getInstance();
-        String address = policy.authorize(McpInputs.text(args, "address", null), allowed.get(), McpScreens.label(mc), mc.world != null);
+        var mc = Minecraft.getInstance();
+        String address = policy.authorize(McpInputs.text(args, "address", null), allowed.get(), McpScreens.label(mc), mc.level != null);
         ServerList servers = new ServerList(mc);
-        servers.loadFile();
-        ServerInfo info = select(address, servers);
-        ConnectScreen.connect(mc.currentScreen, mc, ServerAddress.parse(info.address), info, false, null);
+        servers.load();
+        ServerData info = select(address, servers);
+        ConnectScreen.startConnecting(mc.screen, mc, ServerAddress.parseString(info.ip), info, false, null);
         JsonObject result = state(mc);
-        result.addProperty("serverKey", info.address);
+        result.addProperty("serverKey", info.ip);
         return result;
     }
-    static ServerInfo select(String address, ServerList servers) {
+    static ServerData select(String address, ServerList servers) {
         String target = McpConnectPolicy.canonical(address);
         for (int i = 0; i < servers.size(); i++) {
-            ServerInfo entry = servers.get(i);
-            try { if (McpConnectPolicy.canonical(entry.address).equals(target)) return entry; }
+            ServerData entry = servers.get(i);
+            try { if (McpConnectPolicy.canonical(entry.ip).equals(target)) return entry; }
             catch (IllegalArgumentException ignored) {}
         }
-        return new ServerInfo("MCP", address, ServerInfo.ServerType.OTHER);
+        return new ServerData("MCP", address, ServerData.Type.OTHER);
     }
     public JsonObject disconnect() {
-        var mc = MinecraftClient.getInstance();
-        if (mc.world == null) throw new IllegalArgumentException("no world open");
-        var parent = mc.currentScreen == null ? new GameMenuScreen(true) : mc.currentScreen;
-        mc.getAbuseReportContext().tryShowDraftScreen(mc, parent, () -> mc.disconnect(ClientWorld.QUITTING_MULTIPLAYER_TEXT), true);
+        var mc = Minecraft.getInstance();
+        if (mc.level == null) throw new IllegalArgumentException("no world open");
+        var parent = mc.screen == null ? new PauseScreen(true) : mc.screen;
+        mc.getReportingContext().draftReportHandled(mc, parent, () -> mc.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE), true);
         return state(mc);
     }
-    private static JsonObject state(MinecraftClient client) {
+    private static JsonObject state(Minecraft client) {
         JsonObject result = new JsonObject(); result.addProperty("state", "requested"); result.addProperty("screen", McpScreens.label(client));
-            result.addProperty("worldOpen", client.world != null); return result;
+            result.addProperty("worldOpen", client.level != null); return result;
     }
 }

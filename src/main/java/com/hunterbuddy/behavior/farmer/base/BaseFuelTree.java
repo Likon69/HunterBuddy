@@ -12,9 +12,8 @@ import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.util.Rockets;
 import java.util.List;
 import java.util.function.Supplier;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
 import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 

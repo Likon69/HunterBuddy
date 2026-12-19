@@ -37,7 +37,7 @@ public class HbTopBar extends WTopBar implements HbWidget {
 
         @Override
         protected void onRender(GuiRenderer renderer, double mouseX, double mouseY, double delta) {
-            boolean active = mc.currentScreen instanceof TabScreen screen && screen.tab == tab;
+            boolean active = mc.screen instanceof TabScreen screen && screen.tab == tab;
             theme().fitted(this, NOMINAL_HEIGHT, () -> style().drawTab(renderer, theme(), this, active, pressed, mouseOver));
             renderer.text(tab.name, x + pad(), y + pad(), style().tabText(theme(), active, mouseOver), false);
         }

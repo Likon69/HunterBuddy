@@ -2,7 +2,7 @@ package com.hunterbuddy.behavior.hunter.flight.anchor;
 
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import java.util.function.Predicate;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterDropPhysics {
     static final double HORIZONTAL_DRAG = (double) 0.91F;
@@ -26,7 +26,7 @@ public final class HunterDropPhysics {
                 || !Double.isFinite(vx) || !Double.isFinite(vy) || !Double.isFinite(vz)) throw new IllegalArgumentException("non-finite drop motion");
         }
         public static Motion of(Sensors sensors) { return new Motion(sensors.x(), sensors.y(), sensors.z(), sensors.velocityX(), sensors.velocityY(), sensors.velocityZ()); }
-        public BlockPos feet() { return BlockPos.ofFloored(x, y, z); }
+        public BlockPos feet() { return BlockPos.containing(x, y, z); }
         Motion next() { return new Motion(x + vx, y + vy, z + vz, vx * HORIZONTAL_DRAG, (vy - GRAVITY) * VERTICAL_DRAG, vz * HORIZONTAL_DRAG); }
     }
 
@@ -47,15 +47,15 @@ public final class HunterDropPhysics {
         double ticks = ticksPerBlockOfFall(motion);
         int dx = Math.clamp((int) Math.round(motion.vx() * ticks), -1, 1);
         int dz = Math.clamp((int) Math.round(motion.vz() * ticks), -1, 1);
-        return motion.feet().add(dx, -1, dz);
+        return motion.feet().offset(dx, -1, dz);
     }
 
     public static BlockPos landing(Motion initial, int floorY, Predicate<BlockPos> passable) {
         Motion motion = initial;
         for (int tick = 0; tick <= MAX_LANDING_TICKS; tick++) {
             BlockPos feet = motion.feet();
-            if (feet.getY() <= floorY + 1) return feet.down();
-            if (!passable.test(feet) || !passable.test(feet.up())) return null;
+            if (feet.getY() <= floorY + 1) return feet.below();
+            if (!passable.test(feet) || !passable.test(feet.above())) return null;
             motion = motion.next();
         }
         return null;

@@ -2,7 +2,7 @@ package com.hunterbuddy.behavior.hunter.regear.inventory;
 
 import com.hunterbuddy.behavior.mc.inventory.InventoryBridge;
 import com.hunterbuddy.behavior.mc.inventory.InventoryTransaction;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 
 public record HunterSupplyTake(HunterSupplyKind kind, int slot, ItemStack stack, int count) {
     boolean partial() { return count < stack.getCount(); }

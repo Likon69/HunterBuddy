@@ -1,7 +1,7 @@
 package com.hunterbuddy.modules.visualrange;
 
 import meteordevelopment.meteorclient.MeteorClient;
-import net.minecraft.world.World;
+import net.minecraft.world.level.Level;
 
 public final class DimensionNames {
     private static final String UNKNOWN = "Unknown";
@@ -10,9 +10,9 @@ public final class DimensionNames {
     }
 
     public static String current() {
-        World world = MeteorClient.mc.world;
+        Level world = MeteorClient.mc.level;
         if (world == null) return UNKNOWN;
-        String path = world.getRegistryKey().getValue().getPath();
+        String path = world.dimension().identifier().getPath();
         return switch (path) {
             case "overworld" -> "Overworld";
             case "the_nether" -> "Nether";

@@ -4,12 +4,12 @@ import com.hunterbuddy.modules.sorter.logic.CategoryRules;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ContainerComponent;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.util.collection.DefaultedList;
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemContainerContents;
 
 final class PackingPlan {
     private final String category;
@@ -48,22 +48,22 @@ final class PackingPlan {
     }
 
     static List<ItemStack> contents(ItemStack shulker) {
-        DefaultedList<ItemStack> stacks = DefaultedList.ofSize(27, ItemStack.EMPTY);
-        shulker.getOrDefault(DataComponentTypes.CONTAINER, ContainerComponent.DEFAULT).copyTo(stacks);
+        NonNullList<ItemStack> stacks = NonNullList.withSize(27, ItemStack.EMPTY);
+        shulker.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyInto(stacks);
         return copy(stacks);
     }
 
-    static List<ItemStack> contents(ScreenHandler handler) {
+    static List<ItemStack> contents(AbstractContainerMenu handler) {
         List<ItemStack> stacks = new ArrayList<>(27);
         for (int i = 0; i < 27; i++) {
-            stacks.add(handler.getSlot(i).getStack().copy());
+            stacks.add(handler.getSlot(i).getItem().copy());
         }
         return stacks;
     }
 
     static boolean loose(ItemStack stack, String category) {
-        return !stack.isEmpty() && !ShulkerSorter.isShulker(stack) && stack.getItem().canBeNested()
-            && category.equals(SorterStore.get().rules.categoryOf(Registries.ITEM.getId(stack.getItem()).toString()));
+        return !stack.isEmpty() && !ShulkerSorter.isShulker(stack) && stack.getItem().canFitInsideContainerItems()
+            && category.equals(SorterStore.get().rules.categoryOf(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()));
     }
 
     static boolean empty(ItemStack stack) {
@@ -86,7 +86,7 @@ final class PackingPlan {
         for (ItemStack stack : stacks) {
             if (!stack.isEmpty()) {
                 occupied = true;
-                if (!category.equals(SorterStore.get().rules.categoryOf(Registries.ITEM.getId(stack.getItem()).toString()))) {
+                if (!category.equals(SorterStore.get().rules.categoryOf(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()))) {
                     return false;
                 }
             }
@@ -95,14 +95,14 @@ final class PackingPlan {
     }
 
     static boolean full(List<ItemStack> stacks) {
-        return stacks.size() == 27 && stacks.stream().allMatch(stack -> !stack.isEmpty() && stack.getCount() == stack.getMaxCount());
+        return stacks.size() == 27 && stacks.stream().allMatch(stack -> !stack.isEmpty() && stack.getCount() == stack.getMaxStackSize());
     }
 
     static double fullness(List<ItemStack> stacks) {
         double filled = 0;
         for (ItemStack stack : stacks) {
             if (!stack.isEmpty()) {
-                filled += Math.min(1.0, (double) stack.getCount() / Math.max(1, stack.getMaxCount()));
+                filled += Math.min(1.0, (double) stack.getCount() / Math.max(1, stack.getMaxStackSize()));
             }
         }
         return filled;
@@ -116,16 +116,16 @@ final class PackingPlan {
         int left = stack.getCount();
         if (stack.isStackable()) {
             for (ItemStack existing : stacks) {
-                if (ItemStack.areItemsAndComponentsEqual(existing, stack)) {
-                    int moved = Math.min(left, Math.max(0, existing.getMaxCount() - existing.getCount()));
-                    existing.increment(moved);
+                if (ItemStack.isSameItemSameComponents(existing, stack)) {
+                    int moved = Math.min(left, Math.max(0, existing.getMaxStackSize() - existing.getCount()));
+                    existing.grow(moved);
                     left -= moved;
                 }
             }
         }
         for (int i = 0; i < stacks.size() && left > 0; i++) {
             if (stacks.get(i).isEmpty()) {
-                int moved = Math.min(left, stack.getMaxCount());
+                int moved = Math.min(left, stack.getMaxStackSize());
                 ItemStack added = stack.copy();
                 added.setCount(moved);
                 stacks.set(i, added);
@@ -140,7 +140,7 @@ final class PackingPlan {
             return false;
         }
         for (int i = 0; i < first.size(); i++) {
-            if (!ItemStack.areEqual(first.get(i), second.get(i))) {
+            if (!ItemStack.matches(first.get(i), second.get(i))) {
                 return false;
             }
         }

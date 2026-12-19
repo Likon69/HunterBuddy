@@ -22,7 +22,8 @@ import com.hunterbuddy.behavior.nodes.recovery.RestartPolicy;
 import com.hunterbuddy.behavior.nodes.flow.Selector;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.fallback;
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.guard;
 
@@ -95,7 +96,7 @@ public final class HunterSearchTree {
 
     private static BlockPos targetPoint(HunterRoute route) {
         BlockPos point = route.search().target().point(flightHeight(route));
-        return overworldLine(route) ? point.withY(overworldLineHeight(route, point)) : point;
+        return overworldLine(route) ? point.atY(overworldLineHeight(route, point)) : point;
     }
 
     public static boolean overworldLine(HunterRoute route) {

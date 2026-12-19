@@ -5,11 +5,11 @@ import com.hunterbuddy.behavior.hunter.spatial.ChunkEra;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.util.collection.PackedIntegerArray;
-import net.minecraft.world.chunk.ChunkSection;
+import net.minecraft.util.SimpleBitStorage;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunkSection;
 
 public final class HunterRoofSignals {
     private static final Set<Block> NATURAL_ROOF_BLOCKS = Set.of(Blocks.BROWN_MUSHROOM, Blocks.RED_MUSHROOM);
@@ -17,7 +17,7 @@ public final class HunterRoofSignals {
     public List<HunterSignal> scan(HunterChunkSnapshot chunk, ChunkEra era) {
         if (chunk.dimension() != HunterDimension.NETHER) return List.of();
         int bits = Integer.SIZE - Integer.numberOfLeadingZeros(chunk.height());
-        PackedIntegerArray heights = chunk.worldSurface().length == 0 ? null : new PackedIntegerArray(bits, 256, chunk.worldSurface());
+        SimpleBitStorage heights = chunk.worldSurface().length == 0 ? null : new SimpleBitStorage(bits, 256, chunk.worldSurface());
         HunterSignalAccumulator signals = new HunterSignalAccumulator(chunk.seenAt(), era);
         for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
             int top = heights == null ? 128 : heights.get(z * 16 + x) + chunk.bottomY();
@@ -44,8 +44,8 @@ public final class HunterRoofSignals {
         for (int index = chunk.sections().size() - 1; index >= 0; index--) {
             int bottom = chunk.bottomY() + index * 16;
             if (bottom < 128 || bottom >= 256) continue;
-            ChunkSection section = chunk.sections().get(index);
-            if (section.isEmpty()) continue;
+            LevelChunkSection section = chunk.sections().get(index);
+            if (section.hasOnlyAir()) continue;
             for (int y = 15; y >= 0; y--) if (placedState(section.getBlockState(x, y, z))) return bottom + y;
         }
         return -1;

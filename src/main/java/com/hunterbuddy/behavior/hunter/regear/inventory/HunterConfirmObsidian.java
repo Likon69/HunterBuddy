@@ -7,7 +7,7 @@ import com.hunterbuddy.behavior.core.result.OperationFailure;
 import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
-import net.minecraft.item.Items;
+import net.minecraft.world.item.Items;
 
 public final class HunterConfirmObsidian extends Action {
     private final HunterRoute route;
@@ -23,7 +23,7 @@ public final class HunterConfirmObsidian extends Action {
     protected NodeResult onActionTick(TickContext ctx) {
         try {
             int carried = route.world().count(Items.OBSIDIAN);
-            int confirmed = route.outputs().inventory().confirmedCount(stack -> stack.isOf(Items.OBSIDIAN));
+            int confirmed = route.outputs().inventory().confirmedCount(stack -> stack.is(Items.OBSIDIAN));
             if (carried <= chest.baseline() || confirmed <= chest.baseline()) {
                 return fail(FailureCode.NOT_CONFIRMED, "obsidian did not rise above " + chest.baseline() + ": " + carried + " carried, " + confirmed + " confirmed");
             }

@@ -6,13 +6,13 @@ import com.hunterbuddy.util.Rockets;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Hand;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
 
 public final class RocketLauncher {
-    private final MinecraftClient mc = MeteorClient.mc;
+    private final Minecraft mc = MeteorClient.mc;
     private boolean waitingForQuietClick;
 
     public boolean isWaiting() {
@@ -29,8 +29,8 @@ public final class RocketLauncher {
     }
 
     private boolean canFire() {
-        ClientPlayerEntity player = mc.player;
-        return player != null && mc.interactionManager != null && player.isGliding();
+        LocalPlayer player = mc.player;
+        return player != null && mc.gameMode != null && player.isFallFlying();
     }
 
     private static FindItemResult hotbarRocket() {
@@ -50,14 +50,14 @@ public final class RocketLauncher {
     }
 
     private boolean fire(FindItemResult rocket) {
-        if (rocket.isOffhand()) return interact(Hand.OFF_HAND);
-        if (Rockets.isPlain(mc.player.getMainHandStack())) return interact(Hand.MAIN_HAND);
+        if (rocket.isOffhand()) return interact(InteractionHand.OFF_HAND);
+        if (Rockets.isPlain(mc.player.getMainHandItem())) return interact(InteractionHand.MAIN_HAND);
         return Utils.firework(mc, false) != -1;
     }
 
-    private boolean interact(Hand hand) {
-        mc.interactionManager.interactItem(mc.player, hand);
-        mc.player.swingHand(hand);
+    private boolean interact(InteractionHand hand) {
+        mc.gameMode.useItem(mc.player, hand);
+        mc.player.swing(hand);
         return true;
     }
 }

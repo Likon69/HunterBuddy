@@ -4,22 +4,22 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 final class FlowRenderer {
     private static final double CHUNK_CENTER_OFFSET = 8.0;
     private static final double BLOCK_CENTER_OFFSET = 0.5;
 
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
     private final FlowOptions options;
     private final FadeStates fades = new FadeStates();
     private final FrameClock clock = new FrameClock();
     private final ColumnPainter gradientPainter;
     private final ColumnPainter solidPainter;
-    private RegistryKey<World> lastDimension;
+    private ResourceKey<Level> lastDimension;
 
     FlowRenderer(FlowOptions options, FlowPalette palette) {
         this.options = options;
@@ -33,8 +33,8 @@ final class FlowRenderer {
     }
 
     void render(Render3DEvent event, FlowCache cache) {
-        if (mc.world == null || mc.player == null || mc.world.getRegistryKey() == World.END) return;
-        RegistryKey<World> dimension = mc.world.getRegistryKey();
+        if (mc.level == null || mc.player == null || mc.level.dimension() == Level.END) return;
+        ResourceKey<Level> dimension = mc.level.dimension();
         if (dimension != lastDimension) {
             fades.reset();
             lastDimension = dimension;
@@ -53,7 +53,7 @@ final class FlowRenderer {
             pulse = new RenderFrame.Pulse(wave, animation.pulseAlpha.get(), animation.pulseSize.get());
         }
         double range = options.general.renderDistance.get();
-        return new RenderFrame(mc.player.getEntityPos(), range * range, pulse, fadeStep());
+        return new RenderFrame(mc.player.position(), range * range, pulse, fadeStep());
     }
 
     private double fadeStep() {
@@ -79,8 +79,8 @@ final class FlowRenderer {
     }
 
     private boolean isInRange(FlowChunk chunk, RenderFrame frame) {
-        double dx = chunk.pos().getStartX() + CHUNK_CENTER_OFFSET - frame.viewer().x;
-        double dz = chunk.pos().getStartZ() + CHUNK_CENTER_OFFSET - frame.viewer().z;
+        double dx = chunk.pos().getMinBlockX() + CHUNK_CENTER_OFFSET - frame.viewer().x;
+        double dz = chunk.pos().getMinBlockZ() + CHUNK_CENTER_OFFSET - frame.viewer().z;
         return dx * dx + dz * dz <= frame.renderDistanceSquared();
     }
 
@@ -93,10 +93,10 @@ final class FlowRenderer {
         }
     }
 
-    private static double distanceSquaredToBottom(FlowChunk chunk, FlowColumn column, Vec3d viewer) {
-        double dx = chunk.pos().getStartX() + column.pos().localX() + BLOCK_CENTER_OFFSET - viewer.x;
+    private static double distanceSquaredToBottom(FlowChunk chunk, FlowColumn column, Vec3 viewer) {
+        double dx = chunk.pos().getMinBlockX() + column.pos().localX() + BLOCK_CENTER_OFFSET - viewer.x;
         double dy = column.span().bottomY() - viewer.y;
-        double dz = chunk.pos().getStartZ() + column.pos().localZ() + BLOCK_CENTER_OFFSET - viewer.z;
+        double dz = chunk.pos().getMinBlockZ() + column.pos().localZ() + BLOCK_CENTER_OFFSET - viewer.z;
         return dx * dx + dy * dy + dz * dz;
     }
 }

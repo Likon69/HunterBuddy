@@ -8,8 +8,8 @@ import meteordevelopment.meteorclient.gui.widgets.WWidget;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.GameMode;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.GameType;
 
 public class AreaLoader extends Module {
     public enum NetherPathMode {
@@ -129,9 +129,9 @@ public class AreaLoader extends Module {
     private boolean isRunnable() {
         return isActive()
             && mc.player != null
-            && mc.world != null
-            && mc.interactionManager != null
-            && mc.interactionManager.getCurrentGameMode() == GameMode.SURVIVAL;
+            && mc.level != null
+            && mc.gameMode != null
+            && mc.gameMode.getPlayerMode() == GameType.SURVIVAL;
     }
 
     private void replaceMode(AreaLoaderModes type) {
@@ -139,7 +139,7 @@ public class AreaLoader extends Module {
     }
 
     private void switchMode(AreaLoaderModes type) {
-        boolean wasActive = isActive() && mc.player != null && mc.world != null;
+        boolean wasActive = isActive() && mc.player != null && mc.level != null;
         if (wasActive) currentMode().onDeactivate();
         modeSlot.replaceWith(type);
         if (wasActive) currentMode().onActivate();

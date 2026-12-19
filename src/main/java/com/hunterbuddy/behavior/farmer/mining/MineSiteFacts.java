@@ -59,7 +59,7 @@ public final class MineSiteFacts {
         stairSpan = saved.stairSpan;
     }
 
-    public void beginBreak(net.minecraft.util.math.BlockPos standing, net.minecraft.util.math.BlockPos point, boolean targetMaterial) {
+    public void beginBreak(net.minecraft.core.BlockPos standing, net.minecraft.core.BlockPos point, boolean targetMaterial) {
         stand = standing.asLong();
         pending = point.asLong();
         material = targetMaterial;

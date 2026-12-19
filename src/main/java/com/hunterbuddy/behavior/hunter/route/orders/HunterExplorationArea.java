@@ -3,7 +3,7 @@ package com.hunterbuddy.behavior.hunter.route.orders;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGridBits;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public record HunterExplorationArea(HunterDimension dimension, HunterGridBits.Rect bounds) {
     public HunterExplorationArea {

@@ -6,9 +6,9 @@ import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.resource.Resource;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.sound.SoundEvent;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.sounds.SoundEvent;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -26,7 +26,7 @@ final class PetSfxPackTest {
     @Test
     void theRealSfxFileParsesIntoEveryActionAndLogsWhatItLoaded() throws Exception {
         List<String> lines = new ArrayList<>();
-        PetSfxBank bank = PetSfxBank.load(real(), SoundEvent::of, lines::add);
+        PetSfxBank bank = PetSfxBank.load(real(), SoundEvent::createVariableRangeEvent, lines::add);
         assertNotSame(PetSfxBank.EMPTY, bank);
         int sounds = 0;
         for (PetSfxAction action : PetSfxAction.ALL) {
@@ -51,7 +51,7 @@ final class PetSfxPackTest {
     @Test
     void anUnparsableFileIsReportedInsteadOfSilentlyIgnored() {
         List<String> lines = new ArrayList<>();
-        assertSame(PetSfxBank.EMPTY, PetSfxBank.load(PetSfxTest.resources("{"), SoundEvent::of, lines::add));
+        assertSame(PetSfxBank.EMPTY, PetSfxBank.load(PetSfxTest.resources("{"), SoundEvent::createVariableRangeEvent, lines::add));
         assertEquals(1, lines.size());
         assertTrue(lines.get(0).startsWith("[pet] sfx not loaded"), lines.get(0));
     }

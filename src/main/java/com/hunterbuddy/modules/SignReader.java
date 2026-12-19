@@ -26,12 +26,12 @@ import meteordevelopment.meteorclient.utils.render.NametagUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.SignBlockEntity;
-import net.minecraft.block.entity.SignText;
-import net.minecraft.text.Text;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignText;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
 
 public class SignReader extends Module {
@@ -57,7 +57,7 @@ public class SignReader extends Module {
 
     private static final class SignInfo {
         final BlockPos block;
-        final Vec3d center;
+        final Vec3 center;
         final List<String> rows;
         final String flat;
         double dist;
@@ -67,7 +67,7 @@ public class SignReader extends Module {
 
         SignInfo(BlockPos block, List<String> rows) {
             this.block = block;
-            this.center = Vec3d.ofCenter(block);
+            this.center = Vec3.atCenterOf(block);
             this.rows = rows;
             this.flat = String.join(" ", rows).trim();
         }
@@ -284,7 +284,7 @@ public class SignReader extends Module {
 
     @EventHandler
     private void onRender2D(Render2DEvent event) {
-        if (mc.world == null || mc.player == null) return;
+        if (mc.level == null || mc.player == null) return;
 
         frameCount++;
         boolean full = !reuseReads.get() || frameCount >= rereadEvery.get();
@@ -320,8 +320,8 @@ public class SignReader extends Module {
         double limit = rangeLimit.get();
         for (BlockEntity be : Utils.blockEntities()) {
             if (!(be instanceof SignBlockEntity sign)) continue;
-            BlockPos at = be.getPos();
-            if (distanceTo(Vec3d.ofCenter(at)) > limit) continue;
+            BlockPos at = be.getBlockPos();
+            if (distanceTo(Vec3.atCenterOf(at)) > limit) continue;
             List<String> rows = readRows(sign);
             if (rows == null) continue;
             if (rows.isEmpty() && skipBlank.get()) continue;
@@ -352,7 +352,7 @@ public class SignReader extends Module {
         }
     }
 
-    private double distanceTo(Vec3d p) {
+    private double distanceTo(Vec3 p) {
         double dx = p.x - mc.player.getX();
         double dy = p.y - mc.player.getY();
         double dz = p.z - mc.player.getZ();
@@ -371,7 +371,7 @@ public class SignReader extends Module {
 
     private List<String> collect(SignText face) {
         List<String> out = new ArrayList<>();
-        for (Text t : face.getMessages(false)) {
+        for (Component t : face.getMessages(false)) {
             if (t == null) continue;
             String line = tidy(t.getString());
             if (!line.isEmpty()) out.add(line);

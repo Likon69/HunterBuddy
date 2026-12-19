@@ -1,16 +1,16 @@
 package com.hunterbuddy.behavior.hunter.map.menus;
 
 import com.hunterbuddy.behavior.hunter.map.controls.HunterMapMouse;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.input.MouseButtonEvent;
 
 public interface HunterMapMenu {
     record Anchor(int left, int top, int width) {}
-    record Display(DrawContext context, TextRenderer text, int width, int height, HunterMapMouse mouse) {}
+    record Display(GuiGraphics context, Font text, int width, int height, HunterMapMouse mouse) {}
 
-    void open(Anchor anchor, TextRenderer text);
+    void open(Anchor anchor, Font text);
     void draw(Display display);
-    boolean click(Click click, TextRenderer text);
+    boolean click(MouseButtonEvent click, Font text);
     default void scroll(double vertical) {}
 }

@@ -17,7 +17,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.following.HunterModernTrail;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontier;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterSegment;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterBranchRun {
     private final HunterAcquisition acquisition;

@@ -8,7 +8,7 @@ import com.hunterbuddy.behavior.core.result.NodeResult;
 import com.hunterbuddy.behavior.core.result.Running;
 import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class ResolveMiningBlock extends Decorator {
     private final MineSiteContext mine;

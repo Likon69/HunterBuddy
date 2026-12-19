@@ -14,7 +14,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public final class HunterSignalIntake implements AutoCloseable {
     private final HunterSettings settings;
@@ -28,7 +28,7 @@ public final class HunterSignalIntake implements AutoCloseable {
     private final Deque<PendingSignals> waitingSignals = new ArrayDeque<>();
     private long dropped;
 
-    public HunterSignalIntake(MinecraftClient client, HunterSettings settings, Consumer<String> log, HunterWorldSession world, HunterRegionMemory regions) {
+    public HunterSignalIntake(Minecraft client, HunterSettings settings, Consumer<String> log, HunterWorldSession world, HunterRegionMemory regions) {
         this.settings = settings;
         this.log = log;
         this.world = world;

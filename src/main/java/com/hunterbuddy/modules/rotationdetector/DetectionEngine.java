@@ -1,13 +1,13 @@
 package com.hunterbuddy.modules.rotationdetector;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.chunk.Chunk;
-import net.minecraft.world.chunk.ChunkStatus;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 
 public final class DetectionEngine {
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
     private final RotationDetectorOptions options;
     private final ChunkScanQueue queue = new ChunkScanQueue();
     private final DetectionCache cache = new DetectionCache();
@@ -28,9 +28,9 @@ public final class DetectionEngine {
     }
 
     public void queueViewChunks() {
-        if (mc.world == null || mc.player == null) return;
-        int view = mc.options.getViewDistance().getValue();
-        ChunkPos centre = mc.player.getChunkPos();
+        if (mc.level == null || mc.player == null) return;
+        int view = mc.options.renderDistance().get();
+        ChunkPos centre = mc.player.chunkPosition();
         for (int dx = -view; dx <= view; dx++) {
             for (int dz = -view; dz <= view; dz++) {
                 queueIfLoaded(centre.x + dx, centre.z + dz);
@@ -40,11 +40,11 @@ public final class DetectionEngine {
 
     private void queueIfLoaded(int chunkX, int chunkZ) {
         if (fullChunk(chunkX, chunkZ) != null) {
-            queue.add(ChunkPos.toLong(chunkX, chunkZ));
+            queue.add(ChunkPos.asLong(chunkX, chunkZ));
         }
     }
 
-    public void requeue(WorldChunk chunk) {
+    public void requeue(LevelChunk chunk) {
         long key = chunk.getPos().toLong();
         cache.remove(key);
         queue.add(key);
@@ -66,16 +66,16 @@ public final class DetectionEngine {
         while (scanned < options.chunksPerTick.get()) {
             Long key = queue.poll();
             if (key == null) return;
-            WorldChunk chunk = fullChunk(ChunkPos.getPackedX(key), ChunkPos.getPackedZ(key));
+            LevelChunk chunk = fullChunk(ChunkPos.getX(key), ChunkPos.getZ(key));
             if (chunk == null) continue;
-            cache.store(key, scanner.scan(chunk, mc.world));
+            cache.store(key, scanner.scan(chunk, mc.level));
             scanned++;
         }
     }
 
-    private WorldChunk fullChunk(int chunkX, int chunkZ) {
-        if (mc.world == null) return null;
-        Chunk chunk = mc.world.getChunkManager().getChunk(chunkX, chunkZ, ChunkStatus.FULL, false);
-        return chunk instanceof WorldChunk worldChunk ? worldChunk : null;
+    private LevelChunk fullChunk(int chunkX, int chunkZ) {
+        if (mc.level == null) return null;
+        ChunkAccess chunk = mc.level.getChunkSource().getChunk(chunkX, chunkZ, ChunkStatus.FULL, false);
+        return chunk instanceof LevelChunk worldChunk ? worldChunk : null;
     }
 }

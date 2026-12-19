@@ -1,6 +1,6 @@
 package com.hunterbuddy.events;
 
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 /**
  * Fired when the server announces your own death.
@@ -9,5 +9,5 @@ import net.minecraft.text.Text;
  * trying to escape Z" — so the cause and the killer are already in it and there
  * is nothing to reconstruct client side.
  */
-public record PlayerDeathEvent(Text message) {
+public record PlayerDeathEvent(Component message) {
 }

@@ -4,16 +4,16 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundEvents;
 
 final class PortalAnnouncer {
     private static final float SOUND_PITCH = 1.5f;
     private static final float SOUND_VOLUME = 1.0f;
 
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
     private final CaveAirOptions options;
     private final Set<BlockPos> announced = ConcurrentHashMap.newKeySet();
 
@@ -38,7 +38,7 @@ final class PortalAnnouncer {
 
     private void notifyFound(CellBox portal) {
         if (options.portalSound.get()) {
-            mc.getSoundManager().play(PositionedSoundInstance.master(SoundEvents.BLOCK_NOTE_BLOCK_PLING.value(), SOUND_PITCH, SOUND_VOLUME));
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), SOUND_PITCH, SOUND_VOLUME));
         }
         if (options.debug.get()) {
             ChatUtils.info("Portal detected at %d, %d, %d", portal.minX(), portal.minY(), portal.minZ());

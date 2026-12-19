@@ -10,8 +10,8 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
 import com.hunterbuddy.behavior.farmer.logistics.LogisticsFacts;
 import com.hunterbuddy.behavior.farmer.profile.FarmerProfile;
 import com.hunterbuddy.behavior.farmer.zones.FarmerZone;
@@ -66,8 +66,8 @@ public final class WorldKnowledge implements FlightKnowledge {
     }
 
     private boolean acceptsBiome(ChunkPos chunk) {
-        return biomeBase == null || Math.hypot(chunk.getCenterX() - biomeBase[0],
-            chunk.getCenterZ() - biomeBase[2]) <= biomeRadius;
+        return biomeBase == null || Math.hypot(chunk.getMiddleBlockX() - biomeBase[0],
+            chunk.getMiddleBlockZ() - biomeBase[2]) <= biomeRadius;
     }
 
     @Override
@@ -100,7 +100,7 @@ public final class WorldKnowledge implements FlightKnowledge {
             .filter(entry -> acceptsBiome(chunk(entry.getKey())))
             .sorted(Comparator.comparingLong((Map.Entry<String, BiomeObservation> entry) -> entry.getValue().observedAt()).reversed())
             .limit(128).map(entry -> chunk(entry.getKey()))
-            .sorted(Comparator.comparingDouble(pos -> Math.hypot(pos.getCenterX() - from.getX(), pos.getCenterZ() - from.getZ())))
+            .sorted(Comparator.comparingDouble(pos -> Math.hypot(pos.getMiddleBlockX() - from.getX(), pos.getMiddleBlockZ() - from.getZ())))
             .limit(limit).toList();
     }
 

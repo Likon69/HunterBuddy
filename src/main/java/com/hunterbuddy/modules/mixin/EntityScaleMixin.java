@@ -2,11 +2,11 @@ package com.hunterbuddy.modules.mixin;
 
 import com.hunterbuddy.modules.EntityView;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.client.render.entity.LivingEntityRenderer;
-import net.minecraft.client.render.entity.state.LivingEntityRenderState;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -36,7 +36,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class EntityScaleMixin {
 
     @Inject(
-        method = "updateRenderState(Lnet/minecraft/entity/LivingEntity;Lnet/minecraft/client/render/entity/state/LivingEntityRenderState;F)V",
+        method = "extractRenderState(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;F)V",
         at = @At("RETURN")
     )
     private void hb$applyScale(LivingEntity entity, LivingEntityRenderState state, float tickProgress, CallbackInfo ci) {
@@ -44,16 +44,16 @@ public class EntityScaleMixin {
         if (module == null || !module.isActive()) return;
 
         // Armour stands and other non-mob living entities are left alone.
-        if (!(entity instanceof PlayerEntity) && !(entity instanceof MobEntity)) return;
+        if (!(entity instanceof Player) && !(entity instanceof Mob)) return;
 
         float scale = module.getScaleFor(entity);
         if (scale <= 0.0f || scale == 1.0f) return;
 
-        state.baseScale *= scale;
+        state.scale *= scale;
 
         // Keep the vanilla nametag sitting just above the head instead of inside it.
-        if (module.nametagsFollowScale() && state.nameLabelPos != null) {
-            state.nameLabelPos = state.nameLabelPos.add(0.0, entity.getHeight() * (scale - 1.0f), 0.0);
+        if (module.nametagsFollowScale() && state.nameTagAttachment != null) {
+            state.nameTagAttachment = state.nameTagAttachment.add(0.0, entity.getBbHeight() * (scale - 1.0f), 0.0);
         }
     }
 }

@@ -21,8 +21,9 @@ import com.hunterbuddy.behavior.nodes.timing.Delay;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
 import java.util.List;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.Items;
+
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.checkFallback;
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.guard;
 
@@ -59,7 +60,7 @@ public final class HunterReusedPortalTree {
     private static boolean atOpening(HunterCheckContext check) {
         BlockPos stand = check.reused().stand();
         var player = check.route().world().client().player;
-        return check.insideReusedPortal() || stand != null && player != null && player.isOnGround() && !player.isGliding()
+        return check.insideReusedPortal() || stand != null && player != null && player.onGround() && !player.isFallFlying()
             && check.route().world().feet().equals(stand);
     }
 

@@ -9,8 +9,7 @@ import com.hunterbuddy.behavior.nodes.recovery.Fail;
 import com.hunterbuddy.behavior.nodes.flow.Guard;
 import com.hunterbuddy.behavior.nodes.flow.Selector;
 import java.util.function.Supplier;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
 public final class BaseCargoResumeTree {

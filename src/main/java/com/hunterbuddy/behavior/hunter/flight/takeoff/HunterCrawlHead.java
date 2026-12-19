@@ -6,10 +6,10 @@ import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import com.hunterbuddy.behavior.mc.world.MineGeometry;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.function.Consumer;
-import net.minecraft.block.AbstractFireBlock;
-import net.minecraft.block.Blocks;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.BaseFireBlock;
+import net.minecraft.world.level.block.Blocks;
 
 final class HunterCrawlHead {
     private final FlightPlan plan;
@@ -33,8 +33,8 @@ final class HunterCrawlHead {
             || takeoff.mode() == HunterTakeoffMode.IN_PLACE) return false;
         WorldReader world = plan.world();
         BlockPos feet = world.feet();
-        BlockPos above = feet.up();
-        if (above.equals(tried) || !world.inBounds(above) || !world.loaded(above) || world.state(feet).isOf(Blocks.NETHER_PORTAL)
+        BlockPos above = feet.above();
+        if (above.equals(tried) || !world.inBounds(above) || !world.loaded(above) || world.state(feet).is(Blocks.NETHER_PORTAL)
             || HunterCavity.freeAbove(world, feet, 1) > 0) return false;
         String refusal = refusal(world, above);
         if (refusal != null) {
@@ -58,10 +58,10 @@ final class HunterCrawlHead {
     private String refusal(WorldReader world, BlockPos point) {
         if (MineGeometry.lavaAdjacent(world, point)) return "lava";
         for (Direction side : Direction.values()) {
-            if (world.state(point.offset(side)).getBlock() instanceof AbstractFireBlock) return "fire";
+            if (world.state(point.relative(side)).getBlock() instanceof BaseFireBlock) return "fire";
         }
         if (world.hardness(point) < 0 || plan.outputs().mining().protectedBlock(point)
-            || world.client().world.getBlockEntity(point) != null) return "protected";
+            || world.client().level.getBlockEntity(point) != null) return "protected";
         return null;
     }
 }

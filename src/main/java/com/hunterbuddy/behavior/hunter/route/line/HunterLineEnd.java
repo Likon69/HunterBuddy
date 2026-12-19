@@ -67,7 +67,7 @@ final class HunterLineEnd {
 
     private HunterLinePortalZones.Probe probe(HunterGrid grid) {
         return new HunterLinePortalZones.Probe(cell -> HunterLinePortalZones.Reception.of(grid.cell(HunterCell.x(cell), HunterCell.z(cell))), grid::wasReceived,
-            cell -> player.loaded(new net.minecraft.util.math.BlockPos(HunterCell.x(cell) * 16 + 8, player.feet().getY(), HunterCell.z(cell) * 16 + 8)));
+            cell -> player.loaded(new net.minecraft.core.BlockPos(HunterCell.x(cell) * 16 + 8, player.feet().getY(), HunterCell.z(cell) * 16 + 8)));
     }
 
     private HunterCheckPoint arrival(List<HunterLineTrack> tracks) {

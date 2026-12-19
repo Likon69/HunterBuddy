@@ -3,11 +3,11 @@ package com.hunterbuddy.modules.tradingsystem.stages;
 import com.hunterbuddy.util.QuietClicks;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.player.SlotUtils;
-import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import com.hunterbuddy.modules.tradingsystem.ExperienceTraderModule;
 import com.hunterbuddy.modules.tradingsystem.utilites.Stage;
 
@@ -27,9 +27,9 @@ public class StealOrDumpStage extends Stage {
     @Override
     public boolean work() {
         if (!super.mainModule.isTimeToClear()) return true;
-        if (!(client.currentScreen instanceof GenericContainerScreen chestScreen)) return finish();
+        if (!(client.screen instanceof ContainerScreen chestScreen)) return finish();
         if (type == Type.STEAL && this.stoleCount >= type.stacksCount()) return finish();
-        ScreenHandler handler = chestScreen.getScreenHandler();
+        AbstractContainerMenu handler = chestScreen.getMenu();
         int playerInvOffset = SlotUtils.indexToId(SlotUtils.MAIN_START);
         int end = type == Type.STEAL ? playerInvOffset : playerInvOffset + 4 * 9;
         if (this.isFirstTick) {
@@ -38,7 +38,7 @@ public class StealOrDumpStage extends Stage {
         }
         while (this.nextSlot < end) {
             Slot slot = handler.getSlot(this.nextSlot);
-            if (!slot.hasStack() || !slot.getStack().getItem().equals(type.getItem())) {
+            if (!slot.hasItem() || !slot.getItem().getItem().equals(type.getItem())) {
                 this.nextSlot++;
                 continue;
             }
@@ -54,7 +54,7 @@ public class StealOrDumpStage extends Stage {
     }
 
     private boolean finish() {
-        if (client.currentScreen != null) client.currentScreen.close();
+        if (client.screen != null) client.screen.onClose();
         return true;
     }
 

@@ -10,7 +10,7 @@ import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterAwaitAnchor extends Action {
     private static final int BUILD_LIMIT_MARGIN = 10;
@@ -45,7 +45,7 @@ public final class HunterAwaitAnchor extends Action {
     private boolean anchorMoment(HunterDropPhysics.Motion motion) {
         BlockPos feet = motion.feet();
         return HunterDropPhysics.anchorMoment(motion) && belowBuildLimit(feet)
-            && route.world().state(feet.down()).isReplaceable() && route.world().state(feet.down(2)).isReplaceable();
+            && route.world().state(feet.below()).canBeReplaced() && route.world().state(feet.below(2)).canBeReplaced();
     }
 
     private boolean belowBuildLimit(BlockPos feet) {

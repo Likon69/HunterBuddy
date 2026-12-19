@@ -5,8 +5,8 @@ import com.hunterbuddy.behavior.hunter.map.menus.HunterMapPopup;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonStyle;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.Click;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.input.MouseButtonEvent;
 
 final class HunterMapLayersMenu implements HunterMapMenu {
     private final HunterMapLayers layers;
@@ -22,7 +22,7 @@ final class HunterMapLayersMenu implements HunterMapMenu {
         return List.copyOf(items);
     }
 
-    @Override public void open(Anchor anchor, TextRenderer text) { popup.open(anchor, text); }
+    @Override public void open(Anchor anchor, Font text) { popup.open(anchor, text); }
     @Override public void draw(Display display) { popup.draw(display); }
-    @Override public boolean click(Click click, TextRenderer text) { return popup.click(click, text); }
+    @Override public boolean click(MouseButtonEvent click, Font text) { return popup.click(click, text); }
 }

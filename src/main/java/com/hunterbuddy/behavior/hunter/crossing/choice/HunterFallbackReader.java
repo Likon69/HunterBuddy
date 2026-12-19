@@ -18,8 +18,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 
 public final class HunterFallbackReader {
     private final HunterRegionMemory regions;
@@ -45,7 +45,7 @@ public final class HunterFallbackReader {
 
     public void request(HunterDimension dimension, int session, String id, BlockPos at, boolean lit) {
         if (pending.containsKey(id) || pending.size() >= settings.integer("fallback-pending")) return;
-        pending.put(id, new Request(dimension, session, id, at.toImmutable(), lit,
+        pending.put(id, new Request(dimension, session, id, at.immutable(), lit,
             System.currentTimeMillis() + settings.integer("fallback-retry-seconds") * 1000L));
     }
 
@@ -121,7 +121,7 @@ public final class HunterFallbackReader {
 
     private boolean neighborsLoaded(BlockPos at) {
         for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
-            if (!world.client().world.getChunkManager().isChunkLoaded((at.getX() >> 4) + x, (at.getZ() >> 4) + z)) return false;
+            if (!world.client().level.getChunkSource().hasChunk((at.getX() >> 4) + x, (at.getZ() >> 4) + z)) return false;
         }
         return true;
     }

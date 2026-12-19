@@ -10,9 +10,8 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 
 public final class PatchMeasurement {
@@ -33,7 +32,7 @@ public final class PatchMeasurement {
         this.zone = zone;
         this.profile = profile;
         this.measured = measured;
-        frontier.add(seed.toImmutable());
+        frontier.add(seed.immutable());
         queued.add(seed.asLong());
     }
 
@@ -56,7 +55,7 @@ public final class PatchMeasurement {
             members.add(point.asLong());
         }
         for (Direction direction : Direction.values()) {
-            BlockPos neighbor = point.offset(direction);
+            BlockPos neighbor = point.relative(direction);
             if (inside(neighbor) && !measured.contains(neighbor.asLong()) && queued.add(neighbor.asLong())) frontier.add(neighbor);
         }
         return done();
@@ -99,7 +98,7 @@ public final class PatchMeasurement {
 
     public static boolean exposed(BlockPos point, WorldReader world) {
         for (Direction direction : Direction.values()) {
-            BlockPos neighbor = point.offset(direction);
+            BlockPos neighbor = point.relative(direction);
             if (world.inBounds(neighbor) && world.loaded(neighbor) && world.cleared(neighbor)) return true;
         }
         return false;

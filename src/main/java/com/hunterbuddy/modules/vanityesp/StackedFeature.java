@@ -8,23 +8,22 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.Entity;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.entity.vehicle.AbstractChestBoatEntity;
-import net.minecraft.entity.vehicle.ChestMinecartEntity;
-import net.minecraft.entity.vehicle.HopperMinecartEntity;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.Formatting;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.vehicle.boat.AbstractChestBoat;
+import net.minecraft.world.entity.vehicle.minecart.MinecartChest;
+import net.minecraft.world.entity.vehicle.minecart.MinecartHopper;
 
 final class StackedFeature implements VanityFeature {
     private static final float SOUND_PITCH = 0.5f;
     private static final double TRACER_HEIGHT = 0.5;
     private static final String WAYPOINT_INITIALS = "⚠";
 
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
     private final VanityOptions options;
     private final AlertDispatcher alerts;
     private final Set<BlockPos> announced = new HashSet<>();
@@ -41,7 +40,7 @@ final class StackedFeature implements VanityFeature {
 
     @Override
     public void render(Render3DEvent event) {
-        if (!options.stackedEntities.get() || !options.stackedStyle.drawsShapes() || mc.world == null) return;
+        if (!options.stackedEntities.get() || !options.stackedStyle.drawsShapes() || mc.level == null) return;
         Set<BlockPos> stillStacked = new HashSet<>();
         for (Map.Entry<BlockPos, List<Entity>> group : groupByBlock().entrySet()) {
             if (group.getValue().size() < options.minStackedCount.get()) continue;
@@ -56,36 +55,36 @@ final class StackedFeature implements VanityFeature {
 
     private Map<BlockPos, List<Entity>> groupByBlock() {
         Map<BlockPos, List<Entity>> groups = new HashMap<>();
-        for (Entity entity : mc.world.getEntities()) {
+        for (Entity entity : mc.level.entitiesForRendering()) {
             if (isInventoryHolder(entity)) {
-                groups.computeIfAbsent(entity.getBlockPos(), pos -> new ArrayList<>()).add(entity);
+                groups.computeIfAbsent(entity.blockPosition(), pos -> new ArrayList<>()).add(entity);
             }
         }
         return groups;
     }
 
     private static boolean isInventoryHolder(Entity entity) {
-        return entity instanceof ChestMinecartEntity || entity instanceof HopperMinecartEntity
-            || entity instanceof AbstractChestBoatEntity || entity instanceof Inventory;
+        return entity instanceof MinecartChest || entity instanceof MinecartHopper
+            || entity instanceof AbstractChestBoat || entity instanceof Container;
     }
 
     private void outline(Render3DEvent event, Entity entity) {
         Outline.box(event, entity.getBoundingBox(), options.stackedStyle);
-        Outline.tracer(event, entity.getEntityPos().add(0.0, TRACER_HEIGHT, 0.0), options.stackedStyle);
+        Outline.tracer(event, entity.position().add(0.0, TRACER_HEIGHT, 0.0), options.stackedStyle);
     }
 
     private void announce(BlockPos pos, List<Entity> members) {
         String type = typeName(members.get(0));
         int count = members.size();
-        alerts.chat(Formatting.GOLD + "Found " + Formatting.YELLOW + count + Formatting.GOLD + " stacked " + Formatting.YELLOW + type
-            + Formatting.GRAY, pos);
-        alerts.sound(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, SOUND_PITCH);
+        alerts.chat(ChatFormatting.GOLD + "Found " + ChatFormatting.YELLOW + count + ChatFormatting.GOLD + " stacked " + ChatFormatting.YELLOW + type
+            + ChatFormatting.GRAY, pos);
+        alerts.sound(SoundEvents.EXPERIENCE_ORB_PICKUP, SOUND_PITCH);
         alerts.waypoint(pos, count + " Stacked " + type, WAYPOINT_INITIALS, MapUtil.WpColor.Gold);
     }
 
     private static String typeName(Entity first) {
-        if (first instanceof ChestMinecartEntity) return "Chest Minecarts";
-        if (first instanceof HopperMinecartEntity) return "Hopper Minecarts";
-        return first instanceof AbstractChestBoatEntity ? "Chest Boats" : "Entities";
+        if (first instanceof MinecartChest) return "Chest Minecarts";
+        if (first instanceof MinecartHopper) return "Hopper Minecarts";
+        return first instanceof AbstractChestBoat ? "Chest Boats" : "Entities";
     }
 }

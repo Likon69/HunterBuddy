@@ -1,8 +1,8 @@
 package com.hunterbuddy.modules.vanityesp;
 
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 
 final class VaultFeature implements VanityFeature {
     private final VanityOptions options;
@@ -35,7 +35,7 @@ final class VaultFeature implements VanityFeature {
         if (!options.ominousVaults.get() || !options.vaultStyle.drawsShapes()) return;
         for (BlockPos vault : registry.all()) {
             Outline.block(event, vault, options.vaultStyle);
-            Outline.tracer(event, Vec3d.ofCenter(vault), options.vaultStyle);
+            Outline.tracer(event, Vec3.atCenterOf(vault), options.vaultStyle);
         }
     }
 }

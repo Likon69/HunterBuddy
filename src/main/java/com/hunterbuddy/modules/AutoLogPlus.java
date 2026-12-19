@@ -8,18 +8,6 @@ import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.systems.friends.Friends;
 import meteordevelopment.meteorclient.utils.entity.DamageUtils;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.SpawnGroup;
-import net.minecraft.entity.decoration.EndCrystalEntity;
-import net.minecraft.entity.mob.Angerable;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.entity.mob.Monster;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.vehicle.TntMinecartEntity;
-import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
-
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.settings.*;
 import meteordevelopment.meteorclient.systems.modules.Module;
@@ -28,11 +16,22 @@ import meteordevelopment.meteorclient.systems.modules.misc.AutoReconnect;
 import meteordevelopment.meteorclient.utils.player.SlotUtils;
 import meteordevelopment.meteorclient.utils.world.TickRate;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
-import net.minecraft.text.Text;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.NeutralMob;
+import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.vehicle.minecart.MinecartTNT;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 
 public class AutoLogPlus extends Module
 {
@@ -276,7 +275,7 @@ public class AutoLogPlus extends Module
     public void onActivate() {
         currPortalTicks = 0;
         statusPackets.clear();
-        wasThundering = mc.world != null && mc.world.isThundering();
+        wasThundering = mc.level != null && mc.level.isThundering();
         portalPositions = null;
         portalScanCenter = null;
         if (waitingForReconnection)
@@ -297,7 +296,7 @@ public class AutoLogPlus extends Module
     private double oldDelay;
     private boolean autoReconnectEnabled;
     private boolean waitingForReconnection = false;
-    private final ConcurrentLinkedQueue<EntityStatusS2CPacket> statusPackets = new ConcurrentLinkedQueue<>();
+    private final ConcurrentLinkedQueue<ClientboundEntityEventPacket> statusPackets = new ConcurrentLinkedQueue<>();
     private boolean wasThundering;
     private Iterator<BlockPos> portalPositions;
     private BlockPos portalScanCenter;
@@ -306,17 +305,17 @@ public class AutoLogPlus extends Module
     @EventHandler
     private void onTick(TickEvent.Post event)
     {
-        if (mc.player == null || mc.player.getAbilities().allowFlying) {
+        if (mc.player == null || mc.player.getAbilities().mayfly) {
             statusPackets.clear();
             portalPositions = null;
             return;
         }
-        if (mc.world == null) {
+        if (mc.level == null) {
             statusPackets.clear();
             portalPositions = null;
             return;
         }
-        boolean storm = mc.world.isThundering();
+        boolean storm = mc.level.isThundering();
         boolean stormStarted = storm && !wasThundering;
         wasThundering = storm;
 
@@ -342,9 +341,9 @@ public class AutoLogPlus extends Module
             }
         }
 
-        if (logPortal.get() && mc.player.portalManager != null)
+        if (logPortal.get() && mc.player.portalProcess != null)
         {
-            if (mc.player.portalManager.isInPortal())
+            if (mc.player.portalProcess.isInsidePortalThisTick())
             {
                 currPortalTicks++;
                 if (currPortalTicks > portalTicks.get())
@@ -368,14 +367,14 @@ public class AutoLogPlus extends Module
         {
             for (int i = 0; i < 4; i++)
             {
-                ItemStack armorPiece = mc.player.getInventory().getStack(SlotUtils.ARMOR_START + i);
+                ItemStack armorPiece = mc.player.getInventory().getItem(SlotUtils.ARMOR_START + i);
                 if (ignoreElytra.get() && armorPiece.getItem() == Items.ELYTRA) {
                     continue;
                 }
-                if (armorPiece.isDamageable())
+                if (armorPiece.isDamageableItem())
                 {
                     int max = armorPiece.getMaxDamage();
-                    int current = armorPiece.getDamage();
+                    int current = armorPiece.getDamageValue();
                     double percentUndamaged = 100 - ((double) current / max) * 100;
                     if (percentUndamaged < armorPercent.get())
                     {
@@ -387,7 +386,7 @@ public class AutoLogPlus extends Module
         }
         if (logPosition.get())
         {
-            double distanceToTarget = mc.player.getEntityPos().multiply(1,0,1).distanceTo(position.get().toCenterPos().multiply(1,0,1));
+            double distanceToTarget = mc.player.position().multiply(1,0,1).distanceTo(position.get().getCenter().multiply(1,0,1));
             if (distanceToTarget < distance.get())
             {
                 logOut("Player was within " + distanceToTarget + " blocks of the target position.", stopAutoReconnect.get());
@@ -395,9 +394,9 @@ public class AutoLogPlus extends Module
             }
         }
         boolean popped = false;
-        EntityStatusS2CPacket status;
+        ClientboundEntityEventPacket status;
         while ((status = statusPackets.poll()) != null) {
-            if (status.getEntity(mc.world) == mc.player) {
+            if (status.getEntity(mc.level) == mc.player) {
                 popped = true;
             }
         }
@@ -415,13 +414,13 @@ public class AutoLogPlus extends Module
             || proxPassives.get() || proxEndCrystals.get() || proxTntMinecarts.get()) {
             double proximitySquared = proxRange.get() * proxRange.get();
             double crystalSquared = crystalRange.get() * crystalRange.get();
-            for (Entity entity : mc.world.getEntities()) {
+            for (Entity entity : mc.level.entitiesForRendering()) {
                 if (entity == mc.player || entity.isRemoved()) {
                     continue;
                 }
-                double rangeSquared = mc.player.squaredDistanceTo(entity);
-                if (lethalCrystal.get() && entity instanceof EndCrystalEntity && rangeSquared <= crystalSquared
-                    && DamageUtils.crystalDamage(mc.player, entity.getEntityPos()) >= health) {
+                double rangeSquared = mc.player.distanceToSqr(entity);
+                if (lethalCrystal.get() && entity instanceof EndCrystal && rangeSquared <= crystalSquared
+                    && DamageUtils.crystalDamage(mc.player, entity.position()) >= health) {
                     logOut("An End crystal in range could deal lethal damage.", stopAutoReconnect.get());
                     return;
                 }
@@ -439,9 +438,9 @@ public class AutoLogPlus extends Module
             return;
         }
         if (logElytra.get()) {
-            ItemStack elytra = mc.player.getEquippedStack(EquipmentSlot.CHEST);
-            if (elytra.isOf(Items.ELYTRA) && elytra.getMaxDamage() - elytra.getDamage() <= elytraDurability.get()) {
-                logOut("Equipped elytra had " + (elytra.getMaxDamage() - elytra.getDamage()) + " uses remaining.", stopAutoReconnect.get());
+            ItemStack elytra = mc.player.getItemBySlot(EquipmentSlot.CHEST);
+            if (elytra.is(Items.ELYTRA) && elytra.getMaxDamage() - elytra.getDamageValue() <= elytraDurability.get()) {
+                logOut("Equipped elytra had " + (elytra.getMaxDamage() - elytra.getDamageValue()) + " uses remaining.", stopAutoReconnect.get());
                 return;
             }
         }
@@ -457,30 +456,30 @@ public class AutoLogPlus extends Module
 
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
-        if (totemPop.get() && event.packet instanceof EntityStatusS2CPacket packet && packet.getStatus() == 35) {
+        if (totemPop.get() && event.packet instanceof ClientboundEntityEventPacket packet && packet.getEventId() == 35) {
             statusPackets.add(packet);
         }
     }
 
     private String proximityReason(Entity entity) {
-        if (entity instanceof PlayerEntity player) {
+        if (entity instanceof Player player) {
             return proxPlayers.get() && (!ignoreFriends.get() || !Friends.get().isFriend(player)) ? "Player in proximity range." : null;
         }
-        if (entity instanceof EndCrystalEntity) {
+        if (entity instanceof EndCrystal) {
             return proxEndCrystals.get() ? "End crystal in proximity range." : null;
         }
-        if (entity instanceof TntMinecartEntity) {
+        if (entity instanceof MinecartTNT) {
             return proxTntMinecarts.get() ? "TNT minecart in proximity range." : null;
         }
-        if (entity instanceof Angerable) {
+        if (entity instanceof NeutralMob) {
             return proxNeutrals.get() ? "Neutral mob in proximity range." : null;
         }
-        if (entity instanceof MobEntity) {
-            SpawnGroup group = entity.getType().getSpawnGroup();
-            if (entity instanceof Monster || group == SpawnGroup.MONSTER) {
+        if (entity instanceof Mob) {
+            MobCategory group = entity.getType().getCategory();
+            if (entity instanceof Enemy || group == MobCategory.MONSTER) {
                 return proxHostiles.get() ? "Hostile mob in proximity range." : null;
             }
-            if (group.isPeaceful()) {
+            if (group.isFriendly()) {
                 return proxPassives.get() ? "Passive mob in proximity range." : null;
             }
         }
@@ -488,21 +487,21 @@ public class AutoLogPlus extends Module
     }
 
     private boolean portalNearby() {
-        BlockPos center = mc.player.getBlockPos();
+        BlockPos center = mc.player.blockPosition();
         int radius = (int) Math.ceil(proxRange.get()) + 1;
         if (portalPositions == null || !center.equals(portalScanCenter) || radius != portalScanRadius) {
             portalScanCenter = center;
             portalScanRadius = radius;
-            portalPositions = BlockPos.iterateOutwards(center, radius, radius, radius).iterator();
+            portalPositions = BlockPos.withinManhattan(center, radius, radius, radius).iterator();
         }
         double rangeSquared = proxRange.get() * proxRange.get();
         for (int scanned = 0; scanned < 2048 && portalPositions.hasNext(); scanned++) {
             BlockPos pos = portalPositions.next();
-            if (mc.player.squaredDistanceTo(pos.toCenterPos()) > rangeSquared) {
+            if (mc.player.distanceToSqr(pos.getCenter()) > rangeSquared) {
                 continue;
             }
-            var block = mc.world.getBlockState(pos);
-            if (block.isOf(Blocks.NETHER_PORTAL) || block.isOf(Blocks.END_PORTAL)) {
+            var block = mc.level.getBlockState(pos);
+            if (block.is(Blocks.NETHER_PORTAL) || block.is(Blocks.END_PORTAL)) {
                 return true;
             }
         }
@@ -530,18 +529,18 @@ public class AutoLogPlus extends Module
             message += "[" + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")) + "] ";
         }
         message += reason;
-        if (logCoords.get() && mc.world != null) {
-            BlockPos pos = mc.player.getBlockPos();
-            message += " [" + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " " + mc.world.getRegistryKey().getValue() + "]";
+        if (logCoords.get() && mc.level != null) {
+            BlockPos pos = mc.player.blockPosition();
+            message += " [" + pos.getX() + " " + pos.getY() + " " + pos.getZ() + " " + mc.level.dimension().identifier() + "]";
         }
         HunterBuddyAddon.LOG.info("{}", message);
         if (illegalDisconnect.get())
         {
-            mc.player.networkHandler.sendChatMessage(String.valueOf((char)0));
+            mc.player.connection.sendChat(String.valueOf((char)0));
         }
         else
         {
-            mc.player.networkHandler.onDisconnect(new DisconnectS2CPacket(Text.literal(message)));
+            mc.player.connection.handleDisconnect(new ClientboundDisconnectPacket(Component.literal(message)));
         }
         if (autoToggle.get() && isActive()) {
             toggle();

@@ -4,7 +4,8 @@ import com.hunterbuddy.modules.AutoFlyingRegear;
 import com.hunterbuddy.modules.SpawnerDetector;
 import meteordevelopment.meteorclient.systems.friends.Friends;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.world.entity.player.Player;
+
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 final class SorterSafety {
@@ -29,11 +30,11 @@ final class SorterSafety {
     }
 
     String visiblePlayerReason(boolean ignoreFriends) {
-        if (mc.world == null || mc.player == null) {
+        if (mc.level == null || mc.player == null) {
             return null;
         }
-        for (PlayerEntity player : mc.world.getPlayers()) {
-            if (player == mc.player || player.getUuid().equals(mc.player.getUuid())) {
+        for (Player player : mc.level.players()) {
+            if (player == mc.player || player.getUUID().equals(mc.player.getUUID())) {
                 continue;
             }
             if (ignoreFriends && Friends.get().isFriend(player)) {

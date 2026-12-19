@@ -76,85 +76,84 @@ import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.meteorclient.renderer.ShapeMode;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.AbstractRailBlock;
-import net.minecraft.block.AbstractTorchBlock;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.FluidBlock;
-import net.minecraft.block.LanternBlock;
-import net.minecraft.block.ShulkerBoxBlock;
-import net.minecraft.block.entity.AbstractFurnaceBlockEntity;
-import net.minecraft.block.entity.BeaconBlockEntity;
-import net.minecraft.block.entity.BedBlockEntity;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.ChestBlockEntity;
-import net.minecraft.block.entity.DecoratedPotBlockEntity;
-import net.minecraft.block.entity.BarrelBlockEntity;
-import net.minecraft.block.entity.CrafterBlockEntity;
-import net.minecraft.block.entity.EnchantingTableBlockEntity;
-import net.minecraft.block.entity.EnderChestBlockEntity;
-import net.minecraft.block.entity.HangingSignBlockEntity;
-import net.minecraft.block.entity.HopperBlockEntity;
-import net.minecraft.block.entity.JukeboxBlockEntity;
-import net.minecraft.block.entity.ShulkerBoxBlockEntity;
-import net.minecraft.block.entity.SignBlockEntity;
-import net.minecraft.block.entity.MobSpawnerBlockEntity;
-import net.minecraft.block.entity.TrialSpawnerBlockEntity;
-import net.minecraft.block.enums.TrialSpawnerState;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.util.Identifier;
-import net.minecraft.client.gui.screen.ingame.GenericContainerScreen;
-import net.minecraft.client.gui.screen.ingame.ShulkerBoxScreen;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ContainerComponent;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.decoration.ArmorStandEntity;
-import net.minecraft.entity.decoration.GlowItemFrameEntity;
-import net.minecraft.entity.decoration.ItemFrameEntity;
-import net.minecraft.entity.mob.AbstractSkeletonEntity;
-import net.minecraft.entity.mob.SkeletonEntity;
-import net.minecraft.entity.mob.WitchEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.projectile.FireworkRocketEntity;
-import net.minecraft.entity.vehicle.ChestMinecartEntity;
-import net.minecraft.entity.vehicle.HopperMinecartEntity;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.network.packet.s2c.play.BlockUpdateS2CPacket;
-import net.minecraft.network.packet.s2c.play.ChunkDeltaUpdateS2CPacket;
-import net.minecraft.network.packet.s2c.play.ItemPickupAnimationS2CPacket;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.screen.GenericContainerScreenHandler;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.client.world.ClientChunkManager;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.world.Heightmap;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.Palette;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.client.gui.screens.inventory.ShulkerBoxScreen;
+import net.minecraft.client.multiplayer.ClientChunkCache;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundTakeItemEntityPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.resources.Identifier;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.decoration.GlowItemFrame;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Witch;
+import net.minecraft.world.entity.monster.skeleton.AbstractSkeleton;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.FireworkRocketEntity;
+import net.minecraft.world.entity.vehicle.minecart.MinecartChest;
+import net.minecraft.world.entity.vehicle.minecart.MinecartHopper;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.BaseRailBlock;
+import net.minecraft.world.level.block.BaseTorchBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.BeaconBlockEntity;
+import net.minecraft.world.level.block.entity.BedBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.CrafterBlockEntity;
+import net.minecraft.world.level.block.entity.DecoratedPotBlockEntity;
+import net.minecraft.world.level.block.entity.EnchantingTableBlockEntity;
+import net.minecraft.world.level.block.entity.EnderChestBlockEntity;
+import net.minecraft.world.level.block.entity.HangingSignBlockEntity;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.block.entity.JukeboxBlockEntity;
+import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
+import net.minecraft.world.level.block.entity.TrialSpawnerBlockEntity;
+import net.minecraft.world.level.block.entity.trialspawner.TrialSpawnerState;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.Palette;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import xaeroplus.module.ModuleManager;
 import xaeroplus.module.impl.PaletteNewChunks;
 
@@ -529,7 +528,7 @@ public class SpawnerDetector extends Module {
     private static final int FIRST_SCAN_TICKS = 400;
     private long totalTicks;
     private int scanCooldown;
-    private ClientWorld lastWorld;
+    private ClientLevel lastWorld;
 
     private enum AutoState {
         IDLE, PREPARE, APPROACH, FINAL, WALK, DIG, SIDE_DIG, ROOM, ROOM_CLIMB, TUNNEL, EXIT, SHAFT_ALIGN, SHAFT_FLY,
@@ -585,7 +584,7 @@ public class SpawnerDetector extends Module {
 
     private static final long AUTO_NO_PROGRESS_MS = 180_000L;
     private static final long AUTO_PROGRESS_PAUSE_MS = 60_000L;
-    private Vec3d autoProgressPos;
+    private Vec3 autoProgressPos;
     private long autoProgressTickMs;
     private long autoProgressElapsedMs;
     private long autoProgressPausedMs;
@@ -595,8 +594,8 @@ public class SpawnerDetector extends Module {
     private final Set<BlockPos> autoProgressPendingBreaks = ConcurrentHashMap.newKeySet();
     private int autoWatchdogExitMethods;
     private BlockPos autoWatchdogAbandonedSite;
-    private Vec3d autoWatchdogIdlePos;
-    private final Map<BlockPos, Vec3d> autoWatchdogRetryOrigins = new HashMap<>();
+    private Vec3 autoWatchdogIdlePos;
+    private final Map<BlockPos, Vec3> autoWatchdogRetryOrigins = new HashMap<>();
 
     private static final int SKY_CHECK_HEIGHT = 200;
     private static final int DETACHED_TUNNEL_MIN_LENGTH = 8;
@@ -694,9 +693,9 @@ public class SpawnerDetector extends Module {
     private int autoRoomFoundItems;
     private int autoRoomBreakTicks;
     private int autoRoomContainerGoneTicks;
-    private Vec3d autoRoomBreakAnchor;
+    private Vec3 autoRoomBreakAnchor;
     private boolean autoRoomBreakRepositioning;
-    private Vec3d autoRoomSpawnerAnchor;
+    private Vec3 autoRoomSpawnerAnchor;
     private boolean autoRoomSpawnerRepositioning;
 
     private BlockPos autoRoomStepOffTarget;
@@ -737,7 +736,7 @@ public class SpawnerDetector extends Module {
     private int autoExitIdleTicks;
     private int autoExitStuckTicks;
     private int autoExitStuckCount;
-    private Vec3d autoExitStuckAnchor;
+    private Vec3 autoExitStuckAnchor;
     private boolean autoExitStuckBreaking;
     private BlockPos autoExitStuckBreakPos;
     private String autoExitStuckBreakLabel;
@@ -789,7 +788,7 @@ public class SpawnerDetector extends Module {
     private boolean autoWalkStuckBreaking;
     private BlockPos autoWalkStuckBreakPos;
     private String autoWalkStuckBreakLabel;
-    private Vec3d autoStuckRefPos;
+    private Vec3 autoStuckRefPos;
     private int autoStuckRefTicks;
     private BlockPos autoStuckBreakPos;
     private String autoStuckBreakLabel;
@@ -976,7 +975,7 @@ public class SpawnerDetector extends Module {
     private boolean autoElytraWaitLogged;
 
     private double autoSwimUpLastY;
-    private Vec3d autoSwimUpProgressPos;
+    private Vec3 autoSwimUpProgressPos;
     private boolean autoSwimUpOnColumn;
     private int autoSwimUpProgressTick;
     private int autoSwimUpMouthY;
@@ -1002,7 +1001,7 @@ public class SpawnerDetector extends Module {
     private List<BlockPos> autoRoomClimbBaritoneCandidates = List.of();
     private int autoRoomClimbBaritoneIndex;
     private long autoRoomClimbBaritoneTryStartMs;
-    private Vec3d autoRoomClimbBaritoneMoveAnchor;
+    private Vec3 autoRoomClimbBaritoneMoveAnchor;
     private long autoRoomClimbBaritoneMoveAnchorMs;
     private BlockPos autoRoomClimbSwimTarget;
     private boolean autoRoomClimbSwimIsFloorHole;
@@ -1059,8 +1058,8 @@ public class SpawnerDetector extends Module {
         if (last != null && now - last < 3_000L) return;
         autoSoundLastPlayed.put(name, now);
 
-        mc.getSoundManager().play(PositionedSoundInstance.master(
-            SoundEvent.of(Identifier.of("hunterbuddy", name)),
+        mc.getSoundManager().play(SimpleSoundInstance.forUI(
+            SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("hunterbuddy", name)),
             1.0f,
             soundVolume.get().floatValue()
         ));
@@ -1273,17 +1272,17 @@ public class SpawnerDetector extends Module {
 
     @EventHandler
     private void onTickPre(TickEvent.Pre event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         if (takeoff.isActive()) takeoff.tickPre();
     }
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         if (takeoff.isActive()) takeoff.tickPost();
 
-        if (mc.world != lastWorld) {
-            lastWorld = mc.world;
+        if (mc.level != lastWorld) {
+            lastWorld = mc.level;
             purgeAllState();
             totalTicks = 0;
             scanCooldown = 0;
@@ -1303,7 +1302,7 @@ public class SpawnerDetector extends Module {
 
         autoTick();
         if (state != AutoState.IDLE) stallReplan.tick(mc); else stallReplan.reset();
-        if (detectShipwrecks.get()) ShipwreckDetector.tick(mc.world, this::isVisited);
+        if (detectShipwrecks.get()) ShipwreckDetector.tick(mc.level, this::isVisited);
 
         if (scanCooldown > 0) {
             scanCooldown--;
@@ -1333,23 +1332,23 @@ public class SpawnerDetector extends Module {
     }
 
     private void sweepLoadedChunks() {
-        if (!(mc.world.getChunkManager() instanceof ClientChunkManager manager)) return;
+        if (!(mc.level.getChunkSource() instanceof ClientChunkCache manager)) return;
 
-        boolean overworld = mc.world.getRegistryKey() == net.minecraft.world.World.OVERWORLD;
-        AtomicReferenceArray<WorldChunk> chunks = manager.chunks.chunks;
+        boolean overworld = mc.level.dimension() == net.minecraft.world.level.Level.OVERWORLD;
+        AtomicReferenceArray<LevelChunk> chunks = manager.storage.chunks;
 
         for (int i = 0; i < chunks.length(); i++) {
-            WorldChunk chunk = chunks.get(i);
+            LevelChunk chunk = chunks.get(i);
             if (chunk == null) continue;
 
             for (BlockEntity be : chunk.getBlockEntities().values()) {
-                if (detectShipwrecks.get() && overworld && be instanceof ChestBlockEntity) ShipwreckDetector.collect(mc.world, be.getPos());
-                if (detectPots.get() && overworld && be instanceof DecoratedPotBlockEntity) addPotSite(be.getPos().toImmutable());
+                if (detectShipwrecks.get() && overworld && be instanceof ChestBlockEntity) ShipwreckDetector.collect(mc.level, be.getBlockPos());
+                if (detectPots.get() && overworld && be instanceof DecoratedPotBlockEntity) addPotSite(be.getBlockPos().immutable());
                 if (be instanceof TrialSpawnerBlockEntity) {
-                    BlockPos pos = be.getPos().toImmutable();
+                    BlockPos pos = be.getBlockPos().immutable();
                     if (!trialFound.containsKey(pos)) trialPending.add(pos);
-                } else if (overworld && be instanceof MobSpawnerBlockEntity spawner) {
-                    BlockPos pos = be.getPos().toImmutable();
+                } else if (overworld && be instanceof SpawnerBlockEntity spawner) {
+                    BlockPos pos = be.getBlockPos().immutable();
                     if (sites.containsKey(pos) || rejected.contains(pos) || pendingEval.containsKey(pos)) continue;
                     if (ignoreBelowZero.get() && pos.getY() < 0) continue;
 
@@ -1379,7 +1378,7 @@ public class SpawnerDetector extends Module {
     private boolean roomChunksLoaded(BlockPos pos) {
         for (int cx = (pos.getX() - 4) >> 4; cx <= (pos.getX() + 4) >> 4; cx++) {
             for (int cz = (pos.getZ() - 4) >> 4; cz <= (pos.getZ() + 4) >> 4; cz++) {
-                if (!mc.world.getChunkManager().isChunkLoaded(cx, cz)) return false;
+                if (!mc.level.getChunkSource().hasChunk(cx, cz)) return false;
             }
         }
         return true;
@@ -1388,17 +1387,17 @@ public class SpawnerDetector extends Module {
     private boolean spawnerlessChunksLoaded(int baseCx, int baseCz) {
         for (int cx = (baseCx - 9) >> 4; cx <= (baseCx + 9) >> 4; cx++) {
             for (int cz = (baseCz - 9) >> 4; cz <= (baseCz + 9) >> 4; cz++) {
-                if (!mc.world.getChunkManager().isChunkLoaded(cx, cz)) return false;
+                if (!mc.level.getChunkSource().hasChunk(cx, cz)) return false;
             }
         }
         return true;
     }
 
-    private static String spawnerEntityId(MobSpawnerBlockEntity spawner) {
+    private static String spawnerEntityId(SpawnerBlockEntity spawner) {
         try {
-            var entry = spawner.getLogic().spawnEntry;
+            var entry = spawner.getSpawner().nextSpawnData;
             if (entry == null) return null;
-            String id = entry.getNbt().getString("id", "");
+            String id = entry.getEntityToSpawn().getStringOr("id", "");
             return id.isEmpty() ? null : id;
         } catch (Exception e) {
             return null;
@@ -1419,9 +1418,9 @@ public class SpawnerDetector extends Module {
         Iterator<Long> it = mossyScanned.iterator();
         while (it.hasNext()) {
             long key = it.next();
-            int cx = net.minecraft.util.math.ChunkPos.getPackedX(key);
-            int cz = net.minecraft.util.math.ChunkPos.getPackedZ(key);
-            if (!mc.world.isChunkLoaded(cx, cz)) {
+            int cx = net.minecraft.world.level.ChunkPos.getX(key);
+            int cz = net.minecraft.world.level.ChunkPos.getZ(key);
+            if (!mc.level.hasChunk(cx, cz)) {
                 it.remove();
                 mossyByChunk.remove(key);
             }
@@ -1432,17 +1431,17 @@ public class SpawnerDetector extends Module {
         Iterator<BlockPos> it = rejected.iterator();
         while (it.hasNext()) {
             BlockPos pos = it.next();
-            if (!mc.world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) it.remove();
+            if (!mc.level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) it.remove();
         }
     }
 
     private void scanMossyChunks() {
-        if (mc.world.getRegistryKey() != net.minecraft.world.World.OVERWORLD) return;
-        if (!(mc.world.getChunkManager() instanceof ClientChunkManager manager)) return;
+        if (mc.level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return;
+        if (!(mc.level.getChunkSource() instanceof ClientChunkCache manager)) return;
 
         processSpawnerlessWaiting();
 
-        AtomicReferenceArray<WorldChunk> chunks = manager.chunks.chunks;
+        AtomicReferenceArray<LevelChunk> chunks = manager.storage.chunks;
         int len = chunks.length();
         int examined = 0;
         long scanStart = System.nanoTime();
@@ -1451,7 +1450,7 @@ public class SpawnerDetector extends Module {
         for (int steps = 0; steps < len && examined < MOSSY_SCAN_CHUNKS_PER_PASS; steps++) {
             if (System.nanoTime() - scanStart > 4_000_000L) break;
 
-            WorldChunk chunk = chunks.get(i);
+            LevelChunk chunk = chunks.get(i);
             if (chunk != null) {
                 long key = chunk.getPos().toLong();
                 if (!mossyScanned.contains(key)) {
@@ -1471,9 +1470,9 @@ public class SpawnerDetector extends Module {
         Iterator<BlockPos> it = spawnerlessWaiting.iterator();
         while (it.hasNext()) {
             BlockPos pos = it.next();
-            if (!mc.world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) {
+            if (!mc.level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
                 logSkipOnce(pos, "spawnerless waiting chunk unloaded");
-                long key = net.minecraft.util.math.ChunkPos.toLong(pos.getX() >> 4, pos.getZ() >> 4);
+                long key = net.minecraft.world.level.ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4);
                 mossyScanned.remove(key);
                 mossyByChunk.remove(key);
                 it.remove();
@@ -1484,11 +1483,11 @@ public class SpawnerDetector extends Module {
         }
     }
 
-    private void scanChunkForMossy(WorldChunk chunk) {
-        ChunkSection[] sections = chunk.getSectionArray();
-        int bottomY = chunk.getBottomY();
-        int startX = chunk.getPos().getStartX();
-        int startZ = chunk.getPos().getStartZ();
+    private void scanChunkForMossy(LevelChunk chunk) {
+        LevelChunkSection[] sections = chunk.getSections();
+        int bottomY = chunk.getMinY();
+        int startX = chunk.getPos().getMinBlockX();
+        int startZ = chunk.getPos().getMinBlockZ();
         long chunkKey = chunk.getPos().toLong();
         int chunkX = chunk.getPos().x;
         int chunkZ = chunk.getPos().z;
@@ -1497,8 +1496,8 @@ public class SpawnerDetector extends Module {
         List<BlockPos> chunkCandidates = new ArrayList<>();
 
         for (int si = 0; si < sections.length; si++) {
-            ChunkSection section = sections[si];
-            if (section == null || section.isEmpty()) continue;
+            LevelChunkSection section = sections[si];
+            if (section == null || section.hasOnlyAir()) continue;
             if (!sectionHasMossy(section)) continue;
 
             int sectionBaseY = bottomY + si * 16;
@@ -1516,8 +1515,8 @@ public class SpawnerDetector extends Module {
                             continue;
                         }
                         BlockPos above = new BlockPos(wx, wy + 1, wz);
-                        BlockState aboveState = mc.world.getBlockState(above);
-                        if (isOpenState(aboveState, above) || aboveState.getBlock() instanceof net.minecraft.block.FallingBlock || aboveState.getBlock() == Blocks.COBBLESTONE) {
+                        BlockState aboveState = mc.level.getBlockState(above);
+                        if (isOpenState(aboveState, above) || aboveState.getBlock() instanceof net.minecraft.world.level.block.FallingBlock || aboveState.getBlock() == Blocks.COBBLESTONE) {
                             candidates.add(new BlockPos(wx, wy, wz));
                         }
                     }
@@ -1544,7 +1543,7 @@ public class SpawnerDetector extends Module {
             for (int dcz = -1; dcz <= 1; dcz++) {
                 if (dcx == 0 && dcz == 0) continue;
 
-                List<BlockPos> neighbour = mossyByChunk.get(net.minecraft.util.math.ChunkPos.toLong(chunkX + dcx, chunkZ + dcz));
+                List<BlockPos> neighbour = mossyByChunk.get(net.minecraft.world.level.ChunkPos.asLong(chunkX + dcx, chunkZ + dcz));
                 if (neighbour == null) continue;
 
                 for (BlockPos n : neighbour) {
@@ -1558,12 +1557,12 @@ public class SpawnerDetector extends Module {
         return merged;
     }
 
-    private static boolean sectionHasMossy(ChunkSection section) {
-        var container = section.getBlockStateContainer();
+    private static boolean sectionHasMossy(LevelChunkSection section) {
+        var container = section.getStates();
         Palette<BlockState> palette = container.data.palette();
         int len = palette.getSize();
         for (int j = 0; j < len; j++)
-            if (palette.get(j).getBlock() == Blocks.MOSSY_COBBLESTONE) return true;
+            if (palette.valueFor(j).getBlock() == Blocks.MOSSY_COBBLESTONE) return true;
         return false;
     }
 
@@ -1688,12 +1687,12 @@ public class SpawnerDetector extends Module {
         int floorY = cy - 1;
         int cobble = 0;
         Block clueBlock = null;
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
         for (int x = baseCx - 6; x <= baseCx + 6; x++) {
             for (int z = baseCz - 6; z <= baseCz + 6; z++) {
                 for (int y = floorY; y <= cy + 4; y++) {
-                    Block b = mc.world.getBlockState(cursor.set(x, y, z)).getBlock();
+                    Block b = mc.level.getBlockState(cursor.set(x, y, z)).getBlock();
                     if (b == Blocks.COBBLESTONE) cobble++;
                     if (clueBlock == null && isLooseBoxClue(b)) clueBlock = b;
                 }
@@ -1714,7 +1713,7 @@ public class SpawnerDetector extends Module {
 
         if (log.get()) {
             HunterBuddyAddon.LOG.info("[SpawnerDetector] loose box {} {} {} cobble={} clue={} fit={} {}",
-                baseCx, cy, baseCz, cobble, Registries.BLOCK.getId(clueBlock).getPath(),
+                baseCx, cy, baseCz, cobble, BuiltInRegistries.BLOCK.getKey(clueBlock).getPath(),
                 best == null ? "none" : String.format("%.2f", best.fit()), accepted ? "accepted" : "rejected");
         }
 
@@ -1724,17 +1723,17 @@ public class SpawnerDetector extends Module {
 
     private static boolean isLooseBoxClue(Block b) {
         return b == Blocks.CHEST || b == Blocks.TRAPPED_CHEST || b == Blocks.BARREL || b instanceof ShulkerBoxBlock
-            || b instanceof AbstractTorchBlock || b instanceof LanternBlock;
+            || b instanceof BaseTorchBlock || b instanceof LanternBlock;
     }
 
     private String villageHouseClue(Room room) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int x = room.minX() - 2; x <= room.maxX() + 2; x++) {
             for (int z = room.minZ() - 2; z <= room.maxZ() + 2; z++) {
                 for (int y = room.minY(); y <= room.maxY() + 3; y++) {
-                    Block b = mc.world.getBlockState(cursor.set(x, y, z)).getBlock();
-                    if (b instanceof net.minecraft.block.TrapdoorBlock) return "trapdoor";
-                    if (b instanceof net.minecraft.block.AbstractCauldronBlock) return "cauldron";
+                    Block b = mc.level.getBlockState(cursor.set(x, y, z)).getBlock();
+                    if (b instanceof net.minecraft.world.level.block.TrapDoorBlock) return "trapdoor";
+                    if (b instanceof net.minecraft.world.level.block.AbstractCauldronBlock) return "cauldron";
                 }
             }
         }
@@ -1743,10 +1742,10 @@ public class SpawnerDetector extends Module {
             for (int z = room.minZ() + 1; z <= room.maxZ() - 1; z++) {
                 columns++;
                 for (int y = room.cy() + 1; y <= room.cy() + 7; y++) {
-                    BlockState state = mc.world.getBlockState(cursor.set(x, y, z));
+                    BlockState state = mc.level.getBlockState(cursor.set(x, y, z));
                     if (isOpenState(state, cursor)) continue;
-                    if (state.isIn(BlockTags.PLANKS) || state.isIn(BlockTags.LOGS)
-                        || state.isIn(BlockTags.WOODEN_STAIRS) || state.isIn(BlockTags.WOODEN_SLABS)) wooden++;
+                    if (state.is(BlockTags.PLANKS) || state.is(BlockTags.LOGS)
+                        || state.is(BlockTags.WOODEN_STAIRS) || state.is(BlockTags.WOODEN_SLABS)) wooden++;
                     break;
                 }
             }
@@ -1755,11 +1754,11 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean roomHasSpawnerBlock(Room room) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int x = room.minX(); x <= room.maxX(); x++) {
             for (int y = room.minY(); y <= room.maxY(); y++) {
                 for (int z = room.minZ(); z <= room.maxZ(); z++) {
-                    if (mc.world.getBlockState(cursor.set(x, y, z)).getBlock() == Blocks.SPAWNER) return true;
+                    if (mc.level.getBlockState(cursor.set(x, y, z)).getBlock() == Blocks.SPAWNER) return true;
                 }
             }
         }
@@ -1817,7 +1816,7 @@ public class SpawnerDetector extends Module {
         double bestFit = -1;
         Room fallback = null;
         double fallbackFit = -1;
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int mMin = cy - 1 < 63 ? 1 : roomMossyMin.get();
         double floorMin = roomFloorMin.get() / 100.0;
         double interiorMin = roomInteriorMin.get() / 100.0;
@@ -1839,7 +1838,7 @@ public class SpawnerDetector extends Module {
                 int c = 0, m = 0;
                 for (int x = floorMinX; x <= floorMaxX; x++) {
                     for (int z = floorMinZ; z <= floorMaxZ; z++) {
-                        Block b = mc.world.getBlockState(cursor.set(x, cy - 1, z)).getBlock();
+                        Block b = mc.level.getBlockState(cursor.set(x, cy - 1, z)).getBlock();
                         if (b == Blocks.COBBLESTONE || b == Blocks.MOSSY_COBBLESTONE) c++;
                         if (b == Blocks.MOSSY_COBBLESTONE) m++;
                     }
@@ -1850,7 +1849,7 @@ public class SpawnerDetector extends Module {
                     for (int x = floorMinX; x <= floorMaxX; x++) {
                         for (int z = floorMinZ; z <= floorMaxZ; z++) {
                             if (x >= interiorMinX && x <= interiorMaxX && z >= interiorMinZ && z <= interiorMaxZ) continue;
-                            if (mc.world.getBlockState(cursor.set(x, y, z)).getBlock() == Blocks.COBBLESTONE) w++;
+                            if (mc.level.getBlockState(cursor.set(x, y, z)).getBlock() == Blocks.COBBLESTONE) w++;
                         }
                     }
                 }
@@ -1860,7 +1859,7 @@ public class SpawnerDetector extends Module {
                     for (int x = interiorMinX; x <= interiorMaxX; x++) {
                         for (int z = interiorMinZ; z <= interiorMaxZ; z++) {
                             cursor.set(x, y, z);
-                            BlockState state = mc.world.getBlockState(cursor);
+                            BlockState state = mc.level.getBlockState(cursor);
                             Block b = state.getBlock();
                             boolean isOpen = isOpenState(state, cursor);
 
@@ -1870,9 +1869,9 @@ public class SpawnerDetector extends Module {
                             }
 
                             if (isOpen || b == Blocks.CHEST || b == Blocks.TRAPPED_CHEST || b == Blocks.SPAWNER
-                                || b instanceof net.minecraft.block.FallingBlock) iCount++;
+                                || b instanceof net.minecraft.world.level.block.FallingBlock) iCount++;
 
-                            if (b instanceof net.minecraft.block.FallingBlock) fallen++;
+                            if (b instanceof net.minecraft.world.level.block.FallingBlock) fallen++;
                         }
                     }
                 }
@@ -1902,7 +1901,7 @@ public class SpawnerDetector extends Module {
                 for (int x = interiorMinX; x <= interiorMaxX; x++) {
                     for (int z = interiorMinZ; z <= interiorMaxZ; z++) {
                         cursor.set(x, cy + 4, z);
-                        BlockState ceilState = mc.world.getBlockState(cursor);
+                        BlockState ceilState = mc.level.getBlockState(cursor);
                         boolean ceilOpen = isOpenState(ceilState, cursor);
                         boolean ceilFluid = !ceilState.getFluidState().isEmpty();
                         if (!ceilOpen && !ceilFluid) ceilingClosed++;
@@ -1932,10 +1931,10 @@ public class SpawnerDetector extends Module {
 
     private boolean isOpenState(BlockState state, BlockPos pos) {
         Block block = state.getBlock();
-        if (state.getFluidState().isIn(FluidTags.LAVA)) return false;
+        if (state.getFluidState().is(FluidTags.LAVA)) return false;
         if (block == Blocks.AIR || block == Blocks.CAVE_AIR) return true;
-        if (state.getFluidState().isIn(FluidTags.WATER)) return true;
-        return state.getCollisionShape(mc.world, pos).isEmpty();
+        if (state.getFluidState().is(FluidTags.WATER)) return true;
+        return state.getCollisionShape(mc.level, pos).isEmpty();
     }
 
     private void evaluateTrialPending() {
@@ -1949,12 +1948,12 @@ public class SpawnerDetector extends Module {
                 continue;
             }
 
-            if (!mc.world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)) {
+            if (!mc.level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
                 it.remove();
                 continue;
             }
 
-            BlockEntity be = mc.world.getBlockEntity(pos);
+            BlockEntity be = mc.level.getBlockEntity(pos);
 
             if (be instanceof TrialSpawnerBlockEntity trial) {
                 classifyTrialSpawner(pos, trial);
@@ -1966,7 +1965,7 @@ public class SpawnerDetector extends Module {
 
     private void classifyTrialSpawner(BlockPos pos, TrialSpawnerBlockEntity trial) {
         if (!detectTrial.get()) return;
-        if (trial.getSpawnerState() == TrialSpawnerState.WAITING_FOR_PLAYERS) return;
+        if (trial.getState() == TrialSpawnerState.WAITING_FOR_PLAYERS) return;
 
         int chests = countContainersAround(pos);
         if (requireChests.get() && chests == 0) return;
@@ -2000,7 +1999,7 @@ public class SpawnerDetector extends Module {
     private boolean roomInFreshChunk(BlockPos center) {
         PaletteNewChunks module = ModuleManager.getModule(PaletteNewChunks.class);
         return module != null && module.isNewChunk(center.getX() >> 4, center.getZ() >> 4,
-            net.minecraft.world.World.OVERWORLD);
+            net.minecraft.world.level.Level.OVERWORLD);
     }
 
     private boolean evaluateSite(PendingSite ps) {
@@ -2016,7 +2015,7 @@ public class SpawnerDetector extends Module {
         outer:
         for (int cx = loadMinChunkX; cx <= loadMaxChunkX; cx++) {
             for (int cz = loadMinChunkZ; cz <= loadMaxChunkZ; cz++) {
-                if (!mc.world.getChunkManager().isChunkLoaded(cx, cz)) {
+                if (!mc.level.getChunkSource().hasChunk(cx, cz)) {
                     allLoaded = false;
                     break outer;
                 }
@@ -2024,10 +2023,10 @@ public class SpawnerDetector extends Module {
         }
 
         if (!allLoaded) {
-            if (!mc.world.getChunkManager().isChunkLoaded(center.getX() >> 4, center.getZ() >> 4)) {
+            if (!mc.level.getChunkSource().hasChunk(center.getX() >> 4, center.getZ() >> 4)) {
                 for (int cx = room.minX() >> 4; cx <= (room.maxX() >> 4); cx++) {
                     for (int cz = room.minZ() >> 4; cz <= (room.maxZ() >> 4); cz++) {
-                        long key = net.minecraft.util.math.ChunkPos.toLong(cx, cz);
+                        long key = net.minecraft.world.level.ChunkPos.asLong(cx, cz);
                         mossyScanned.remove(key);
                         mossyByChunk.remove(key);
                     }
@@ -2073,19 +2072,19 @@ public class SpawnerDetector extends Module {
                 return false;
             }
             int deepslateY = -1;
-            WorldChunk chunk = mc.world.getChunkManager().getWorldChunk(center.getX() >> 4, center.getZ() >> 4);
-            if (chunk.getBottomY() <= 0) {
+            LevelChunk chunk = mc.level.getChunkSource().getChunkNow(center.getX() >> 4, center.getZ() >> 4);
+            if (chunk.getMinY() <= 0) {
                 int sectionIndex = chunk.getSectionIndex(0);
-                ChunkSection[] sections = chunk.getSectionArray();
+                LevelChunkSection[] sections = chunk.getSections();
                 if (sectionIndex >= 0 && sectionIndex < sections.length) {
-                    ChunkSection section = sections[sectionIndex];
-                    if (section != null && !section.isEmpty()
-                        && section.hasAny(st -> st.isOf(Blocks.DEEPSLATE) || st.isOf(Blocks.COBBLED_DEEPSLATE))) {
+                    LevelChunkSection section = sections[sectionIndex];
+                    if (section != null && !section.hasOnlyAir()
+                        && section.maybeHas(st -> st.is(Blocks.DEEPSLATE) || st.is(Blocks.COBBLED_DEEPSLATE))) {
                         for (int y = 5; y < 16 && deepslateY < 0; y++) {
                             for (int x = 0; x < 16 && deepslateY < 0; x++) {
                                 for (int z = 0; z < 16; z++) {
                                     BlockState state = section.getBlockState(x, y, z);
-                                    if (state.isOf(Blocks.DEEPSLATE) || state.isOf(Blocks.COBBLED_DEEPSLATE)) {
+                                    if (state.is(Blocks.DEEPSLATE) || state.is(Blocks.COBBLED_DEEPSLATE)) {
                                         deepslateY = y;
                                         break;
                                     }
@@ -2182,7 +2181,7 @@ public class SpawnerDetector extends Module {
         if (mc.player == null) return false;
 
         BlockPos c = site.center;
-        double distSq = mc.player.squaredDistanceTo(c.getX() + 0.5, c.getY() + 0.5, c.getZ() + 0.5);
+        double distSq = mc.player.distanceToSqr(c.getX() + 0.5, c.getY() + 0.5, c.getZ() + 0.5);
 
         if (distSq <= 17.0 * 17.0) {
             approached.add(c);
@@ -2200,8 +2199,8 @@ public class SpawnerDetector extends Module {
         if (type == null) return false;
 
         int cx = c.getX(), cy = c.getY(), cz = c.getZ();
-        Box box = new Box(cx - 5, cy - 1, cz - 5, cx + 6, cy + 3, cz + 6);
-        int count = mc.world.getOtherEntities(null, box, e -> e.getType() == type).size();
+        AABB box = new AABB(cx - 5, cy - 1, cz - 5, cx + 6, cy + 3, cz + 6);
+        int count = mc.level.getEntities(null, box, e -> e.getType() == type).size();
 
         site.mobCount = count;
         return count >= minMobs.get();
@@ -2240,16 +2239,16 @@ public class SpawnerDetector extends Module {
 
     private LightHit computeLight(Room room) {
         int range = lightRange.get();
-        boolean inNether = mc.world.getRegistryKey() == net.minecraft.world.World.NETHER;
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        boolean inNether = mc.level.dimension() == net.minecraft.world.level.Level.NETHER;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
         for (int x = room.minX() - range; x <= room.maxX() + range; x++) {
             for (int y = room.minY() - range; y <= room.maxY() + range; y++) {
                 for (int z = room.minZ() - range; z <= room.maxZ() + range; z++) {
                     cursor.set(x, y, z);
-                    BlockState state = mc.world.getBlockState(cursor);
+                    BlockState state = mc.level.getBlockState(cursor);
                     if (isWhitelistedLight(state, cursor, inNether)) {
-                        return new LightHit(true, lightLabel(state.getBlock()), cursor.toImmutable());
+                        return new LightHit(true, lightLabel(state.getBlock()), cursor.immutable());
                     }
                 }
             }
@@ -2261,7 +2260,7 @@ public class SpawnerDetector extends Module {
     private boolean isWhitelistedLight(BlockState state, BlockPos pos, boolean inNether) {
         Block block = state.getBlock();
 
-        if (block instanceof AbstractTorchBlock) return !nearMineshaftBlock(pos);
+        if (block instanceof BaseTorchBlock) return !nearMineshaftBlock(pos);
         if (block instanceof LanternBlock) return true;
 
         if (block == Blocks.JACK_O_LANTERN || block == Blocks.REDSTONE_LAMP || block == Blocks.END_ROD
@@ -2277,12 +2276,12 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean nearMineshaftBlock(BlockPos pos) {
-        BlockPos.Mutable m = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         for (int x = pos.getX() - 3; x <= pos.getX() + 3; x++) {
             for (int y = pos.getY() - 3; y <= pos.getY() + 3; y++) {
                 for (int z = pos.getZ() - 3; z <= pos.getZ() + 3; z++) {
-                    Block block = mc.world.getBlockState(m.set(x, y, z)).getBlock();
-                    if (block instanceof AbstractRailBlock || block == Blocks.OAK_FENCE || block == Blocks.COBWEB) return true;
+                    Block block = mc.level.getBlockState(m.set(x, y, z)).getBlock();
+                    if (block instanceof BaseRailBlock || block == Blocks.OAK_FENCE || block == Blocks.COBWEB) return true;
                 }
             }
         }
@@ -2290,21 +2289,21 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean waterAdjacent(BlockPos pos) {
-        BlockPos.Mutable m = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
         int[][] dirs = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
 
         for (int[] d : dirs) {
             m.set(pos.getX() + d[0], pos.getY() + d[1], pos.getZ() + d[2]);
-            if (mc.world.getFluidState(m).isIn(FluidTags.WATER)) return true;
+            if (mc.level.getFluidState(m).is(FluidTags.WATER)) return true;
         }
 
         return false;
     }
 
     private static String lightLabel(Block block) {
-        if (block instanceof AbstractTorchBlock) return "torch";
+        if (block instanceof BaseTorchBlock) return "torch";
         if (block instanceof LanternBlock) return "lantern";
-        return Registries.BLOCK.getId(block).getPath();
+        return BuiltInRegistries.BLOCK.getKey(block).getPath();
     }
 
     private boolean computeEnderChest(Room room) {
@@ -2320,11 +2319,11 @@ public class SpawnerDetector extends Module {
 
         for (int cx = minChunkX; cx <= maxChunkX; cx++) {
             for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
-                if (!mc.world.isChunkLoaded(cx, cz)) continue;
-                WorldChunk chunk = mc.world.getChunk(cx, cz);
+                if (!mc.level.hasChunk(cx, cz)) continue;
+                LevelChunk chunk = mc.level.getChunk(cx, cz);
 
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
-                    BlockPos p = be.getPos();
+                    BlockPos p = be.getBlockPos();
                     if (p.getX() < minX || p.getX() > maxX || p.getY() < minY || p.getY() > maxY
                         || p.getZ() < minZ || p.getZ() > maxZ) continue;
                     if (test.test(be)) return true;
@@ -2358,11 +2357,11 @@ public class SpawnerDetector extends Module {
 
         for (int cx = minChunkX; cx <= maxChunkX; cx++) {
             for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
-                if (!mc.world.isChunkLoaded(cx, cz)) continue;
-                WorldChunk chunk = mc.world.getChunk(cx, cz);
+                if (!mc.level.hasChunk(cx, cz)) continue;
+                LevelChunk chunk = mc.level.getChunk(cx, cz);
 
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
-                    BlockPos p = be.getPos();
+                    BlockPos p = be.getBlockPos();
                     if (p.getX() < minX || p.getX() > maxX || p.getY() < minY || p.getY() > maxY
                         || p.getZ() < minZ || p.getZ() > maxZ) continue;
 
@@ -2388,14 +2387,14 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean collectPlayerBlockStates(Room room, int range, Set<String> types) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         boolean trialChamberNearby = false;
 
         for (int x = room.minX() - range; x <= room.maxX() + range; x++) {
             for (int y = room.minY() - range; y <= room.maxY() + range; y++) {
                 for (int z = room.minZ() - range; z <= room.maxZ() + range; z++) {
                     cursor.set(x, y, z);
-                    Block block = mc.world.getBlockState(cursor).getBlock();
+                    Block block = mc.level.getBlockState(cursor).getBlock();
                     if (block == Blocks.TRIAL_SPAWNER || block == Blocks.VAULT) trialChamberNearby = true;
                     String type = playerBlockType(block);
                     if (type != null) types.add(type);
@@ -2418,15 +2417,15 @@ public class SpawnerDetector extends Module {
     }
 
     private void collectPlayerEntities(Room room, int range, Set<String> types) {
-        Box box = new Box(
+        AABB box = new AABB(
             room.minX() - range, room.minY() - range, room.minZ() - range,
             room.maxX() + range + 1, room.maxY() + range + 1, room.maxZ() + range + 1);
 
-        for (Entity e : mc.world.getOtherEntities(null, box,
-            en -> en instanceof ArmorStandEntity || en instanceof ItemFrameEntity)) {
-            if (e instanceof GlowItemFrameEntity) types.add("glow_item_frame");
-            else if (e instanceof ItemFrameEntity) types.add("item_frame");
-            else if (e instanceof ArmorStandEntity) types.add("armor_stand");
+        for (Entity e : mc.level.getEntities(null, box,
+            en -> en instanceof ArmorStand || en instanceof ItemFrame)) {
+            if (e instanceof GlowItemFrame) types.add("glow_item_frame");
+            else if (e instanceof ItemFrame) types.add("item_frame");
+            else if (e instanceof ArmorStand) types.add("armor_stand");
         }
     }
 
@@ -2498,8 +2497,8 @@ public class SpawnerDetector extends Module {
         int minY = room.cy() - 7, maxY = room.cy() + 28;
 
         DugHoles.Params params = new DugHoles.Params(4, 4, 3, 8, 2, true, true, true, true);
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
-        DugHoles.BlockSource src = (x, y, z) -> mc.world.getBlockState(cursor.set(x, y, z));
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        DugHoles.BlockSource src = (x, y, z) -> mc.level.getBlockState(cursor.set(x, y, z));
 
         List<DugHoles.Feature> features = DugHoles.analyze(src, minX, minZ, sizeX, sizeZ, 4, minY, maxY, params);
 
@@ -2543,7 +2542,7 @@ public class SpawnerDetector extends Module {
     private record FilledShaftResult(boolean hit, int x, int minY, int maxY, int z, String block, int length) {}
 
     private FilledShaftResult computeFilledShaft(Room room) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int bestLen = 0;
         int bestX = 0, bestZ = 0, bestMinY = 0, bestMaxY = 0;
         String bestBlock = "none";
@@ -2551,11 +2550,11 @@ public class SpawnerDetector extends Module {
 
         for (int x = room.minX() - 2; x <= room.maxX() + 2; x++) {
             for (int z = room.minZ() - 2; z <= room.maxZ() + 2; z++) {
-                int maxY = mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z) - 1;
+                int maxY = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
                 int runStart = 0, runLen = 0, cobble = 0, netherrack = 0, deepslate = 0;
                 for (int y = minY; y <= maxY; y++) {
                     cursor.set(x, y, z);
-                    Block block = countedFilledBlock(mc.world.getBlockState(cursor), cursor);
+                    Block block = countedFilledBlock(mc.level.getBlockState(cursor), cursor);
                     if (block == null) {
                         if (runLen > bestLen) {
                             bestLen = runLen;
@@ -2595,8 +2594,8 @@ public class SpawnerDetector extends Module {
     private Block countedFilledBlock(BlockState state, BlockPos pos) {
         Block block = state.getBlock();
         if (block != Blocks.COBBLESTONE && block != Blocks.NETHERRACK && block != Blocks.COBBLED_DEEPSLATE) return null;
-        for (Direction dir : Direction.Type.HORIZONTAL) {
-            if (isFilledShaftWallBlock(mc.world.getBlockState(pos.offset(dir)).getBlock())) return null;
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            if (isFilledShaftWallBlock(mc.level.getBlockState(pos.relative(dir)).getBlock())) return null;
         }
         return waterOrLavaAdjacent(pos) ? null : block;
     }
@@ -2610,21 +2609,21 @@ public class SpawnerDetector extends Module {
 
     private boolean waterOrLavaAdjacent(BlockPos pos) {
         for (Direction dir : Direction.values()) {
-            BlockPos side = pos.offset(dir);
-            if (mc.world.getFluidState(side).isIn(FluidTags.WATER) || mc.world.getFluidState(side).isIn(FluidTags.LAVA)) return true;
+            BlockPos side = pos.relative(dir);
+            if (mc.level.getFluidState(side).is(FluidTags.WATER) || mc.level.getFluidState(side).is(FluidTags.LAVA)) return true;
         }
         return false;
     }
 
     private String filledBlockLabel(int cobble, int netherrack, int deepslate) {
-        if (netherrack > cobble && netherrack >= deepslate) return Registries.BLOCK.getId(Blocks.NETHERRACK).getPath();
-        if (deepslate > cobble && deepslate > netherrack) return Registries.BLOCK.getId(Blocks.COBBLED_DEEPSLATE).getPath();
-        return Registries.BLOCK.getId(Blocks.COBBLESTONE).getPath();
+        if (netherrack > cobble && netherrack >= deepslate) return BuiltInRegistries.BLOCK.getKey(Blocks.NETHERRACK).getPath();
+        if (deepslate > cobble && deepslate > netherrack) return BuiltInRegistries.BLOCK.getKey(Blocks.COBBLED_DEEPSLATE).getPath();
+        return BuiltInRegistries.BLOCK.getKey(Blocks.COBBLESTONE).getPath();
     }
 
     private int countStrayAir(Room room) {
         int count = 0;
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int k = room.k(), p = room.p(), cx = room.cx(), cy = room.cy(), cz = room.cz();
 
         boolean hasFallingBlock = false;
@@ -2632,7 +2631,7 @@ public class SpawnerDetector extends Module {
         for (int x = cx - k; x <= cx + k; x++) {
             for (int z = cz - p; z <= cz + p; z++) {
                 for (int y = cy; y <= cy + 3; y++) {
-                    Block b = mc.world.getBlockState(cursor.set(x, y, z)).getBlock();
+                    Block b = mc.level.getBlockState(cursor.set(x, y, z)).getBlock();
                     if (b == Blocks.GRAVEL || b == Blocks.SAND || b == Blocks.RED_SAND) {
                         hasFallingBlock = true;
                         break outer;
@@ -2645,21 +2644,21 @@ public class SpawnerDetector extends Module {
             for (int z = cz - p; z <= cz + p; z++) {
                 for (int y = cy; y <= cy + 3; y++) {
                     if (x == cx && y == cy && z == cz) continue;
-                    if (mc.world.getBlockState(cursor.set(x, y, z)).getBlock() == Blocks.AIR) count++;
+                    if (mc.level.getBlockState(cursor.set(x, y, z)).getBlock() == Blocks.AIR) count++;
                 }
             }
         }
 
         for (int x = cx - k; x <= cx + k; x++) {
             for (int z = cz - p; z <= cz + p; z++) {
-                if (mc.world.getBlockState(cursor.set(x, cy - 1, z)).getBlock() == Blocks.AIR) count++;
+                if (mc.level.getBlockState(cursor.set(x, cy - 1, z)).getBlock() == Blocks.AIR) count++;
             }
         }
 
         if (!hasFallingBlock) {
             for (int x = cx - k; x <= cx + k; x++) {
                 for (int z = cz - p; z <= cz + p; z++) {
-                    if (mc.world.getBlockState(cursor.set(x, cy + 4, z)).getBlock() == Blocks.AIR) count++;
+                    if (mc.level.getBlockState(cursor.set(x, cy + 4, z)).getBlock() == Blocks.AIR) count++;
                 }
             }
         }
@@ -2678,16 +2677,16 @@ public class SpawnerDetector extends Module {
 
         for (int cx = minChunkX; cx <= maxChunkX; cx++) {
             for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
-                if (!mc.world.isChunkLoaded(cx, cz)) continue;
-                WorldChunk chunk = mc.world.getChunk(cx, cz);
+                if (!mc.level.hasChunk(cx, cz)) continue;
+                LevelChunk chunk = mc.level.getChunk(cx, cz);
 
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
-                    BlockPos p = be.getPos();
+                    BlockPos p = be.getBlockPos();
                     if (p.getX() < minX || p.getX() > maxX || p.getY() < minY || p.getY() > maxY
                         || p.getZ() < minZ || p.getZ() > maxZ) continue;
 
                     if (be instanceof ChestBlockEntity || be instanceof BarrelBlockEntity || be instanceof ShulkerBoxBlockEntity) {
-                        result.add(p.toImmutable());
+                        result.add(p.immutable());
                     }
                 }
             }
@@ -2698,13 +2697,13 @@ public class SpawnerDetector extends Module {
 
     private boolean hasMisplacedContainer(Room room, boolean trialChamberNearby) {
         int cx = room.cx(), cy = room.cy(), cz = room.cz(), k = room.k(), p = room.p();
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int plainChests = 0;
 
         for (int x = cx - k; x <= cx + k; x++) {
             for (int z = cz - p; z <= cz + p; z++) {
                 for (int y = cy; y <= cy + 3; y++) {
-                    Block b = mc.world.getBlockState(cursor.set(x, y, z)).getBlock();
+                    Block b = mc.level.getBlockState(cursor.set(x, y, z)).getBlock();
                     if (trialChamberNearby && b == Blocks.BARREL) continue;
                     boolean isChest = b == Blocks.CHEST;
                     boolean isOtherContainer = b == Blocks.TRAPPED_CHEST || b == Blocks.BARREL || b instanceof ShulkerBoxBlock;
@@ -2735,28 +2734,28 @@ public class SpawnerDetector extends Module {
 
         for (int cx = minChunkX; cx <= maxChunkX; cx++) {
             for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
-                if (!mc.world.isChunkLoaded(cx, cz)) continue;
+                if (!mc.level.hasChunk(cx, cz)) continue;
 
-                WorldChunk chunk = mc.world.getChunk(cx, cz);
+                LevelChunk chunk = mc.level.getChunk(cx, cz);
 
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
-                    if (be.getPos().getSquaredDistance(pos) > rangeSq) continue;
+                    if (be.getBlockPos().distSqr(pos) > rangeSq) continue;
 
                     if (be instanceof ChestBlockEntity || be instanceof BarrelBlockEntity
                         || be instanceof ShulkerBoxBlockEntity
-                        || wanted.contains(be.getCachedState().getBlock())) {
+                        || wanted.contains(be.getBlockState().getBlock())) {
                         count++;
                     }
                 }
             }
         }
 
-        Box box = new Box(
+        AABB box = new AABB(
             pos.getX() - range, pos.getY() - range, pos.getZ() - range,
             pos.getX() + range, pos.getY() + range, pos.getZ() + range);
 
-        count += mc.world.getEntitiesByClass(ChestMinecartEntity.class, box, e -> true).size();
-        count += mc.world.getEntitiesByClass(HopperMinecartEntity.class, box, e -> true).size();
+        count += mc.level.getEntitiesOfClass(MinecartChest.class, box, e -> true).size();
+        count += mc.level.getEntitiesOfClass(MinecartHopper.class, box, e -> true).size();
 
         return count;
     }
@@ -2821,7 +2820,7 @@ public class SpawnerDetector extends Module {
     private double effectiveLabelScale(double distance) {
         double base = Math.max(labelScale.get(), LABEL_SCALE_FLOOR);
         if (!dynamicScale.get()) return base;
-        double t = MathHelper.clamp(distance / Math.max(1.0, renderDistance.get()), 0.0, 1.0);
+        double t = Mth.clamp(distance / Math.max(1.0, renderDistance.get()), 0.0, 1.0);
         double top = Math.max(base, dynamicMaxScale.get());
         return base + (top - base) * t;
     }
@@ -2881,13 +2880,13 @@ public class SpawnerDetector extends Module {
         event.renderer.line(maxX, minY, minZ, minX, minY, maxZ, color);
     }
 
-    private void drawTwoLineLabel(DrawContext ctx, String line1, String line2, Color stripe, float factor) {
-        var tr = mc.textRenderer;
-        int w1 = tr.getWidth(line1);
-        int w2raw = line2 != null ? tr.getWidth(line2) : 0;
+    private void drawTwoLineLabel(GuiGraphics ctx, String line1, String line2, Color stripe, float factor) {
+        var tr = mc.font;
+        int w1 = tr.width(line1);
+        int w2raw = line2 != null ? tr.width(line2) : 0;
         int w2 = line2 != null ? (int) Math.ceil(w2raw * LABEL_LINE2_SCALE) : 0;
         int textWidth = Math.max(w1, w2);
-        int fh = tr.fontHeight;
+        int fh = tr.lineHeight;
         int line2h = line2 != null ? (int) Math.ceil(fh * LABEL_LINE2_SCALE) : 0;
 
         int innerW = textWidth + LABEL_MARGIN * 2 + LABEL_STRIPE_WIDTH;
@@ -2904,21 +2903,21 @@ public class SpawnerDetector extends Module {
 
         int textX = left + LABEL_STRIPE_WIDTH + LABEL_MARGIN;
         int textY = top + LABEL_MARGIN - 1;
-        ctx.drawText(tr, line1, textX, textY, new Color(255, 255, 255, (int) (255 * factor)).getPacked(), true);
+        ctx.drawString(tr, line1, textX, textY, new Color(255, 255, 255, (int) (255 * factor)).getPacked(), true);
 
         if (line2 != null) {
-            ctx.getMatrices().pushMatrix();
-            ctx.getMatrices().translate(textX, textY + fh + 1);
-            ctx.getMatrices().scale(LABEL_LINE2_SCALE, LABEL_LINE2_SCALE);
-            ctx.drawText(tr, line2, 0, 0, new Color(200, 200, 200, (int) (235 * factor)).getPacked(), true);
-            ctx.getMatrices().popMatrix();
+            ctx.pose().pushMatrix();
+            ctx.pose().translate(textX, textY + fh + 1);
+            ctx.pose().scale(LABEL_LINE2_SCALE, LABEL_LINE2_SCALE);
+            ctx.drawString(tr, line2, 0, 0, new Color(200, 200, 200, (int) (235 * factor)).getPacked(), true);
+            ctx.pose().popMatrix();
         }
     }
 
-    private static final Identifier HEAD_ZOMBIE = Identifier.of("minecraft", "textures/entity/zombie/zombie.png");
-    private static final Identifier HEAD_SKELETON = Identifier.of("minecraft", "textures/entity/skeleton/skeleton.png");
-    private static final Identifier HEAD_SPIDER = Identifier.of("minecraft", "textures/entity/spider/spider.png");
-    private static final Identifier HEAD_CAVE_SPIDER = Identifier.of("minecraft", "textures/entity/spider/cave_spider.png");
+    private static final Identifier HEAD_ZOMBIE = Identifier.fromNamespaceAndPath("minecraft", "textures/entity/zombie/zombie.png");
+    private static final Identifier HEAD_SKELETON = Identifier.fromNamespaceAndPath("minecraft", "textures/entity/skeleton/skeleton.png");
+    private static final Identifier HEAD_SPIDER = Identifier.fromNamespaceAndPath("minecraft", "textures/entity/spider/spider.png");
+    private static final Identifier HEAD_CAVE_SPIDER = Identifier.fromNamespaceAndPath("minecraft", "textures/entity/spider/cave_spider.png");
 
     private record MobHeadIcon(Identifier texture, int u, int v, int texWidth, int texHeight, boolean hat) {}
 
@@ -2933,14 +2932,14 @@ public class SpawnerDetector extends Module {
         };
     }
 
-    private void drawTwoLineLabel(DrawContext ctx, MobHeadIcon icon, String line1Suffix, String line2, Color stripe, float factor) {
-        var tr = mc.textRenderer;
-        int fh = tr.fontHeight;
+    private void drawTwoLineLabel(GuiGraphics ctx, MobHeadIcon icon, String line1Suffix, String line2, Color stripe, float factor) {
+        var tr = mc.font;
+        int fh = tr.lineHeight;
         int iconSize = fh;
         int iconGap = 2;
-        int suffixWidth = tr.getWidth(line1Suffix);
+        int suffixWidth = tr.width(line1Suffix);
         int w1 = iconSize + iconGap + suffixWidth;
-        int w2raw = line2 != null ? tr.getWidth(line2) : 0;
+        int w2raw = line2 != null ? tr.width(line2) : 0;
         int w2 = line2 != null ? (int) Math.ceil(w2raw * LABEL_LINE2_SCALE) : 0;
         int textWidth = Math.max(w1, w2);
         int line2h = line2 != null ? (int) Math.ceil(fh * LABEL_LINE2_SCALE) : 0;
@@ -2963,53 +2962,53 @@ public class SpawnerDetector extends Module {
         int iconY = top + LABEL_MARGIN - 1;
         int tint = new Color(255, 255, 255, alpha).getPacked();
 
-        ctx.drawTexture(RenderPipelines.GUI_TEXTURED, icon.texture(), iconX, iconY, icon.u(), icon.v(),
+        ctx.blit(RenderPipelines.GUI_TEXTURED, icon.texture(), iconX, iconY, icon.u(), icon.v(),
             iconSize, iconSize, 8, 8, icon.texWidth(), icon.texHeight(), tint);
         if (icon.hat()) {
-            ctx.drawTexture(RenderPipelines.GUI_TEXTURED, icon.texture(), iconX, iconY, 40, 8,
+            ctx.blit(RenderPipelines.GUI_TEXTURED, icon.texture(), iconX, iconY, 40, 8,
                 iconSize, iconSize, 8, 8, icon.texWidth(), icon.texHeight(), tint);
         }
 
         int textX = iconX + iconSize + iconGap;
         int textY = iconY;
-        ctx.drawText(tr, line1Suffix, textX, textY, new Color(255, 255, 255, alpha).getPacked(), true);
+        ctx.drawString(tr, line1Suffix, textX, textY, new Color(255, 255, 255, alpha).getPacked(), true);
 
         if (line2 != null) {
-            ctx.getMatrices().pushMatrix();
-            ctx.getMatrices().translate(iconX, textY + fh + 1);
-            ctx.getMatrices().scale(LABEL_LINE2_SCALE, LABEL_LINE2_SCALE);
-            ctx.drawText(tr, line2, 0, 0, new Color(200, 200, 200, (int) (235 * factor)).getPacked(), true);
-            ctx.getMatrices().popMatrix();
+            ctx.pose().pushMatrix();
+            ctx.pose().translate(iconX, textY + fh + 1);
+            ctx.pose().scale(LABEL_LINE2_SCALE, LABEL_LINE2_SCALE);
+            ctx.drawString(tr, line2, 0, 0, new Color(200, 200, 200, (int) (235 * factor)).getPacked(), true);
+            ctx.pose().popMatrix();
         }
     }
 
-    private void drawSimpleLabel(DrawContext ctx, String text, Color textColor, float factor) {
-        var tr = mc.textRenderer;
-        int width = tr.getWidth(text);
+    private void drawSimpleLabel(GuiGraphics ctx, String text, Color textColor, float factor) {
+        var tr = mc.font;
+        int width = tr.width(text);
         int left = -width / 2 - LABEL_MARGIN;
         int right = width / 2 + LABEL_MARGIN;
         int top = -2;
-        int bottom = top + tr.fontHeight + LABEL_MARGIN * 2 - 1;
+        int bottom = top + tr.lineHeight + LABEL_MARGIN * 2 - 1;
 
         ctx.fill(left, top, right, bottom, new Color(0, 0, 0, (int) (LABEL_BG_ALPHA * factor)).getPacked());
-        ctx.drawText(tr, text, -width / 2, top + LABEL_MARGIN - 1,
+        ctx.drawString(tr, text, -width / 2, top + LABEL_MARGIN - 1,
             new Color(textColor.r, textColor.g, textColor.b, (int) (255 * factor)).getPacked(), true);
     }
 
     @EventHandler
     private void onRender(Render3DEvent event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         if (trialFound.isEmpty() && sites.isEmpty() && !detectShipwrecks.get()) return;
 
         double maxDistance = renderDistance.get();
         double maxDistanceSq = maxDistance * maxDistance;
-        Vec3d eye = mc.player.getEyePos();
+        Vec3 eye = mc.player.getEyePosition();
 
         for (Map.Entry<BlockPos, Detection> entry : trialFound.entrySet()) {
             BlockPos pos = entry.getKey();
             Detection detection = entry.getValue();
 
-            double distanceSq = eye.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+            double distanceSq = eye.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
 
             detection.animation.setVisible(distanceSq <= maxDistanceSq);
 
@@ -3048,7 +3047,7 @@ public class SpawnerDetector extends Module {
 
             if (looted && lootedStyle.get() == LootedStyle.HIDE) continue;
 
-            double distanceSq = eye.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+            double distanceSq = eye.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
 
             site.animation.setVisible(distanceSq <= maxDistanceSq);
 
@@ -3080,24 +3079,24 @@ public class SpawnerDetector extends Module {
 
     @EventHandler
     private void onRender2D(meteordevelopment.meteorclient.events.render.Render2DEvent event) {
-        if (!showLabel.get() || mc.player == null || mc.world == null) return;
+        if (!showLabel.get() || mc.player == null || mc.level == null) return;
         if (trialFound.isEmpty() && sites.isEmpty() && !detectShipwrecks.get()) return;
 
         double maxDistance = renderDistance.get();
         double maxDistanceSq = maxDistance * maxDistance;
-        Vec3d eye = mc.player.getEyePos();
+        Vec3 eye = mc.player.getEyePosition();
 
         for (Map.Entry<BlockPos, Detection> entry : trialFound.entrySet()) {
             BlockPos pos = entry.getKey();
             Detection detection = entry.getValue();
 
-            if (eye.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > maxDistanceSq) continue;
+            if (eye.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > maxDistanceSq) continue;
 
             float factor = detection.animation.factor();
             if (factor <= 0.0f) continue;
 
             org.joml.Vector3d screen = new org.joml.Vector3d(pos.getX() + 0.5, pos.getY() + 1.4, pos.getZ() + 0.5);
-            if (!NametagUtils.to2D(screen, effectiveLabelScale(Math.sqrt(eye.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5))))) continue;
+            if (!NametagUtils.to2D(screen, effectiveLabelScale(Math.sqrt(eye.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5))))) continue;
 
             String line2 = detection.category.label;
             SettingColor base = colorOf(detection.category);
@@ -3132,13 +3131,13 @@ public class SpawnerDetector extends Module {
             if (looted && lootedStyle.get() == LootedStyle.HIDE) continue;
             if (looted && lootedStyle.get() == LootedStyle.CROSS) continue;
 
-            if (eye.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > maxDistanceSq) continue;
+            if (eye.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > maxDistanceSq) continue;
 
             float factor = site.animation.factor();
             if (factor <= 0.0f) continue;
 
             org.joml.Vector3d screen = new org.joml.Vector3d(pos.getX() + 0.5, pos.getY() + 1.4, pos.getZ() + 0.5);
-            if (!NametagUtils.to2D(screen, effectiveLabelScale(Math.sqrt(eye.squaredDistanceTo(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5))))) continue;
+            if (!NametagUtils.to2D(screen, effectiveLabelScale(Math.sqrt(eye.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5))))) continue;
 
             NametagUtils.begin(screen, event.drawContext);
 
@@ -3198,15 +3197,15 @@ public class SpawnerDetector extends Module {
         return factor;
     }
 
-    private void renderShipwrecks(Render3DEvent event, Map<Long, String> outcomes, Vec3d eye, double maxDistance, double maxDistanceSq) {
-        if (mc.world.getRegistryKey() != net.minecraft.world.World.OVERWORLD) return;
+    private void renderShipwrecks(Render3DEvent event, Map<Long, String> outcomes, Vec3 eye, double maxDistance, double maxDistanceSq) {
+        if (mc.level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return;
         for (ShipwreckSite wreck : ShipwreckDetector.foundSites()) {
             ShipwreckSite.Bounds bounds = wreck.bounds();
             if (bounds == null || !shipwreckInOldChunk(wreck)) continue;
             int present = shipwreckPresentChests(wreck);
             boolean looted = present > 0 && shipwreckLootedChests(wreck, outcomes) == present;
             if (looted && lootedStyle.get() == LootedStyle.HIDE) continue;
-            double distanceSq = eye.squaredDistanceTo((bounds.minX() + bounds.maxX() + 1.0) / 2,
+            double distanceSq = eye.distanceToSqr((bounds.minX() + bounds.maxX() + 1.0) / 2,
                 (bounds.minY() + bounds.maxY() + 1.0) / 2, (bounds.minZ() + bounds.maxZ() + 1.0) / 2);
             float factor = shipwreckRenderFactor(wreck, distanceSq, maxDistance, maxDistanceSq);
             if (factor <= 0.0f) continue;
@@ -3236,14 +3235,14 @@ public class SpawnerDetector extends Module {
         if (module == null) return true;
         for (ShipwreckSite.Chest chest : wreck.chests()) {
             if (chest.status() == ShipwreckSite.ChestStatus.PRESENT
-                && module.isInverseNewChunk(chest.pos().getX() >> 4, chest.pos().getZ() >> 4, net.minecraft.world.World.OVERWORLD)) return true;
+                && module.isInverseNewChunk(chest.pos().getX() >> 4, chest.pos().getZ() >> 4, net.minecraft.world.level.Level.OVERWORLD)) return true;
         }
         return false;
     }
 
     private void renderShipwreckLabels(meteordevelopment.meteorclient.events.render.Render2DEvent event,
-                                      Map<Long, String> outcomes, Vec3d eye, double maxDistance, double maxDistanceSq) {
-        if (mc.world.getRegistryKey() != net.minecraft.world.World.OVERWORLD) return;
+                                      Map<Long, String> outcomes, Vec3 eye, double maxDistance, double maxDistanceSq) {
+        if (mc.level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return;
         for (ShipwreckSite wreck : ShipwreckDetector.foundSites()) {
             ShipwreckSite.Bounds bounds = wreck.bounds();
             if (bounds == null || !shipwreckInOldChunk(wreck)) continue;
@@ -3251,7 +3250,7 @@ public class SpawnerDetector extends Module {
             boolean complete = present > 0 && looted == present;
             if (complete && lootedStyle.get() == LootedStyle.HIDE) continue;
             double x = (bounds.minX() + bounds.maxX() + 1.0) / 2, z = (bounds.minZ() + bounds.maxZ() + 1.0) / 2;
-            double distanceSq = eye.squaredDistanceTo(x, (bounds.minY() + bounds.maxY() + 1.0) / 2, z);
+            double distanceSq = eye.distanceToSqr(x, (bounds.minY() + bounds.maxY() + 1.0) / 2, z);
             if (distanceSq > maxDistanceSq) continue;
             float factor = shipwreckRenderFactor(wreck, distanceSq, maxDistance, maxDistanceSq);
             if (factor <= 0.0f) continue;
@@ -3376,7 +3375,7 @@ public class SpawnerDetector extends Module {
         visitedEntries.clear();
         saveVisited();
         info("Visited dungeons cleared (%d)", n);
-        autoLog("CLEAR", mc.player != null ? mc.player.getBlockPos() : BlockPos.ORIGIN, "visited list cleared n=" + n);
+        autoLog("CLEAR", mc.player != null ? mc.player.blockPosition() : BlockPos.ZERO, "visited list cleared n=" + n);
     }
 
     private boolean isVisited(BlockPos pos) {
@@ -3400,7 +3399,7 @@ public class SpawnerDetector extends Module {
             && (next == AutoState.WATER_JUMP || next == AutoState.CLIMB || next == AutoState.OBSIDIAN_PLATFORM
                 || next == AutoState.TAKEOFF || next == AutoState.TAKEOFF_SPOT || next == AutoState.SHAFT_ALIGN || next == AutoState.SHAFT_FLY
                 || next == AutoState.TUNNEL || next == AutoState.ROOM_CLIMB)) {
-            next = mc.player.isTouchingWater() ? AutoState.SWIM_UP : AutoState.ASCEND;
+            next = mc.player.isInWater() ? AutoState.SWIM_UP : AutoState.ASCEND;
         }
         if (state == AutoState.EXIT && next != AutoState.EXIT) restoreExitReturnSettings();
         if (state == AutoState.TUNNEL && next != AutoState.TUNNEL) restoreTunnelSettings();
@@ -3444,19 +3443,19 @@ public class SpawnerDetector extends Module {
     }
 
     private void releaseAllAutoKeys() {
-        Utils.setPressed(mc.options.forwardKey, false);
-        Utils.setPressed(mc.options.backKey, false);
-        Utils.setPressed(mc.options.leftKey, false);
-        Utils.setPressed(mc.options.rightKey, false);
-        Utils.setPressed(mc.options.sneakKey, false);
-        Utils.setPressed(mc.options.jumpKey, false);
-        Utils.setPressed(mc.options.attackKey, false);
-        Utils.setPressed(mc.options.sprintKey, false);
+        Utils.setPressed(mc.options.keyUp, false);
+        Utils.setPressed(mc.options.keyDown, false);
+        Utils.setPressed(mc.options.keyLeft, false);
+        Utils.setPressed(mc.options.keyRight, false);
+        Utils.setPressed(mc.options.keyShift, false);
+        Utils.setPressed(mc.options.keyJump, false);
+        Utils.setPressed(mc.options.keyAttack, false);
+        Utils.setPressed(mc.options.keySprint, false);
         BaritoneHelper.clearInputs();
     }
 
     private boolean waitingForElytra(String stateLabel) {
-        if (mc.player.getEquippedStack(EquipmentSlot.CHEST).getItem() == Items.ELYTRA) {
+        if (mc.player.getItemBySlot(EquipmentSlot.CHEST).getItem() == Items.ELYTRA) {
             autoElytraWaitLogged = false;
             return false;
         }
@@ -3468,8 +3467,8 @@ public class SpawnerDetector extends Module {
             autoLog(stateLabel, autoSite.center, "waiting for elytra");
             autoElytraWaitLogged = true;
         }
-        if (mc.player.isTouchingWater()) {
-            Utils.setPressed(mc.options.jumpKey, true);
+        if (mc.player.isInWater()) {
+            Utils.setPressed(mc.options.keyJump, true);
         } else {
             releaseAllAutoKeys();
         }
@@ -3486,42 +3485,42 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean hasBlockAbove(int x, int y, int z, int count) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int dy = 1; dy <= count; dy++) {
             cursor.set(x, y + dy, z);
-            if (!isOpenState(mc.world.getBlockState(cursor), cursor)) return true;
+            if (!isOpenState(mc.level.getBlockState(cursor), cursor)) return true;
         }
         return false;
     }
 
     private boolean isSurfaceSkippable(BlockState state, BlockPos pos) {
         if (isOpenState(state, pos)) return true;
-        return state.isIn(BlockTags.LEAVES) || state.isIn(BlockTags.LOGS);
+        return state.is(BlockTags.LEAVES) || state.is(BlockTags.LOGS);
     }
 
-    private boolean hasTwentyDryOpenBelow(int x, int y, int z, BlockPos.Mutable cursor) {
+    private boolean hasTwentyDryOpenBelow(int x, int y, int z, BlockPos.MutableBlockPos cursor) {
         for (int dy = 1; dy <= 20; dy++) {
             cursor.set(x, y - dy, z);
-            BlockState state = mc.world.getBlockState(cursor);
+            BlockState state = mc.level.getBlockState(cursor);
             if (!isOpenState(state, cursor) || !state.getFluidState().isEmpty()) return false;
         }
         return true;
     }
 
-    private int descendPastFloatingBlocks(BlockPos siteCenter, int x, int z, int y, int minY, boolean skipWater, BlockPos.Mutable cursor) {
+    private int descendPastFloatingBlocks(BlockPos siteCenter, int x, int z, int y, int minY, boolean skipWater, BlockPos.MutableBlockPos cursor) {
         while (y > minY) {
             cursor.set(x, y, z);
-            BlockState state = mc.world.getBlockState(cursor);
-            if ((!state.getFluidState().isIn(FluidTags.WATER) || skipWater) && isSurfaceSkippable(state, cursor)) {
+            BlockState state = mc.level.getBlockState(cursor);
+            if ((!state.getFluidState().is(FluidTags.WATER) || skipWater) && isSurfaceSkippable(state, cursor)) {
                 y--;
                 continue;
             }
             if (!hasTwentyDryOpenBelow(x, y, z, cursor)) break;
             boolean supported = true;
             for (int dy = 1; dy <= 2 && supported; dy++) {
-                for (Direction dir : Direction.Type.HORIZONTAL) {
-                    cursor.set(x + dir.getOffsetX(), y - dy, z + dir.getOffsetZ());
-                    BlockState belowNeighbor = mc.world.getBlockState(cursor);
+                for (Direction dir : Direction.Plane.HORIZONTAL) {
+                    cursor.set(x + dir.getStepX(), y - dy, z + dir.getStepZ());
+                    BlockState belowNeighbor = mc.level.getBlockState(cursor);
                     if (isOpenState(belowNeighbor, cursor) && belowNeighbor.getFluidState().isEmpty()) {
                         supported = false;
                         break;
@@ -3542,13 +3541,13 @@ public class SpawnerDetector extends Module {
         return y;
     }
 
-    private int descendPastFloatingBlockTop(BlockPos siteCenter, int x, int z, int y, int minY, BlockPos.Mutable cursor) {
+    private int descendPastFloatingBlockTop(BlockPos siteCenter, int x, int z, int y, int minY, BlockPos.MutableBlockPos cursor) {
         while (y > minY && hasTwentyDryOpenBelow(x, y, z, cursor)) {
             boolean supported = true;
             for (int dy = 1; dy <= 2 && supported; dy++) {
-                for (Direction dir : Direction.Type.HORIZONTAL) {
-                    cursor.set(x + dir.getOffsetX(), y - dy, z + dir.getOffsetZ());
-                    BlockState belowNeighbor = mc.world.getBlockState(cursor);
+                for (Direction dir : Direction.Plane.HORIZONTAL) {
+                    cursor.set(x + dir.getStepX(), y - dy, z + dir.getStepZ());
+                    BlockState belowNeighbor = mc.level.getBlockState(cursor);
                     if (isOpenState(belowNeighbor, cursor) && belowNeighbor.getFluidState().isEmpty()) {
                         supported = false;
                         break;
@@ -3567,7 +3566,7 @@ public class SpawnerDetector extends Module {
             y--;
             while (y > minY) {
                 cursor.set(x, y, z);
-                BlockState state = mc.world.getBlockState(cursor);
+                BlockState state = mc.level.getBlockState(cursor);
                 if (!isOpenState(state, cursor) || !state.getFluidState().isEmpty()) break;
                 y--;
             }
@@ -3576,31 +3575,31 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean isLava(BlockState state) {
-        return state.getFluidState().isIn(FluidTags.LAVA);
+        return state.getFluidState().is(FluidTags.LAVA);
     }
 
     private boolean isLavaNearShaft(BlockPos below, BlockPos feet) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int[][] neighbors = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
         for (int[] n : neighbors) {
             cursor.set(below.getX() + n[0], below.getY(), below.getZ() + n[1]);
-            if (isLava(mc.world.getBlockState(cursor))) return true;
+            if (isLava(mc.level.getBlockState(cursor))) return true;
         }
 
         for (int[] n : neighbors) {
             if (n[0] == 0 && n[1] == 0) continue;
             cursor.set(feet.getX() + n[0], feet.getY(), feet.getZ() + n[1]);
-            if (isLava(mc.world.getBlockState(cursor))) return true;
+            if (isLava(mc.level.getBlockState(cursor))) return true;
         }
 
         return false;
     }
 
     private boolean columnHasWater(int x, int z, int fromY, int toY) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int y = fromY; y <= toY; y++) {
-            if (mc.world.getFluidState(cursor.set(x, y, z)).isIn(FluidTags.WATER)) return true;
+            if (mc.level.getFluidState(cursor.set(x, y, z)).is(FluidTags.WATER)) return true;
         }
         return false;
     }
@@ -3623,47 +3622,47 @@ public class SpawnerDetector extends Module {
     }
 
     private ColumnEval evaluateColumnResult(BlockPos siteCenter, Room room, int x, int z, int maxFallAllowed, boolean ignoreCobweb) {
-        if (!mc.world.getChunkManager().isChunkLoaded(x >> 4, z >> 4)) return new ColumnEval(null, "chunk not loaded");
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        if (!mc.level.getChunkSource().hasChunk(x >> 4, z >> 4)) return new ColumnEval(null, "chunk not loaded");
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
-        BlockState floorState = mc.world.getBlockState(cursor.set(x, room.cy() - 1, z));
+        BlockState floorState = mc.level.getBlockState(cursor.set(x, room.cy() - 1, z));
         if (isOpenState(floorState, cursor)) {
             int fy = room.cy() - 1;
             BlockState s = floorState;
-            while (isOpenState(s, cursor) && fy > mc.world.getBottomY()) {
+            while (isOpenState(s, cursor) && fy > mc.level.getMinY()) {
                 fy--;
-                s = mc.world.getBlockState(cursor.set(x, fy, z));
+                s = mc.level.getBlockState(cursor.set(x, fy, z));
             }
             if (isLava(s)) return new ColumnEval(null, "lava");
         }
 
-        int topY = mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z) - 1;
+        int topY = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
         topY = descendPastFloatingBlocks(siteCenter, x, z, topY, room.cy() + 4, false, cursor);
-        BlockState topState = mc.world.getBlockState(cursor.set(x, topY, z));
+        BlockState topState = mc.level.getBlockState(cursor.set(x, topY, z));
 
         int startY, exitY;
         boolean water;
 
-        if (topState.getFluidState().isIn(FluidTags.WATER)) {
+        if (topState.getFluidState().is(FluidTags.WATER)) {
             int waterTop = topY;
             int y = topY;
             while (y > room.cy() + 4) {
-                BlockState s = mc.world.getBlockState(cursor.set(x, y - 1, z));
-                if (!s.getFluidState().isIn(FluidTags.WATER) && !s.isAir()) break;
+                BlockState s = mc.level.getBlockState(cursor.set(x, y - 1, z));
+                if (!s.getFluidState().is(FluidTags.WATER) && !s.isAir()) break;
                 y--;
             }
             int fond = y - 1;
-            if (isLava(mc.world.getBlockState(cursor.set(x, fond, z)))) return new ColumnEval(null, "lava");
+            if (isLava(mc.level.getBlockState(cursor.set(x, fond, z)))) return new ColumnEval(null, "lava");
             startY = fond + 1;
             exitY = waterTop + 1;
             water = true;
             if (startY < room.cy() + 4) return new ColumnEval(null, "too low start");
             if (startY == room.cy() + 4
-                && (isLava(mc.world.getBlockState(cursor.set(x, startY, z)))
-                    || isLava(mc.world.getBlockState(cursor.set(x + 1, startY, z)))
-                    || isLava(mc.world.getBlockState(cursor.set(x - 1, startY, z)))
-                    || isLava(mc.world.getBlockState(cursor.set(x, startY, z + 1)))
-                    || isLava(mc.world.getBlockState(cursor.set(x, startY, z - 1))))) {
+                && (isLava(mc.level.getBlockState(cursor.set(x, startY, z)))
+                    || isLava(mc.level.getBlockState(cursor.set(x + 1, startY, z)))
+                    || isLava(mc.level.getBlockState(cursor.set(x - 1, startY, z)))
+                    || isLava(mc.level.getBlockState(cursor.set(x, startY, z + 1)))
+                    || isLava(mc.level.getBlockState(cursor.set(x, startY, z - 1))))) {
                 return new ColumnEval(null, "lava");
             }
         } else {
@@ -3681,12 +3680,12 @@ public class SpawnerDetector extends Module {
         for (int y = startY - 1; y >= room.cy() + 4; y--) {
             for (int[] n : neighbors) {
                 cursor.set(x + n[0], y, z + n[1]);
-                if (isLava(mc.world.getBlockState(cursor))) return new ColumnEval(null, "lava");
+                if (isLava(mc.level.getBlockState(cursor))) return new ColumnEval(null, "lava");
             }
 
-            BlockState center = mc.world.getBlockState(cursor.set(x, y, z));
+            BlockState center = mc.level.getBlockState(cursor.set(x, y, z));
             if (!ignoreCobweb && center.getBlock() == Blocks.COBWEB) return new ColumnEval(null, "cobweb");
-            boolean isFluidWater = center.getFluidState().isIn(FluidTags.WATER);
+            boolean isFluidWater = center.getFluidState().is(FluidTags.WATER);
 
             if (isFluidWater) {
                 waterCells++;
@@ -3704,7 +3703,7 @@ public class SpawnerDetector extends Module {
         boolean skyBlocked = false;
         for (int dy = 1; dy <= SKY_CHECK_HEIGHT; dy++) {
             cursor.set(x, exitY + dy, z);
-            if (!isOpenState(mc.world.getBlockState(cursor), cursor)) {
+            if (!isOpenState(mc.level.getBlockState(cursor), cursor)) {
                 skyBlocked = true;
                 break;
             }
@@ -3726,7 +3725,7 @@ public class SpawnerDetector extends Module {
     }
 
     private RimResult computeRim(int x, int z, int startY) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         BlockPos rim = null;
         int rimFeet = Integer.MAX_VALUE;
         int topFeet = Integer.MIN_VALUE;
@@ -3735,23 +3734,23 @@ public class SpawnerDetector extends Module {
 
         for (int[] n : rimNeighbors) {
             int nx = x + n[0], nz = z + n[1];
-            if (!mc.world.getChunkManager().isChunkLoaded(nx >> 4, nz >> 4)) continue;
-            int g = descendPastFloatingBlocks(null, nx, nz, mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING, nx, nz) - 1, mc.world.getBottomY(), true, cursor);
-            BlockState gState = mc.world.getBlockState(cursor.set(nx, g, nz));
+            if (!mc.level.getChunkSource().hasChunk(nx >> 4, nz >> 4)) continue;
+            int g = descendPastFloatingBlocks(null, nx, nz, mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, nx, nz) - 1, mc.level.getMinY(), true, cursor);
+            BlockState gState = mc.level.getBlockState(cursor.set(nx, g, nz));
             int feet = g + 1;
 
             if (feet < startY + 2) continue;
             if (isOpenState(gState, cursor) || !gState.getFluidState().isEmpty()) continue;
             topFeet = Math.max(topFeet, feet);
 
-            BlockState feetState = mc.world.getBlockState(cursor.set(nx, feet, nz));
+            BlockState feetState = mc.level.getBlockState(cursor.set(nx, feet, nz));
             if (!isOpenState(feetState, cursor) || !feetState.getFluidState().isEmpty()) continue;
-            BlockState headState = mc.world.getBlockState(cursor.set(nx, feet + 1, nz));
+            BlockState headState = mc.level.getBlockState(cursor.set(nx, feet + 1, nz));
             if (!isOpenState(headState, cursor) || !headState.getFluidState().isEmpty()) continue;
 
             boolean bridgeClear = true;
             for (int y = startY; y <= feet + 1; y++) {
-                BlockState bs = mc.world.getBlockState(cursor.set(x, y, z));
+                BlockState bs = mc.level.getBlockState(cursor.set(x, y, z));
                 if (!isOpenState(bs, cursor) || !bs.getFluidState().isEmpty()) { bridgeClear = false; break; }
             }
             if (!bridgeClear) continue;
@@ -3770,16 +3769,16 @@ public class SpawnerDetector extends Module {
     }
 
     private BlockPos probeLandingSpot(int x, int z, int holeTopY) {
-        if (!mc.world.getChunkManager().isChunkLoaded(x >> 4, z >> 4)) return null;
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        if (!mc.level.getChunkSource().hasChunk(x >> 4, z >> 4)) return null;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
-        int y = mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z) - 1;
-        BlockState state = mc.world.getBlockState(cursor.set(x, y, z));
+        int y = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
+        BlockState state = mc.level.getBlockState(cursor.set(x, y, z));
         int steps = 0;
-        while (steps < 12 && isSurfaceSkippable(state, cursor) && y > mc.world.getBottomY()) {
+        while (steps < 12 && isSurfaceSkippable(state, cursor) && y > mc.level.getMinY()) {
             y--;
             steps++;
-            state = mc.world.getBlockState(cursor.set(x, y, z));
+            state = mc.level.getBlockState(cursor.set(x, y, z));
         }
         if (isLava(state) || isSurfaceSkippable(state, cursor)) return null;
 
@@ -3789,10 +3788,10 @@ public class SpawnerDetector extends Module {
 
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
-                if (!mc.world.getChunkManager().isChunkLoaded((x + dx) >> 4, (z + dz) >> 4)) return null;
+                if (!mc.level.getChunkSource().hasChunk((x + dx) >> 4, (z + dz) >> 4)) return null;
                 for (int dy = 1; dy <= 9; dy++) {
                     cursor.set(x + dx, groundY + dy, z + dz);
-                    if (!isOpenState(mc.world.getBlockState(cursor), cursor)) return null;
+                    if (!isOpenState(mc.level.getBlockState(cursor), cursor)) return null;
                 }
             }
         }
@@ -3847,13 +3846,13 @@ public class SpawnerDetector extends Module {
                     shaftEval.rejectReason() != null ? shaftEval.rejectReason() : "plan null"));
                 return null;
             }
-            BlockPos.Mutable fallCursor = new BlockPos.Mutable();
+            BlockPos.MutableBlockPos fallCursor = new BlockPos.MutableBlockPos();
             int fallRun = 0;
             boolean shaftCobweb = false;
             for (int fy = (shaftPlan.rim() != null ? shaftPlan.rim().getY() : shaftPlan.holeTopY()) - 1; fy >= shaftPlan.startY(); fy--) {
-                BlockState fallState = mc.world.getBlockState(fallCursor.set(sx, fy, sz));
+                BlockState fallState = mc.level.getBlockState(fallCursor.set(sx, fy, sz));
                 if (fallState.getBlock() == Blocks.COBWEB) shaftCobweb = true;
-                if (fallState.getFluidState().isIn(FluidTags.WATER)) {
+                if (fallState.getFluidState().is(FluidTags.WATER)) {
                     fallRun = 0;
                 } else if (isOpenState(fallState, fallCursor)) {
                     fallRun++;
@@ -4009,8 +4008,8 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean floorOpenBelow(Room room, int x, int z) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
-        BlockState floorState = mc.world.getBlockState(cursor.set(x, room.cy() - 1, z));
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        BlockState floorState = mc.level.getBlockState(cursor.set(x, room.cy() - 1, z));
         return isOpenState(floorState, cursor) || !floorState.getFluidState().isEmpty();
     }
 
@@ -4031,13 +4030,13 @@ public class SpawnerDetector extends Module {
 
     private SideHoleCost computeSideHoleCost(BlockPos siteCenter, Room room, int x, int z) {
         int cx = room.cx(), cz = room.cz(), cy = room.cy(), k = room.k(), p = room.p();
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
-        if (!mc.world.getChunkManager().isChunkLoaded(x >> 4, z >> 4)) return null;
+        if (!mc.level.getChunkSource().hasChunk(x >> 4, z >> 4)) return null;
 
-        int y = mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z) - 1;
+        int y = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
         y = descendPastFloatingBlocks(siteCenter, x, z, y, cy - 13, true, cursor);
-        BlockState state = mc.world.getBlockState(cursor.set(x, y, z));
+        BlockState state = mc.level.getBlockState(cursor.set(x, y, z));
 
         if (isLava(state)) return new SideHoleCost(y + 1, 0, 0, 0, 0, "lava");
 
@@ -4081,11 +4080,11 @@ public class SpawnerDetector extends Module {
         for (BlockPos hc : horizCells) {
             for (int dyy = 0; dyy <= 1 && !tunnelBlocked; dyy++) {
                 cursor.set(hc.getX(), cy + dyy, hc.getZ());
-                if (mc.world.getBlockState(cursor).getBlock() == Blocks.SPAWNER || isContainerPresent(cursor)) tunnelBlocked = true;
+                if (mc.level.getBlockState(cursor).getBlock() == Blocks.SPAWNER || isContainerPresent(cursor)) tunnelBlocked = true;
             }
         }
         cursor.set(x, cy + 1, z);
-        if (mc.world.getBlockState(cursor).getBlock() == Blocks.SPAWNER || isContainerPresent(cursor)) tunnelBlocked = true;
+        if (mc.level.getBlockState(cursor).getBlock() == Blocks.SPAWNER || isContainerPresent(cursor)) tunnelBlocked = true;
         if (tunnelBlocked) return new SideHoleCost(bottomFeet, tx, tz, 0, 0, "tunnel blocked");
 
         int[][] neighbors = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}};
@@ -4097,9 +4096,9 @@ public class SpawnerDetector extends Module {
         outer:
         for (int vy = bottomFeet - 1; vy >= cy; vy--) {
             for (int[] n : neighbors) {
-                if (isLava(mc.world.getBlockState(cursor.set(x + n[0], vy, z + n[1])))) { lavaFound = true; break outer; }
+                if (isLava(mc.level.getBlockState(cursor.set(x + n[0], vy, z + n[1])))) { lavaFound = true; break outer; }
             }
-            BlockState vCenter = mc.world.getBlockState(cursor.set(x, vy, z));
+            BlockState vCenter = mc.level.getBlockState(cursor.set(x, vy, z));
             if (vCenter.getBlock() == Blocks.COBWEB) cobwebFound = true;
             if (isOpenState(vCenter, cursor)) {
                 vertAirRun++;
@@ -4115,23 +4114,23 @@ public class SpawnerDetector extends Module {
             for (BlockPos hc : horizCells) {
                 for (int dyy = 0; dyy <= 1; dyy++) {
                     for (int[] n : neighbors) {
-                        if (isLava(mc.world.getBlockState(cursor.set(hc.getX() + n[0], cy + dyy, hc.getZ() + n[1])))) { lavaFound = true; break outer2; }
+                        if (isLava(mc.level.getBlockState(cursor.set(hc.getX() + n[0], cy + dyy, hc.getZ() + n[1])))) { lavaFound = true; break outer2; }
                     }
                 }
             }
         }
         if (!lavaFound) {
             for (int[] n : neighbors) {
-                if (isLava(mc.world.getBlockState(cursor.set(x + n[0], cy + 1, z + n[1])))) { lavaFound = true; break; }
+                if (isLava(mc.level.getBlockState(cursor.set(x + n[0], cy + 1, z + n[1])))) { lavaFound = true; break; }
             }
         }
         if (lavaFound) return new SideHoleCost(bottomFeet, tx, tz, 0, vertBlocksToBreak, "lava");
         if (fallReject) return new SideHoleCost(bottomFeet, tx, tz, 0, vertBlocksToBreak, "fall");
 
-        boolean noFloor = isOpenState(mc.world.getBlockState(cursor.set(x, cy - 1, z)), cursor);
+        boolean noFloor = isOpenState(mc.level.getBlockState(cursor.set(x, cy - 1, z)), cursor);
         for (BlockPos hc : horizCells) {
             if (noFloor) break;
-            noFloor = isOpenState(mc.world.getBlockState(cursor.set(hc.getX(), cy - 1, hc.getZ())), cursor);
+            noFloor = isOpenState(mc.level.getBlockState(cursor.set(hc.getX(), cy - 1, hc.getZ())), cursor);
         }
         if (noFloor) return new SideHoleCost(bottomFeet, tx, tz, 0, vertBlocksToBreak, "no floor");
 
@@ -4139,7 +4138,7 @@ public class SpawnerDetector extends Module {
         for (BlockPos hc : horizCells) {
             for (int dyy = 0; dyy <= 1; dyy++) {
                 cursor.set(hc.getX(), cy + dyy, hc.getZ());
-                BlockState tunnelState = mc.world.getBlockState(cursor);
+                BlockState tunnelState = mc.level.getBlockState(cursor);
                 if (tunnelState.getBlock() == Blocks.COBWEB) cobwebFound = true;
                 if (!isOpenState(tunnelState, cursor)) tunnelBlocksToBreak++;
             }
@@ -4152,17 +4151,17 @@ public class SpawnerDetector extends Module {
         return new SideHoleCost(bottomFeet, tx, tz, cost, vertBlocksToBreak, null);
     }
 
-    private SideHoleCost computeDeepSideHoleCost(Room room, int x, int z, int bottomFeet, int tx, int tz, BlockPos.Mutable cursor) {
+    private SideHoleCost computeDeepSideHoleCost(Room room, int x, int z, int bottomFeet, int tx, int tz, BlockPos.MutableBlockPos cursor) {
         int cy = room.cy();
         RimResult rr = computeRim(x, z, bottomFeet);
         int entryY = rr.rim() != null ? rr.rim().getY() : bottomFeet;
         int fallRun = 0;
         int entryBlocks = 0;
         for (int vy = entryY - 1; vy >= bottomFeet; vy--) {
-            BlockState shaftState = mc.world.getBlockState(cursor.set(x, vy, z));
+            BlockState shaftState = mc.level.getBlockState(cursor.set(x, vy, z));
             if (isLava(shaftState)) return new SideHoleCost(bottomFeet, tx, tz, 0, entryBlocks, "lava");
             if (shaftState.getBlock() == Blocks.COBWEB) return new SideHoleCost(bottomFeet, tx, tz, 0, entryBlocks, "cobweb");
-            if (shaftState.getFluidState().isIn(FluidTags.WATER)) {
+            if (shaftState.getFluidState().is(FluidTags.WATER)) {
                 fallRun = 0;
             } else if (isOpenState(shaftState, cursor)) {
                 fallRun++;
@@ -4182,7 +4181,7 @@ public class SpawnerDetector extends Module {
         return !(outsideZ && (!outsideX || Math.abs(z - room.cz()) >= Math.abs(x - room.cx())));
     }
 
-    private BlockPos resolveSideHoleEntry(Room room, int x, int z, int tx, int tz, BlockPos.Mutable cursor) {
+    private BlockPos resolveSideHoleEntry(Room room, int x, int z, int tx, int tz, BlockPos.MutableBlockPos cursor) {
         if (!sideHoleEntryBlocked(tx, room.cy(), tz, cursor)) return new BlockPos(tx, room.cy(), tz);
 
         boolean alongZ = sideEntryAlongZ(room, x, z);
@@ -4199,9 +4198,9 @@ public class SpawnerDetector extends Module {
         return null;
     }
 
-    private boolean sideHoleEntryBlocked(int x, int y, int z, BlockPos.Mutable cursor) {
+    private boolean sideHoleEntryBlocked(int x, int y, int z, BlockPos.MutableBlockPos cursor) {
         cursor.set(x, y, z);
-        BlockState state = mc.world.getBlockState(cursor);
+        BlockState state = mc.level.getBlockState(cursor);
         return state.getBlock() == Blocks.SPAWNER || isContainerPresent(cursor);
     }
 
@@ -4210,14 +4209,14 @@ public class SpawnerDetector extends Module {
     }
 
     private SideHoleAttempt finishSideHolePlan(BlockPos siteCenter, Room room, int x, int z, SideHoleCost sc, boolean ignoreCobweb) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
-        int topY = mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z) - 1;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        int topY = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
         topY = descendPastFloatingBlockTop(siteCenter, x, z, topY, room.cy() - 2, cursor);
         int exitY = topY + 1;
-        boolean water = mc.world.getBlockState(cursor.set(x, topY, z)).getFluidState().isIn(FluidTags.WATER);
-        boolean cushion = water && !mc.world.getBlockState(cursor.set(x, topY - 1, z)).getFluidState().isIn(FluidTags.WATER);
-        for (Direction dir : Direction.Type.HORIZONTAL) {
-            if (cushion && mc.world.getBlockState(cursor.set(x + dir.getOffsetX(), topY, z + dir.getOffsetZ())).getFluidState().isIn(FluidTags.WATER)) cushion = false;
+        boolean water = mc.level.getBlockState(cursor.set(x, topY, z)).getFluidState().is(FluidTags.WATER);
+        boolean cushion = water && !mc.level.getBlockState(cursor.set(x, topY - 1, z)).getFluidState().is(FluidTags.WATER);
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            if (cushion && mc.level.getBlockState(cursor.set(x + dir.getStepX(), topY, z + dir.getStepZ())).getFluidState().is(FluidTags.WATER)) cushion = false;
         }
         if (cushion) water = false;
 
@@ -4237,7 +4236,7 @@ public class SpawnerDetector extends Module {
         boolean skyBlocked = false;
         for (int sy = holeTopY; sy <= exitY + SKY_CHECK_HEIGHT; sy++) {
             cursor.set(x, sy, z);
-            if (!isOpenState(mc.world.getBlockState(cursor), cursor)) { skyBlocked = true; break; }
+            if (!isOpenState(mc.level.getBlockState(cursor), cursor)) { skyBlocked = true; break; }
         }
         if (skyBlocked) return new SideHoleAttempt(null, "sky blocked");
 
@@ -4245,9 +4244,9 @@ public class SpawnerDetector extends Module {
 
         int fallRun = 0;
         for (int fy = entryY - 1; fy >= sc.bottomFeet(); fy--) {
-            BlockState fallState = mc.world.getBlockState(cursor.set(x, fy, z));
+            BlockState fallState = mc.level.getBlockState(cursor.set(x, fy, z));
             if (!ignoreCobweb && fallState.getBlock() == Blocks.COBWEB) return new SideHoleAttempt(null, "cobweb");
-            if (fallState.getFluidState().isIn(FluidTags.WATER)) {
+            if (fallState.getFluidState().is(FluidTags.WATER)) {
                 fallRun = 0;
             } else if (isOpenState(fallState, cursor)) {
                 fallRun++;
@@ -4371,7 +4370,7 @@ public class SpawnerDetector extends Module {
         if (isVisited(site.center)) return false;
         if (site.modern || site.pot) return false;
         if (site.room.cy() < 0) return false;
-        if (!mc.world.getChunkManager().isChunkLoaded(site.center.getX() >> 4, site.center.getZ() >> 4)) return false;
+        if (!mc.level.getChunkSource().hasChunk(site.center.getX() >> 4, site.center.getZ() >> 4)) return false;
         return true;
     }
 
@@ -4399,10 +4398,10 @@ public class SpawnerDetector extends Module {
 
     private boolean columnClearInRoom(Room room, int x, int z) {
         if (!insideInterior(room, x, z)) return false;
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int y = room.cy(); y <= room.cy() + 3; y++) {
             cursor.set(x, y, z);
-            BlockState state = mc.world.getBlockState(cursor);
+            BlockState state = mc.level.getBlockState(cursor);
             if (state.getBlock() == Blocks.SPAWNER) return false;
             if (isContainerPresent(cursor)) return false;
             if (!isOpenState(state, cursor)) return false;
@@ -4445,13 +4444,13 @@ public class SpawnerDetector extends Module {
 
     private boolean sharedColumnPassesGates(ColumnPlan shared) {
         if (shared.water() && countObsidian() < 1) return false;
-        if (shared.waterCells() >= 3 && mc.player.getAttributeValue(EntityAttributes.OXYGEN_BONUS) < 1.0) return false;
+        if (shared.waterCells() >= 3 && mc.player.getAttributeValue(Attributes.OXYGEN_BONUS) < 1.0) return false;
         return true;
     }
 
     private boolean otherPlayerPresent() {
         if (!autoAvoidPlayers.get()) return false;
-        for (PlayerEntity p : mc.world.getPlayers()) {
+        for (Player p : mc.level.players()) {
             if (p == mc.player) continue;
             if (Friends.get().isFriend(p)) continue;
             return true;
@@ -4460,28 +4459,28 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean hasPickaxe() {
-        for (ItemStack stack : mc.player.getInventory().getMainStacks()) {
-            if (stack.isIn(ItemTags.PICKAXES)) return true;
+        for (ItemStack stack : mc.player.getInventory().getNonEquipmentItems()) {
+            if (stack.is(ItemTags.PICKAXES)) return true;
         }
-        return mc.player.getEquippedStack(EquipmentSlot.OFFHAND).isIn(ItemTags.PICKAXES);
+        return mc.player.getItemBySlot(EquipmentSlot.OFFHAND).is(ItemTags.PICKAXES);
     }
 
     private int countRockets() {
         int count = 0;
-        for (ItemStack stack : mc.player.getInventory().getMainStacks()) {
+        for (ItemStack stack : mc.player.getInventory().getNonEquipmentItems()) {
             if (stack.getItem() == Items.FIREWORK_ROCKET) count += stack.getCount();
         }
-        ItemStack off = mc.player.getEquippedStack(EquipmentSlot.OFFHAND);
+        ItemStack off = mc.player.getItemBySlot(EquipmentSlot.OFFHAND);
         if (off.getItem() == Items.FIREWORK_ROCKET) count += off.getCount();
         return count;
     }
 
     private int countObsidian() {
         int count = 0;
-        for (ItemStack stack : mc.player.getInventory().getMainStacks()) {
+        for (ItemStack stack : mc.player.getInventory().getNonEquipmentItems()) {
             if (stack.getItem() == Items.OBSIDIAN) count += stack.getCount();
         }
-        ItemStack off = mc.player.getEquippedStack(EquipmentSlot.OFFHAND);
+        ItemStack off = mc.player.getItemBySlot(EquipmentSlot.OFFHAND);
         if (off.getItem() == Items.OBSIDIAN) count += off.getCount();
         return count;
     }
@@ -4489,7 +4488,7 @@ public class SpawnerDetector extends Module {
     private boolean hasFreeSlotOrThrowaway() {
         int throwaway = 0;
         boolean freeSlot = false;
-        for (ItemStack stack : mc.player.getInventory().getMainStacks()) {
+        for (ItemStack stack : mc.player.getInventory().getNonEquipmentItems()) {
             if (stack.isEmpty()) {
                 freeSlot = true;
                 continue;
@@ -4505,7 +4504,7 @@ public class SpawnerDetector extends Module {
 
     private List<Site> shipwreckTargets() {
         List<Site> targets = new ArrayList<>();
-        if (mc.world.getRegistryKey() != net.minecraft.world.World.OVERWORLD || !autoFarm.get() || !detectShipwrecks.get()) return targets;
+        if (mc.level.dimension() != net.minecraft.world.level.Level.OVERWORLD || !autoFarm.get() || !detectShipwrecks.get()) return targets;
         PaletteNewChunks module = ModuleManager.getModule(PaletteNewChunks.class);
         if (module == null) {
             if (!autoShipwreckPaletteMissingLogged) {
@@ -4518,9 +4517,9 @@ public class SpawnerDetector extends Module {
             ShipwreckSite.Chest chest = wreck.nearestChest(mc.player.getX(), mc.player.getY(), mc.player.getZ(), this::isVisited);
             if (chest == null) continue;
             int chunkX = chest.pos().getX() >> 4, chunkZ = chest.pos().getZ() >> 4;
-            if (!module.isInverseNewChunk(chunkX, chunkZ, net.minecraft.world.World.OVERWORLD)) {
+            if (!module.isInverseNewChunk(chunkX, chunkZ, net.minecraft.world.level.Level.OVERWORLD)) {
                 if (autoShipwreckAgeSkipped.add(wreck)) logSkipOnce(wreck.origin(),
-                    module.isNewChunk(chunkX, chunkZ, net.minecraft.world.World.OVERWORLD) ? "fresh chunk" : "chunk age unknown");
+                    module.isNewChunk(chunkX, chunkZ, net.minecraft.world.level.Level.OVERWORLD) ? "fresh chunk" : "chunk age unknown");
                 continue;
             }
             targets.add(new Site(wreck, chest.pos()));
@@ -4540,12 +4539,12 @@ public class SpawnerDetector extends Module {
 
     private QualResult evaluateShipwreckQualification(Site site, boolean walkChain) {
         if (!qualifiesForAuto(site)) return QualResult.reject("visited or detection disabled");
-        if (mc.player.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.MINING_FATIGUE)) return QualResult.reject("mining fatigue");
-        if (!mc.world.getChunkManager().isChunkLoaded(site.center.getX() >> 4, site.center.getZ() >> 4)) return QualResult.reject("chunk not loaded");
-        if (!mc.world.getBlockState(site.center).isOf(Blocks.CHEST)) return QualResult.reject("chest absent");
+        if (mc.player.hasEffect(net.minecraft.world.effect.MobEffects.MINING_FATIGUE)) return QualResult.reject("mining fatigue");
+        if (!mc.level.getChunkSource().hasChunk(site.center.getX() >> 4, site.center.getZ() >> 4)) return QualResult.reject("chunk not loaded");
+        if (!mc.level.getBlockState(site.center).is(Blocks.CHEST)) return QualResult.reject("chest absent");
         double dist = Math.hypot(site.center.getX() + 0.5 - mc.player.getX(), site.center.getZ() + 0.5 - mc.player.getZ());
         if (dist > (walkChain ? 64 : autoMaxDistance.get())) return QualResult.reject("too far");
-        if (!walkChain && !mc.player.isGliding() && dist > 96) return QualResult.reject("too far to walk");
+        if (!walkChain && !mc.player.isFallFlying() && dist > 96) return QualResult.reject("too far to walk");
         AutoFlyingRegear regear = autoFlyingRegearModule();
         if (regear != null && regear.isRunning()) return QualResult.reject("AutoFlyingRegear running");
         if (regear != null && regear.wantsRegear()) return QualResult.reject("AutoFlyingRegear pending");
@@ -4561,7 +4560,7 @@ public class SpawnerDetector extends Module {
         if (!walkChain && mc.player.getHealth() + mc.player.getAbsorptionAmount() < autoMinHealth.get()) return QualResult.reject("low health");
         if (countRockets() < autoMinRockets.get()) return QualResult.reject("not enough rockets");
         if (!hasPickaxe()) return QualResult.reject("no pickaxe");
-        if (!walkChain && mc.player.getEquippedStack(EquipmentSlot.CHEST).getItem() != Items.ELYTRA) return QualResult.reject("elytra not worn");
+        if (!walkChain && mc.player.getItemBySlot(EquipmentSlot.CHEST).getItem() != Items.ELYTRA) return QualResult.reject("elytra not worn");
         ColumnPlan plan = planColumn(site);
         if (plan == null) return QualResult.reject("no safe column");
         if (plan.water() && countObsidian() < 1) return QualResult.reject("no obsidian for ocean exit");
@@ -4569,22 +4568,22 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean isShipwreckPassable(BlockState state, BlockPos pos) {
-        return !state.getFluidState().isIn(FluidTags.LAVA) && state.getCollisionShape(mc.world, pos).isEmpty();
+        return !state.getFluidState().is(FluidTags.LAVA) && state.getCollisionShape(mc.level, pos).isEmpty();
     }
 
     private ColumnPlan planShipwreckColumn(BlockPos chest) {
         int x = chest.getX(), z = chest.getZ();
-        if (!mc.world.getChunkManager().isChunkLoaded(x >> 4, z >> 4)) return null;
-        if (!mc.world.getBlockState(chest).isOf(Blocks.CHEST)) return null;
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        if (!mc.level.getChunkSource().hasChunk(x >> 4, z >> 4)) return null;
+        if (!mc.level.getBlockState(chest).is(Blocks.CHEST)) return null;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int top = Math.max(chest.getY() + 1, descendPastFloatingBlocks(chest, x, z,
-            mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z) - 1, chest.getY(), false, cursor) + 1);
+            mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1, chest.getY(), false, cursor) + 1);
         int blocks = 0, water = 0, gap = 0, maxGap = 0;
         for (int y = chest.getY() + 1; y < top; y++) {
             cursor.set(x, y, z);
-            BlockState state = mc.world.getBlockState(cursor);
-            if (state.getFluidState().isIn(FluidTags.LAVA) || state.getBlock() == Blocks.COBWEB || state.getHardness(mc.world, cursor) < 0) return null;
-            if (state.getFluidState().isIn(FluidTags.WATER) && isShipwreckPassable(state, cursor)) {
+            BlockState state = mc.level.getBlockState(cursor);
+            if (state.getFluidState().is(FluidTags.LAVA) || state.getBlock() == Blocks.COBWEB || state.getDestroySpeed(mc.level, cursor) < 0) return null;
+            if (state.getFluidState().is(FluidTags.WATER) && isShipwreckPassable(state, cursor)) {
                 water++;
                 gap = 0;
             } else if (isShipwreckPassable(state, cursor)) {
@@ -4614,9 +4613,9 @@ public class SpawnerDetector extends Module {
     }
 
     private void stopShipwreckAction() {
-        if (mc.currentScreen != null && mc.player.currentScreenHandler != mc.player.playerScreenHandler) mc.player.closeHandledScreen();
+        if (mc.screen != null && mc.player.containerMenu != mc.player.inventoryMenu) mc.player.closeContainer();
         releaseAllAutoKeys();
-        mc.interactionManager.cancelBlockBreaking();
+        mc.gameMode.stopDestroyBlock();
         BaritoneHelper.stopAllPathing();
         if (takeoff.isActive()) takeoff.cancel();
         if (autoPaused) endAutoPause();
@@ -4631,7 +4630,7 @@ public class SpawnerDetector extends Module {
         int z = atPlayer ? mc.player.getBlockZ() : autoColumn.z();
         int top = Math.max(mc.player.getBlockY() + 1, surfaceTopY(x, z));
         autoExitShaft = new ExitShaft(x, z, Math.min(mc.player.getBlockY(), autoSite.center.getY() + 1), top,
-            mc.player.isTouchingWater() || autoColumn.water(), false, null);
+            mc.player.isInWater() || autoColumn.water(), false, null);
         autoExitShaftForeign = false;
         autoTunnelTrail.clear();
     }
@@ -4652,7 +4651,7 @@ public class SpawnerDetector extends Module {
             tickShipwreckEmergency();
             return true;
         }
-        if (!mc.player.isGliding() && state != AutoState.TAKEOFF && state != AutoState.TAKEOFF_SPOT
+        if (!mc.player.isFallFlying() && state != AutoState.TAKEOFF && state != AutoState.TAKEOFF_SPOT
             && state != AutoState.CLIMB && state != AutoState.RESUME && state != AutoState.WATER_JUMP
             && state != AutoState.OBSIDIAN_PLATFORM && autoShipwreckRun.departureExpired(now)) {
             startShipwreckEmergency("departure timeout");
@@ -4670,7 +4669,7 @@ public class SpawnerDetector extends Module {
             return true;
         }
         if (!isVisited(autoSite.center) && !autoShipwreckRun.returning()
-            && (mc.player.isInLava() || mc.player.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.MINING_FATIGUE))) {
+            && (mc.player.isInLava() || mc.player.hasEffect(net.minecraft.world.effect.MobEffects.MINING_FATIGUE))) {
             abandonShipwreckChest("safety", now);
             return true;
         }
@@ -4697,7 +4696,7 @@ public class SpawnerDetector extends Module {
         autoRunAbandoned = !outcome.equals("processed") && !outcome.equals("shulkers");
         autoAscendFromAbort = false;
         if (next != null) {
-            if (mc.player.isTouchingWater()) {
+            if (mc.player.isInWater()) {
                 if (startNextShipwreckChest("next chest, underwater travel")) return;
             } else {
                 autoShipwreckRun.beginReturn(now);
@@ -4714,7 +4713,7 @@ public class SpawnerDetector extends Module {
         autoShipwreckRun.depart(now);
         restoreShipwreckSettings();
         autoLog("EXIT", autoSite.center, "shipwreck done");
-        if (mc.player.isTouchingWater()) {
+        if (mc.player.isInWater()) {
             if (!shipwreckSkyOpen() && autoShipwreckEntryColumn != null) {
                 enterState(AutoState.WALK, "shipwreck return to entry column");
                 return;
@@ -4726,11 +4725,11 @@ public class SpawnerDetector extends Module {
 
     private boolean shipwreckSkyOpen() {
         int x = mc.player.getBlockX(), z = mc.player.getBlockZ();
-        int top = mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z);
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        int top = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int y = mc.player.getBlockY() + 1; y < top; y++) {
             cursor.set(x, y, z);
-            if (!mc.world.getBlockState(cursor).getCollisionShape(mc.world, cursor).isEmpty()) return false;
+            if (!mc.level.getBlockState(cursor).getCollisionShape(mc.level, cursor).isEmpty()) return false;
         }
         return true;
     }
@@ -4754,14 +4753,14 @@ public class SpawnerDetector extends Module {
         autoRunAbandoned = true;
         autoAscendFromAbort = true;
         autoWatchdogAbandonedSite = autoSite.center;
-        Vec3d origin = mc.player.getEntityPos();
+        Vec3 origin = mc.player.position();
         for (ShipwreckSite.Chest chest : autoSite.shipwreck.chests()) {
             if (chest.status() == ShipwreckSite.ChestStatus.PRESENT && !isVisited(chest.pos())) {
                 autoWatchdogRetryOrigins.putIfAbsent(chest.pos(), origin);
             }
         }
         autoShipwreckRun.depart(now);
-        if (mc.player.isTouchingWater()) shipwreckExitColumn(true);
+        if (mc.player.isInWater()) shipwreckExitColumn(true);
         autoLog("EXIT", autoSite.center, "shipwreck deferred reason=" + reason);
         enterState(AutoState.EXIT, "shipwreck retry on another pass");
     }
@@ -4782,10 +4781,10 @@ public class SpawnerDetector extends Module {
     private boolean resumeShipwreckAtSurface() {
         if (autoShipwreckRun == null || !autoShipwreckRun.returning()) return false;
         int top = autoExitShaft == null ? autoColumn.exitY() : autoExitShaft.exitY();
-        if (mc.player.isSubmergedInWater() || (mc.player.getY() < top - 1 && !isTrueSkyHere())) return false;
+        if (mc.player.isUnderWater() || (mc.player.getY() < top - 1 && !isTrueSkyHere())) return false;
         releaseAllAutoKeys();
         BaritoneHelper.stopAllPathing();
-        Utils.setPressed(mc.options.jumpKey, mc.player.isTouchingWater());
+        Utils.setPressed(mc.options.keyJump, mc.player.isInWater());
         autoShipwreckRun.endReturn();
         if (startNextShipwreckChest("next chest, surface travel")) return true;
         autoShipwreckRun.depart(System.currentTimeMillis());
@@ -4835,35 +4834,35 @@ public class SpawnerDetector extends Module {
         autoAscendFromAbort = false;
         autoWalkReapproach = false;
         logShipwreckChest(target);
-        autoShipwreckRiseFromHole = mc.player.isSubmergedInWater();
+        autoShipwreckRiseFromHole = mc.player.isUnderWater();
         enterState(AutoState.WALK, details);
         return true;
     }
 
     private boolean shipwreckChestInReach() {
-        return isContainerPresent(autoSite.center) && mc.player.canInteractWithBlockAt(autoSite.center, -0.5)
-            && !net.minecraft.block.ChestBlock.isChestBlocked(mc.world, autoSite.center);
+        return isContainerPresent(autoSite.center) && mc.player.isWithinBlockInteractionRange(autoSite.center, -0.5)
+            && !net.minecraft.world.level.block.ChestBlock.isChestBlockedAt(mc.level, autoSite.center);
     }
 
     private BlockPos findShipwreckSideSpot() {
         BlockPos chest = autoSite.center;
-        Vec3d chestCenter = Vec3d.ofCenter(chest);
+        Vec3 chestCenter = Vec3.atCenterOf(chest);
         BlockPos best = null;
         double bestDist = Double.MAX_VALUE;
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int dx = -4; dx <= 4; dx++) {
             for (int dz = -4; dz <= 4; dz++) {
                 for (int dy = -1; dy <= 1; dy++) {
-                    BlockPos p = chest.add(dx, dy, dz);
-                    if (Vec3d.ofCenter(p).distanceTo(chestCenter) > 3.8) continue;
-                    BlockState state = mc.world.getBlockState(p);
-                    if (!state.getFluidState().isIn(FluidTags.WATER) || !isShipwreckPassable(state, p)) continue;
+                    BlockPos p = chest.offset(dx, dy, dz);
+                    if (Vec3.atCenterOf(p).distanceTo(chestCenter) > 3.8) continue;
+                    BlockState state = mc.level.getBlockState(p);
+                    if (!state.getFluidState().is(FluidTags.WATER) || !isShipwreckPassable(state, p)) continue;
                     boolean clear = false;
-                    int topY = mc.world.getBottomY() + mc.world.getHeight() - 1;
+                    int topY = mc.level.getMinY() + mc.level.getHeight() - 1;
                     for (int y = p.getY() + 1; y <= topY; y++) {
                         cursor.set(p.getX(), y, p.getZ());
-                        BlockState above = mc.world.getBlockState(cursor);
-                        if (above.getFluidState().isIn(FluidTags.WATER)) {
+                        BlockState above = mc.level.getBlockState(cursor);
+                        if (above.getFluidState().is(FluidTags.WATER)) {
                             if (!isShipwreckPassable(above, cursor)) break;
                             continue;
                         }
@@ -4874,7 +4873,7 @@ public class SpawnerDetector extends Module {
                     double dist = Math.hypot(p.getX() + 0.5 - mc.player.getX(), p.getZ() + 0.5 - mc.player.getZ());
                     if (dist < bestDist) {
                         bestDist = dist;
-                        best = p.toImmutable();
+                        best = p.immutable();
                     }
                 }
             }
@@ -4885,7 +4884,7 @@ public class SpawnerDetector extends Module {
     private boolean shipwreckPassableAt(int[] box, int x, int y, int z) {
         if (x < box[0] || x > box[3] || y < box[1] || y > box[4] || z < box[2] || z > box[5]) return false;
         BlockPos pos = new BlockPos(x, y, z);
-        return isShipwreckPassable(mc.world.getBlockState(pos), pos);
+        return isShipwreckPassable(mc.level.getBlockState(pos), pos);
     }
 
     private byte shipwreckCellType(Map<Long, Byte> cache, int[] box, int x, int y, int z) {
@@ -4894,13 +4893,13 @@ public class SpawnerDetector extends Module {
         if (cached != null) return cached;
         byte type = 0;
         if (shipwreckPassableAt(box, x, y, z) && shipwreckPassableAt(box, x, y + 1, z)) {
-            if (mc.world.getBlockState(new BlockPos(x, y, z)).getFluidState().isIn(FluidTags.WATER)) {
+            if (mc.level.getBlockState(new BlockPos(x, y, z)).getFluidState().is(FluidTags.WATER)) {
                 type = 1;
             } else if (y - 1 >= box[1]) {
                 BlockPos below = new BlockPos(x, y - 1, z);
-                BlockState belowState = mc.world.getBlockState(below);
-                if (!isShipwreckPassable(belowState, below) && !belowState.getFluidState().isIn(FluidTags.WATER)
-                    && !belowState.getFluidState().isIn(FluidTags.LAVA) && belowState.getBlock() != Blocks.MAGMA_BLOCK) type = 2;
+                BlockState belowState = mc.level.getBlockState(below);
+                if (!isShipwreckPassable(belowState, below) && !belowState.getFluidState().is(FluidTags.WATER)
+                    && !belowState.getFluidState().is(FluidTags.LAVA) && belowState.getBlock() != Blocks.MAGMA_BLOCK) type = 2;
             }
         }
         cache.put(key, type);
@@ -4909,7 +4908,7 @@ public class SpawnerDetector extends Module {
 
     private List<BlockPos> findShipwreckPath(boolean toEntry, int x, int z) {
         ShipwreckSite.Bounds b = autoSite.shipwreck.bounds();
-        BlockPos me = mc.player.getBlockPos();
+        BlockPos me = mc.player.blockPosition();
         int[] box = {
             Math.min(b.minX() - 4, me.getX() - 2), Math.min(b.minY() - 2, me.getY() - 2), Math.min(b.minZ() - 4, me.getZ() - 2),
             Math.max(b.maxX() + 4, me.getX() + 2), Math.max(b.maxY() + 3, me.getY() + 2), Math.max(b.maxZ() + 4, me.getZ() + 2)
@@ -4917,14 +4916,14 @@ public class SpawnerDetector extends Module {
         if (box[3] - box[0] + 1 > 64 || box[4] - box[1] + 1 > 64 || box[5] - box[2] + 1 > 64) return null;
         Map<Long, Byte> cache = new HashMap<>();
         BlockPos start = null;
-        for (BlockPos candidate : new BlockPos[] {me, me.up(), me.down()}) {
+        for (BlockPos candidate : new BlockPos[] {me, me.above(), me.below()}) {
             if (shipwreckCellType(cache, box, candidate.getX(), candidate.getY(), candidate.getZ()) != 0) {
                 start = candidate;
                 break;
             }
         }
         if (start == null) return null;
-        Vec3d chestCenter = Vec3d.ofCenter(autoSite.center);
+        Vec3 chestCenter = Vec3.atCenterOf(autoSite.center);
         int chestY = autoSite.center.getY();
         Map<Long, Double> best = new HashMap<>();
         Map<Long, Long> parent = new HashMap<>();
@@ -4941,20 +4940,20 @@ public class SpawnerDetector extends Module {
             if (!closed.add(key)) continue;
             if (++expanded > 30000) return null;
             double cost = entry.getValue();
-            BlockPos a = BlockPos.fromLong(key);
+            BlockPos a = BlockPos.of(key);
             int ax = a.getX(), ay = a.getY(), az = a.getZ();
             boolean goal;
             if (toEntry) {
                 goal = ax == x && az == z;
             } else {
                 goal = (ax == x && az == z && ay > chestY)
-                    || new Vec3d(ax + 0.5, ay + 1.62, az + 0.5).distanceTo(chestCenter) <= 3.6;
+                    || new Vec3(ax + 0.5, ay + 1.62, az + 0.5).distanceTo(chestCenter) <= 3.6;
             }
             if (goal) {
                 List<BlockPos> path = new ArrayList<>();
                 Long cursor = key;
                 while (cursor != null) {
-                    path.add(BlockPos.fromLong(cursor));
+                    path.add(BlockPos.of(cursor));
                     cursor = parent.get(cursor);
                 }
                 Collections.reverse(path);
@@ -4978,11 +4977,11 @@ public class SpawnerDetector extends Module {
                 }
                 if (diagonal) continue;
                 if (shipwreckCellType(cache, box, bx, ay + 1, bz) == 2 && shipwreckPassableAt(box, ax, ay + 2, az)
-                    && (ta == 2 || (ta == 1 && !mc.world.getBlockState(new BlockPos(ax, ay + 1, az)).getFluidState().isIn(FluidTags.WATER)))) {
+                    && (ta == 2 || (ta == 1 && !mc.level.getBlockState(new BlockPos(ax, ay + 1, az)).getFluidState().is(FluidTags.WATER)))) {
                     shipwreckRelax(best, parent, queue, key, BlockPos.asLong(bx, ay + 1, bz), cost + (ta == 1 ? 1.6 : 1.0) + 1.0);
                 }
                 if (tb == 0 && shipwreckPassableAt(box, bx, ay, bz) && shipwreckPassableAt(box, bx, ay + 1, bz)
-                    && !mc.world.getBlockState(new BlockPos(bx, ay, bz)).getFluidState().isIn(FluidTags.WATER)) {
+                    && !mc.level.getBlockState(new BlockPos(bx, ay, bz)).getFluidState().is(FluidTags.WATER)) {
                     for (int k = 1; k <= 20; k++) {
                         int fy = ay - k;
                         if (!shipwreckPassableAt(box, bx, fy, bz)) break;
@@ -5030,15 +5029,15 @@ public class SpawnerDetector extends Module {
             return false;
         }
         BlockPos t = path.get(Math.min(autoShipwreckPathIndex + 1, last));
-        boolean touching = mc.player.isTouchingWater();
+        boolean touching = mc.player.isInWater();
         releaseAllAutoKeys();
         recenterDig(t.getX(), t.getZ(), 0.12);
-        mc.player.setPitch(0.0f);
-        Utils.setPressed(mc.options.sprintKey, false);
-        Utils.setPressed(mc.options.jumpKey, t.getY() > mc.player.getY() + 0.3
-            || (!touching && mc.player.isOnGround() && mc.player.horizontalCollision));
-        Utils.setPressed(mc.options.sneakKey, touching
-            && mc.world.getBlockState(t).getFluidState().isIn(FluidTags.WATER) && t.getY() < mc.player.getY() - 0.3);
+        mc.player.setXRot(0.0f);
+        Utils.setPressed(mc.options.keySprint, false);
+        Utils.setPressed(mc.options.keyJump, t.getY() > mc.player.getY() + 0.3
+            || (!touching && mc.player.onGround() && mc.player.horizontalCollision));
+        Utils.setPressed(mc.options.keyShift, touching
+            && mc.level.getBlockState(t).getFluidState().is(FluidTags.WATER) && t.getY() < mc.player.getY() - 0.3);
         return true;
     }
 
@@ -5068,7 +5067,7 @@ public class SpawnerDetector extends Module {
         stateTicks++;
         if (stateTicks == 1) {
             resetBreach();
-            autoShipwreckWalkStart = mc.player.getBlockPos();
+            autoShipwreckWalkStart = mc.player.blockPosition();
             autoShipwreckWalkRisen = !autoShipwreckRiseFromHole;
             autoShipwreckRiseFromHole = false;
             autoShipwreckRiseBestY = mc.player.getY();
@@ -5092,7 +5091,7 @@ public class SpawnerDetector extends Module {
         int z = returningToEntry ? autoShipwreckEntryColumn.getZ() : autoColumn.z();
         double gap = Math.hypot(x + 0.5 - mc.player.getX(), z + 0.5 - mc.player.getZ());
         if (stateTicks == 1) autoShipwreckSideBestGap = gap;
-        double walkReach = mc.player.getEyePos().distanceTo(Vec3d.ofCenter(autoSite.center));
+        double walkReach = mc.player.getEyePosition().distanceTo(Vec3.atCenterOf(autoSite.center));
         if (stateTicks == 1) {
             autoShipwreckWalkBestGap = gap;
             autoShipwreckWalkBestReach = walkReach;
@@ -5107,11 +5106,11 @@ public class SpawnerDetector extends Module {
             autoShipwreckWalkProgressTick = stateTicks;
         }
         if (stateTicks - autoShipwreckWalkProgressTick > 200) { abort("walk no progress"); return; }
-        int goalY = mc.player.isTouchingWater() ? autoSite.shipwreck.bounds().maxY() + 1 : autoColumn.exitY();
+        int goalY = mc.player.isInWater() ? autoSite.shipwreck.bounds().maxY() + 1 : autoColumn.exitY();
         BlockPos goal = new BlockPos(x, goalY, z);
         IBaritone bt = primaryBaritone();
         if (stateTicks % 40 == 0) logNavTelemetry(String.format("WALK shipwreck gap=%.2f water=%s calculating=%s path=%d/%d", gap,
-            mc.player.isTouchingWater(), bt != null && bt.getPathingBehavior().getInProgress().isPresent(),
+            mc.player.isInWater(), bt != null && bt.getPathingBehavior().getInProgress().isPresent(),
             autoShipwreckPath == null ? 0 : autoShipwreckPathIndex, autoShipwreckPath == null ? 0 : autoShipwreckPath.size()), goal, 0);
         if (!returningToEntry && shipwreckChestInReach()) {
             releaseAllAutoKeys();
@@ -5132,7 +5131,7 @@ public class SpawnerDetector extends Module {
             return;
         }
         if (stateTicks > 60 * 20) { abort("walk timeout"); return; }
-        if (mc.player.isTouchingWater()) {
+        if (mc.player.isInWater()) {
             if (bt != null && (bt.getPathingBehavior().isPathing() || bt.getPathingBehavior().getInProgress().isPresent())) BaritoneHelper.stopAllPathing();
             releaseAllAutoKeys();
             if (shipwreckPathStep(returningToEntry, x, z)) {
@@ -5144,14 +5143,14 @@ public class SpawnerDetector extends Module {
                 autoShipwreckRiseBestY = y;
                 autoShipwreckRiseBestTick = stateTicks;
             }
-            if (y >= goalY - 0.5 || !mc.player.isSubmergedInWater() || stateTicks - autoShipwreckRiseBestTick >= 20) autoShipwreckWalkRisen = true;
+            if (y >= goalY - 0.5 || !mc.player.isUnderWater() || stateTicks - autoShipwreckRiseBestTick >= 20) autoShipwreckWalkRisen = true;
             boolean rising = !autoShipwreckWalkRisen;
-            BlockPos start = autoShipwreckWalkStart != null ? autoShipwreckWalkStart : mc.player.getBlockPos();
+            BlockPos start = autoShipwreckWalkStart != null ? autoShipwreckWalkStart : mc.player.blockPosition();
             if (rising) {
                 recenterDig(start.getX(), start.getZ(), 0.12);
-                mc.player.setPitch(0.0f);
-                Utils.setPressed(mc.options.jumpKey, true);
-                Utils.setPressed(mc.options.sprintKey, false);
+                mc.player.setXRot(0.0f);
+                Utils.setPressed(mc.options.keyJump, true);
+                Utils.setPressed(mc.options.keySprint, false);
                 autoShipwreckSideBestGap = gap;
                 autoShipwreckSideBestTick = stateTicks;
                 return;
@@ -5177,26 +5176,26 @@ public class SpawnerDetector extends Module {
                 if (autoShipwreckSideSpot != null) {
                     BlockPos spot = autoShipwreckSideSpot;
                     recenterDig(spot.getX(), spot.getZ(), 0.12);
-                    mc.player.setPitch(0.0f);
-                    Utils.setPressed(mc.options.sprintKey, false);
+                    mc.player.setXRot(0.0f);
+                    Utils.setPressed(mc.options.keySprint, false);
                     double spotGap = Math.hypot(spot.getX() + 0.5 - mc.player.getX(), spot.getZ() + 0.5 - mc.player.getZ());
                     if (spotGap < 0.3) {
-                        Utils.setPressed(mc.options.jumpKey, false);
-                        Utils.setPressed(mc.options.sneakKey, y > spot.getY() + 0.2);
+                        Utils.setPressed(mc.options.keyJump, false);
+                        Utils.setPressed(mc.options.keyShift, y > spot.getY() + 0.2);
                     } else {
-                        Utils.setPressed(mc.options.jumpKey, mc.player.horizontalCollision);
-                        Utils.setPressed(mc.options.sneakKey, false);
+                        Utils.setPressed(mc.options.keyJump, mc.player.horizontalCollision);
+                        Utils.setPressed(mc.options.keyShift, false);
                     }
                     return;
                 }
             }
             recenterDig(x, z, 0.12);
-            mc.player.setPitch(0.0f);
-            Utils.setPressed(mc.options.jumpKey, y < goalY - 0.15 || mc.player.horizontalCollision);
-            Utils.setPressed(mc.options.sneakKey, y > goalY + 0.6);
-            Utils.setPressed(mc.options.sprintKey, gap > 2 && (y >= goalY - 0.5 || !mc.player.isSubmergedInWater()));
+            mc.player.setXRot(0.0f);
+            Utils.setPressed(mc.options.keyJump, y < goalY - 0.15 || mc.player.horizontalCollision);
+            Utils.setPressed(mc.options.keyShift, y > goalY + 0.6);
+            Utils.setPressed(mc.options.keySprint, gap > 2 && (y >= goalY - 0.5 || !mc.player.isUnderWater()));
         } else {
-            boolean overWater = mc.world.getBlockState(new BlockPos(x, goalY - 1, z)).getFluidState().isIn(FluidTags.WATER);
+            boolean overWater = mc.level.getBlockState(new BlockPos(x, goalY - 1, z)).getFluidState().is(FluidTags.WATER);
             if ((autoShipwreckPath != null || overWater) && shipwreckPathStep(returningToEntry, x, z)) {
                 if (bt != null && (bt.getPathingBehavior().isPathing() || bt.getPathingBehavior().getInProgress().isPresent())) BaritoneHelper.stopAllPathing();
                 resetBreach();
@@ -5213,7 +5212,7 @@ public class SpawnerDetector extends Module {
             if (gap < 1.5) {
                 if (bt != null) bt.getPathingBehavior().cancelEverything();
                 recenterDig(autoColumn.x(), autoColumn.z(), 0.12);
-                Utils.setPressed(mc.options.jumpKey, mc.player.horizontalCollision);
+                Utils.setPressed(mc.options.keyJump, mc.player.horizontalCollision);
             } else if (bt != null && (stateTicks == 1 || stateTicks % 100 == 0)) {
                 bt.getCustomGoalProcess().setGoalAndPath(new GoalBlock(goal));
             }
@@ -5232,13 +5231,13 @@ public class SpawnerDetector extends Module {
             autoShipwreckDigProgressY = mc.player.getY();
             autoShipwreckDigProgressMined = com.hunterbuddy.util.SessionStats.get().blocksMined();
         }
-        if (!mc.world.getChunkManager().isChunkLoaded(autoSite.center.getX() >> 4, autoSite.center.getZ() >> 4)) { abort("chunk not loaded"); return; }
-        if (!mc.world.getBlockState(autoSite.center).isOf(Blocks.CHEST)) { abort("chest absent"); return; }
+        if (!mc.level.getChunkSource().hasChunk(autoSite.center.getX() >> 4, autoSite.center.getZ() >> 4)) { abort("chunk not loaded"); return; }
+        if (!mc.level.getBlockState(autoSite.center).is(Blocks.CHEST)) { abort("chest absent"); return; }
         if (handleAutoPause(true)) return;
         if (otherPlayerPresent()) { abort("player appeared"); return; }
         if (shipwreckChestInReach()) {
             releaseAllAutoKeys();
-            mc.interactionManager.cancelBlockBreaking();
+            mc.gameMode.stopDestroyBlock();
             shipwreckExitColumn(false);
             enterState(AutoState.ROOM, "shipwreck chest in reach");
             return;
@@ -5252,25 +5251,25 @@ public class SpawnerDetector extends Module {
             autoShipwreckDigProgressMined = mined;
         } else if (now - autoShipwreckDigProgressMs >= 10_000L) {
             releaseAllAutoKeys();
-            mc.interactionManager.cancelBlockBreaking();
+            mc.gameMode.stopDestroyBlock();
             enterState(AutoState.WALK, "shipwreck dig no progress");
             return;
         }
         long perBlockTimeout = 15_000L;
-        if (mc.player.isSubmergedInWater() && mc.player.getAttributeValue(EntityAttributes.SUBMERGED_MINING_SPEED) < 0.99) perBlockTimeout *= 5;
+        if (mc.player.isUnderWater() && mc.player.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED) < 0.99) perBlockTimeout *= 5;
         recenterDig(autoColumn.x(), autoColumn.z(), 0.12);
-        Utils.setPressed(mc.options.jumpKey, false);
-        Utils.setPressed(mc.options.sprintKey, false);
+        Utils.setPressed(mc.options.keyJump, false);
+        Utils.setPressed(mc.options.keySprint, false);
         mc.player.setSprinting(false);
         double gap = Math.hypot(autoColumn.x() + 0.5 - mc.player.getX(), autoColumn.z() + 0.5 - mc.player.getZ());
-        Utils.setPressed(mc.options.sneakKey, mc.player.isTouchingWater() && gap <= 0.15);
+        Utils.setPressed(mc.options.keyShift, mc.player.isInWater() && gap <= 0.15);
         if (stateTicks % 40 == 0) logNavTelemetry(String.format("DIG shipwreck gap=%.2f onGround=%s water=%s submerged=%s shift=%s below=%s", gap,
-            mc.player.isOnGround(), mc.player.isTouchingWater(), mc.player.isSubmergedInWater(), mc.options.sneakKey.isPressed(),
-            Registries.BLOCK.getId(mc.world.getBlockState(mc.player.getBlockPos().down()).getBlock()).getPath()), autoSite.center,
+            mc.player.onGround(), mc.player.isInWater(), mc.player.isUnderWater(), mc.options.keyShift.isDown(),
+            BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(mc.player.blockPosition().below()).getBlock()).getPath()), autoSite.center,
             autoDigQueuedPos == null ? 0 : autoDigBlockRetries.getOrDefault(autoDigQueuedPos, 0));
         if (gap <= 0.15 && standingOnContainer(autoSite.center)) {
             releaseAllAutoKeys();
-            mc.interactionManager.cancelBlockBreaking();
+            mc.gameMode.stopDestroyBlock();
             shipwreckExitColumn(false);
             enterState(AutoState.ROOM, "shipwreck standing on chest");
             return;
@@ -5282,24 +5281,24 @@ public class SpawnerDetector extends Module {
         }
         int y = Math.max(autoSite.center.getY() + 1, (int) Math.floor(mc.player.getY() - 0.05));
         BlockPos below = new BlockPos(autoColumn.x(), y, autoColumn.z());
-        BlockState state = mc.world.getBlockState(below);
-        if (isLavaNearShaft(below, mc.player.getBlockPos())) { abort("lava next to the shaft"); return; }
+        BlockState state = mc.level.getBlockState(below);
+        if (isLavaNearShaft(below, mc.player.blockPosition())) { abort("lava next to the shaft"); return; }
         if (isShipwreckPassable(state, below)) {
             autoDigQueuedPos = null;
             return;
         }
-        if (state.getFluidState().isIn(FluidTags.LAVA) || state.getHardness(mc.world, below) < 0) { abort("unsafe column"); return; }
+        if (state.getFluidState().is(FluidTags.LAVA) || state.getDestroySpeed(mc.level, below) < 0) { abort("unsafe column"); return; }
         if (!below.equals(autoDigQueuedPos)) {
-            if (!mc.player.isOnGround()) return;
+            if (!mc.player.onGround()) return;
             autoDigQueuedPos = below;
             autoDigBlockStartMs = System.currentTimeMillis();
         }
         autoMineTick("DIG", below, true);
         if (autoDigQueuedPos != null && now - autoDigBlockStartMs > perBlockTimeout) {
-            if (autoDigBlockRetries.merge(autoDigQueuedPos.toImmutable(), 1, Integer::sum) >= 2) {
+            if (autoDigBlockRetries.merge(autoDigQueuedPos.immutable(), 1, Integer::sum) >= 2) {
                 abort("dig block timeout");
             } else {
-                Utils.setPressed(mc.options.attackKey, false);
+                Utils.setPressed(mc.options.keyAttack, false);
                 autoDigQueuedPos = null;
                 autoDigBlockStartMs = now;
                 autoLog("DIG", autoSite.center, "dig block retry");
@@ -5345,7 +5344,7 @@ public class SpawnerDetector extends Module {
                 return;
             }
             if (autoShipwreckEmergencyGoal != null) autoShipwreckFailedExits.add(autoShipwreckEmergencyGoal);
-            else autoShipwreckEscapeYaw = MathHelper.wrapDegrees(autoShipwreckEscapeYaw + 90.0f);
+            else autoShipwreckEscapeYaw = Mth.wrapDegrees(autoShipwreckEscapeYaw + 90.0f);
             autoShipwreckEmergencyGoal = null;
             return;
         }
@@ -5354,10 +5353,10 @@ public class SpawnerDetector extends Module {
             return;
         }
         autoLog("WATCHDOG", autoSite.center, "shipwreck exit recovery " + autoShipwreckRun.exitRecoveries() + "/3 reason=" + reason);
-        if (mc.player.isSubmergedInWater()) {
+        if (mc.player.isUnderWater()) {
             shipwreckExitColumn(true);
             enterState(AutoState.SWIM_UP, "shipwreck exit recovery");
-        } else if (mc.player.isTouchingWater() && autoShipwreckRun.returning() && resumeShipwreckAtSurface()) {
+        } else if (mc.player.isInWater() && autoShipwreckRun.returning() && resumeShipwreckAtSurface()) {
             return;
         } else {
             enterState(autoShipwreckRun.exitRecoveries() == 2 ? AutoState.SELF_ASCEND : AutoState.ASCEND, "shipwreck alternate exit");
@@ -5370,7 +5369,7 @@ public class SpawnerDetector extends Module {
         if (!autoShipwreckDeferred) abandonRemainingShipwreckChests(reason);
         autoShipwreckRun.depart(System.currentTimeMillis());
         autoShipwreckRun.emergency();
-        autoShipwreckEscapeYaw = mc.player.getYaw();
+        autoShipwreckEscapeYaw = mc.player.getYRot();
         autoShipwreckEmergencySearchMs = 0;
         autoShipwreckEmergencyGoal = null;
         autoLog("WATCHDOG", autoSite.center, "shipwreck recovery exhausted, surface and leave on foot reason=" + reason);
@@ -5384,28 +5383,28 @@ public class SpawnerDetector extends Module {
             autoShipwreckEmergencyGoal = null;
             BaritoneHelper.stopAllPathing();
         }
-        if (!mc.player.isTouchingWater() && mc.player.isOnGround() && isTrueSkyHere()) {
+        if (!mc.player.isInWater() && mc.player.onGround() && isTrueSkyHere()) {
             restoreShipwreckSettings();
             BaritoneAPI.getSettings().allowPlace.value = autoSavedAllowPlace;
             autoShipwreckRun.endEmergency();
             enterState(AutoState.ASCEND, "shipwreck safe on dry ground");
             return;
         }
-        if (mc.player.isSubmergedInWater()) {
-            mc.player.setYaw(autoShipwreckEscapeYaw);
-            mc.player.setPitch(-90.0f);
-            Utils.setPressed(mc.options.forwardKey, true);
-            Utils.setPressed(mc.options.jumpKey, true);
-            Utils.setPressed(mc.options.sneakKey, false);
-            Utils.setPressed(mc.options.sprintKey, true);
-            BlockPos head = mc.player.getBlockPos().up(2);
-            if (!isShipwreckPassable(mc.world.getBlockState(head), head)) autoMineTick("SWIM_UP", head, false);
+        if (mc.player.isUnderWater()) {
+            mc.player.setYRot(autoShipwreckEscapeYaw);
+            mc.player.setXRot(-90.0f);
+            Utils.setPressed(mc.options.keyUp, true);
+            Utils.setPressed(mc.options.keyJump, true);
+            Utils.setPressed(mc.options.keyShift, false);
+            Utils.setPressed(mc.options.keySprint, true);
+            BlockPos head = mc.player.blockPosition().above(2);
+            if (!isShipwreckPassable(mc.level.getBlockState(head), head)) autoMineTick("SWIM_UP", head, false);
             return;
         }
         if (autoShipwreckEmergencyGoal == null && now - autoShipwreckEmergencySearchMs >= 5_000L) {
             autoShipwreckEmergencySearchMs = now;
             for (BlockPos point : findAscendTakeoffPoints(mc.player.getBlockX(), mc.player.getBlockZ(), 96)) {
-                if (autoShipwreckFailedExits.contains(point) || mc.world.getFluidState(point.down()).isIn(FluidTags.WATER)) continue;
+                if (autoShipwreckFailedExits.contains(point) || mc.level.getFluidState(point.below()).is(FluidTags.WATER)) continue;
                 autoShipwreckEmergencyGoal = point;
                 autoShipwreckEmergencyGoalMs = now;
                 break;
@@ -5421,16 +5420,16 @@ public class SpawnerDetector extends Module {
                 return;
             }
         }
-        if (mc.player.isTouchingWater()) {
+        if (mc.player.isInWater()) {
             if (autoShipwreckEmergencyGoal != null) {
                 recenterDig(autoShipwreckEmergencyGoal.getX(), autoShipwreckEmergencyGoal.getZ(), 0.3);
             } else {
-                mc.player.setYaw(autoShipwreckEscapeYaw);
-                Utils.setPressed(mc.options.forwardKey, true);
+                mc.player.setYRot(autoShipwreckEscapeYaw);
+                Utils.setPressed(mc.options.keyUp, true);
             }
-            mc.player.setPitch(0.0f);
-            Utils.setPressed(mc.options.jumpKey, true);
-            Utils.setPressed(mc.options.sneakKey, false);
+            mc.player.setXRot(0.0f);
+            Utils.setPressed(mc.options.keyJump, true);
+            Utils.setPressed(mc.options.keyShift, false);
         }
     }
 
@@ -5455,13 +5454,13 @@ public class SpawnerDetector extends Module {
         if (site.shipwreck != null) return evaluateShipwreckQualification(site, walkChain);
         if (isVisited(site.center)) return QualResult.reject("visited");
         if (site.room.cy() < 0 && !site.pot) return QualResult.reject("below y 0");
-        if (mc.player.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.MINING_FATIGUE)) {
+        if (mc.player.hasEffect(net.minecraft.world.effect.MobEffects.MINING_FATIGUE)) {
             return QualResult.reject("mining fatigue");
         }
-        if (!mc.world.getChunkManager().isChunkLoaded(site.center.getX() >> 4, site.center.getZ() >> 4)) {
+        if (!mc.level.getChunkSource().hasChunk(site.center.getX() >> 4, site.center.getZ() >> 4)) {
             return QualResult.reject("chunk not loaded");
         }
-        if (site.pot && !mc.world.getBlockState(site.center).isOf(Blocks.DECORATED_POT)) {
+        if (site.pot && !mc.level.getBlockState(site.center).is(Blocks.DECORATED_POT)) {
             markVisited(site.center, "pot gone");
             return QualResult.reject("pot gone");
         }
@@ -5470,10 +5469,10 @@ public class SpawnerDetector extends Module {
         double dz = site.center.getZ() + 0.5 - mc.player.getZ();
         double dist = Math.hypot(dx, dz);
 
-        boolean gliding = mc.player.isGliding();
+        boolean gliding = mc.player.isFallFlying();
         if (underground) {
             if (dist > 32) return QualResult.reject("too far to chain");
-            double dy = Math.abs(site.room.cy() - mc.player.getBlockPos().getY());
+            double dy = Math.abs(site.room.cy() - mc.player.blockPosition().getY());
             if (dy > 32) return QualResult.reject("too far to chain (vertical)");
         } else if (walkChain) {
             if (dist > 64) return QualResult.reject("too far to chain");
@@ -5509,7 +5508,7 @@ public class SpawnerDetector extends Module {
 
         if (countRockets() < autoMinRockets.get()) return QualResult.reject("not enough rockets");
         if (!hasPickaxe()) return QualResult.reject("no pickaxe");
-        if (!underground && mc.player.getEquippedStack(EquipmentSlot.CHEST).getItem() != Items.ELYTRA) return QualResult.reject("elytra not worn");
+        if (!underground && mc.player.getItemBySlot(EquipmentSlot.CHEST).getItem() != Items.ELYTRA) return QualResult.reject("elytra not worn");
 
         if (underground) return QualResult.ok(null);
 
@@ -5520,7 +5519,7 @@ public class SpawnerDetector extends Module {
             return QualResult.reject("no obsidian for ocean exit");
         }
 
-        if (plan.waterCells() >= 3 && mc.player.getAttributeValue(EntityAttributes.OXYGEN_BONUS) < 1.0) {
+        if (plan.waterCells() >= 3 && mc.player.getAttributeValue(Attributes.OXYGEN_BONUS) < 1.0) {
             return QualResult.reject("no respiration for water column");
         }
 
@@ -5583,7 +5582,7 @@ public class SpawnerDetector extends Module {
     }
 
     private ColumnPlan soloTravelColumn() {
-        BlockPos feet = mc.player.getBlockPos();
+        BlockPos feet = mc.player.blockPosition();
         int y = feet.getY();
         return new ColumnPlan(feet.getX(), feet.getZ(), y, y, false, 0, 0, 0, false, y, null, false, null);
     }
@@ -5605,9 +5604,9 @@ public class SpawnerDetector extends Module {
         autoSoloCruiseAltitude = Math.max(mc.player.getY(), autoClimbTargetY);
         autoLog("SOLO", target.center, String.format("target %d,%d,%d remaining=%d %s",
             target.center.getX(), target.center.getY(), target.center.getZ(), soloMemoryTargetCount(), details));
-        if (mc.player.isGliding()) {
+        if (mc.player.isFallFlying()) {
             enterState(AutoState.SOLO_CRUISE, details);
-        } else if (mc.player.isTouchingWater()) {
+        } else if (mc.player.isInWater()) {
             autoWaterJumpAttempts = 0;
             autoWaterJumpVertical = false;
             enterState(AutoState.WATER_JUMP, "solo water takeoff");
@@ -5624,17 +5623,17 @@ public class SpawnerDetector extends Module {
         for (Site site : sites.values()) {
             if (site.pot && qualifiesForAuto(site)) pots.add(site);
         }
-        pots.sort(Comparator.comparingDouble(site -> site.center.getSquaredDistance(mc.player.getBlockPos())));
+        pots.sort(Comparator.comparingDouble(site -> site.center.distSqr(mc.player.blockPosition())));
         return pots;
     }
 
     private void tryStartAutoFarm() {
         if (state != AutoState.IDLE) return;
         if (autoWatchdogIdlePos != null) {
-            if (mc.player.getEntityPos().squaredDistanceTo(autoWatchdogIdlePos) < 4.0) return;
+            if (mc.player.position().distanceToSqr(autoWatchdogIdlePos) < 4.0) return;
             autoWatchdogIdlePos = null;
         }
-        if (mc.world.getRegistryKey() != net.minecraft.world.World.OVERWORLD) return;
+        if (mc.level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return;
         AutoFlyingRegear regear = autoFlyingRegearModule();
         if (regear != null && regear.isRunning()) return;
 
@@ -5712,7 +5711,7 @@ public class SpawnerDetector extends Module {
                         autoTrailYaw = tf.headingYaw();
                         autoTrailYawSaved = true;
                     } else if (fm instanceof WaypointFollower) {
-                        autoWaypointYaw = mc.player.getYaw();
+                        autoWaypointYaw = mc.player.getYRot();
                         autoWaypointYawSaved = true;
                     }
                     fm.toggle();
@@ -5807,7 +5806,7 @@ public class SpawnerDetector extends Module {
         double D = Math.hypot(dx, dz);
         double H = mc.player.getY() - plan.exitY();
         double need = 0.2 * D + 20;
-        if (mc.player.isGliding() && H < need && lowGlideLogged.add(site.center)) {
+        if (mc.player.isFallFlying() && H < need && lowGlideLogged.add(site.center)) {
             autoLog("PLAN", site.center, String.format("low glide H=%.1f need=%.1f, going anyway", H, need));
         }
 
@@ -5820,67 +5819,67 @@ public class SpawnerDetector extends Module {
             plan.x(), plan.z(), plan.startY(), plan.exitY(), plan.water(), plan.blocksToBreak(), plan.waterCells(),
             plan.maxGap(), plan.skyBlocked(), rimStr, plan.holeTopY(), H, D, countRockets(),
             mc.player.getHealth() + mc.player.getAbsorptionAmount(),
-            mc.player.getAttributeValue(EntityAttributes.OXYGEN_BONUS));
+            mc.player.getAttributeValue(Attributes.OXYGEN_BONUS));
 
         enterState(AutoState.PREPARE, details);
     }
 
     @EventHandler
     private void onAutoProgressPacketSent(PacketEvent.Sent event) {
-        if (state == AutoState.IDLE || mc.world == null) return;
-        if (event.packet instanceof PlayerActionC2SPacket packet
-            && (packet.getAction() == PlayerActionC2SPacket.Action.START_DESTROY_BLOCK
-                || packet.getAction() == PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK)) {
-            BlockState block = mc.world.getBlockState(packet.getPos());
-            if (!block.isAir() && !(block.getBlock() instanceof FluidBlock)) {
-                autoProgressPendingBreaks.add(packet.getPos().toImmutable());
+        if (state == AutoState.IDLE || mc.level == null) return;
+        if (event.packet instanceof ServerboundPlayerActionPacket packet
+            && (packet.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK
+                || packet.getAction() == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK)) {
+            BlockState block = mc.level.getBlockState(packet.getPos());
+            if (!block.isAir() && !(block.getBlock() instanceof LiquidBlock)) {
+                autoProgressPendingBreaks.add(packet.getPos().immutable());
             }
         }
     }
 
     @EventHandler(priority = -1000)
     private void onAutoProgressPacketReceive(PacketEvent.Receive event) {
-        if (event.isCancelled() || state == AutoState.IDLE || mc.player == null || mc.world == null) return;
-        if (event.packet instanceof BlockUpdateS2CPacket packet) {
-            confirmAutoProgressBreak(packet.getPos(), packet.getState());
-        } else if (event.packet instanceof ChunkDeltaUpdateS2CPacket packet) {
-            packet.visitUpdates(this::confirmAutoProgressBreak);
-        } else if (event.packet instanceof ItemPickupAnimationS2CPacket packet
-            && packet.getCollectorEntityId() == mc.player.getId() && packet.getStackAmount() > 0
-            && mc.world.getEntityById(packet.getEntityId()) instanceof ItemEntity) {
+        if (event.isCancelled() || state == AutoState.IDLE || mc.player == null || mc.level == null) return;
+        if (event.packet instanceof ClientboundBlockUpdatePacket packet) {
+            confirmAutoProgressBreak(packet.getPos(), packet.getBlockState());
+        } else if (event.packet instanceof ClientboundSectionBlocksUpdatePacket packet) {
+            packet.runUpdates(this::confirmAutoProgressBreak);
+        } else if (event.packet instanceof ClientboundTakeItemEntityPacket packet
+            && packet.getPlayerId() == mc.player.getId() && packet.getAmount() > 0
+            && mc.level.getEntity(packet.getItemId()) instanceof ItemEntity) {
             autoProgressServerEvents.incrementAndGet();
         }
     }
 
     private void confirmAutoProgressBreak(BlockPos pos, BlockState block) {
-        if ((block.isAir() || block.getBlock() instanceof FluidBlock) && autoProgressPendingBreaks.remove(pos)) {
+        if ((block.isAir() || block.getBlock() instanceof LiquidBlock) && autoProgressPendingBreaks.remove(pos)) {
             autoProgressServerEvents.incrementAndGet();
         }
     }
 
     private boolean autoWatchdogRetryBlocked(Site site) {
-        Vec3d origin = autoWatchdogRetryOrigins.get(site.center);
+        Vec3 origin = autoWatchdogRetryOrigins.get(site.center);
         if (origin == null) return false;
         double dx = mc.player.getX() - origin.x;
         double dz = mc.player.getZ() - origin.z;
-        if (!mc.player.isGliding() || dx * dx + dz * dz < 32.0 * 32.0) return true;
+        if (!mc.player.isFallFlying() || dx * dx + dz * dz < 32.0 * 32.0) return true;
         autoWatchdogRetryOrigins.remove(site.center);
         return false;
     }
 
     private boolean autoNoProgressWatchdog(long now) {
-        Vec3d pos = mc.player.getEntityPos();
+        Vec3 pos = mc.player.position();
         int mined = com.hunterbuddy.util.SessionStats.get().blocksMined();
         long events = autoProgressServerEvents.get();
         double cruiseGain = 0.0;
-        if (state == AutoState.SOLO_CRUISE && mc.player.isGliding() && autoSoloTarget != null && autoProgressPos != null) {
+        if (state == AutoState.SOLO_CRUISE && mc.player.isFallFlying() && autoSoloTarget != null && autoProgressPos != null) {
             double targetX = autoSoloTarget.center.getX() + 0.5;
             double targetZ = autoSoloTarget.center.getZ() + 0.5;
             cruiseGain = Math.hypot(autoProgressPos.x - targetX, autoProgressPos.z - targetZ)
                 - Math.hypot(pos.x - targetX, pos.z - targetZ);
         }
         if (autoProgressPos == null || cruiseGain >= 2.0
-            || (!mc.player.isGliding() && (mined > autoProgressMined || events != autoProgressEventsSeen))) {
+            || (!mc.player.isFallFlying() && (mined > autoProgressMined || events != autoProgressEventsSeen))) {
             autoProgressPos = pos;
             autoProgressTickMs = now;
             autoProgressElapsedMs = 0;
@@ -5915,15 +5914,15 @@ public class SpawnerDetector extends Module {
             return;
         }
         AutoState from = state;
-        BlockPos center = autoSite != null ? autoSite.center : mc.player.getBlockPos();
+        BlockPos center = autoSite != null ? autoSite.center : mc.player.blockPosition();
         autoLog("WATCHDOG", center, "no progress 180s state=" + from + " player=" + playerPosLabel());
         restoreExitReturnSettings();
         if (takeoff.isActive()) takeoff.cancel();
         BaritoneHelper.stopAllPathing();
         releaseAllAutoKeys();
-        mc.interactionManager.cancelBlockBreaking();
-        if (mc.currentScreen instanceof GenericContainerScreen || mc.currentScreen instanceof ShulkerBoxScreen) {
-            mc.player.closeHandledScreen();
+        mc.gameMode.stopDestroyBlock();
+        if (mc.screen instanceof ContainerScreen || mc.screen instanceof ShulkerBoxScreen) {
+            mc.player.closeContainer();
         }
         if (autoPaused) endAutoPause();
         autoChestplateAllowed = false;
@@ -5939,7 +5938,7 @@ public class SpawnerDetector extends Module {
         if (!center.equals(autoWatchdogAbandonedSite)) {
             autoWatchdogAbandonedSite = center;
             if (autoAbandonedOnce.add(center)) {
-                autoWatchdogRetryOrigins.put(center, mc.player.getEntityPos());
+                autoWatchdogRetryOrigins.put(center, mc.player.position());
                 autoLog("WATCHDOG", center, "abandoned once, retry after flying 32 blocks away");
             } else if (!isVisited(center)) {
                 markVisited(center, "abandoned twice");
@@ -5953,23 +5952,23 @@ public class SpawnerDetector extends Module {
             case TAKEOFF, CLIMB, SHAFT_ALIGN, SHAFT_FLY -> 8;
             default -> 0;
         };
-        if (mc.player.isGliding()) {
+        if (mc.player.isFallFlying()) {
             if ((autoWatchdogExitMethods & 16) == 0) {
                 autoWatchdogExitMethods |= 16;
                 if (autoSoloMode) beginSoloCruise("watchdog, leave site in flight");
                 else enterState(AutoState.RESUME, "watchdog, leave site in flight");
                 return;
             }
-        } else if (mc.player.isOnGround() || mc.player.isTouchingWater()) {
-            if (mc.player.isTouchingWater() && (autoWatchdogExitMethods & 1) == 0) {
+        } else if (mc.player.onGround() || mc.player.isInWater()) {
+            if (mc.player.isInWater() && (autoWatchdogExitMethods & 1) == 0) {
                 autoWatchdogExitMethods |= 1;
                 autoWaterJumpAttempts = 0;
                 autoWaterJumpVertical = false;
-                boolean surfaced = !mc.player.isSubmergedInWater() && isClearSkyHere();
+                boolean surfaced = !mc.player.isUnderWater() && isClearSkyHere();
                 enterState(surfaced ? AutoState.WATER_JUMP : AutoState.SWIM_UP, "watchdog, water exit");
                 return;
             }
-            if (mc.player.isOnGround() && !mc.player.isTouchingWater() && isTrueSkyHere() && isClearSkyHere()
+            if (mc.player.onGround() && !mc.player.isInWater() && isTrueSkyHere() && isClearSkyHere()
                 && (autoWatchdogExitMethods & 8) == 0) {
                 autoWatchdogExitMethods |= 8;
                 autoAscendArrivedAt = null;
@@ -5991,18 +5990,18 @@ public class SpawnerDetector extends Module {
     }
 
     private void finishAutoWatchdog(String reason) {
-        if (isShipwreck() && mc.player.isTouchingWater()) {
+        if (isShipwreck() && mc.player.isInWater()) {
             recoverShipwreckExit(reason);
             return;
         }
-        autoLog("WATCHDOG", autoSite != null ? autoSite.center : mc.player.getBlockPos(), reason + ", IDLE until moved 2 blocks");
+        autoLog("WATCHDOG", autoSite != null ? autoSite.center : mc.player.blockPosition(), reason + ", IDLE until moved 2 blocks");
         restoreExitReturnSettings();
         restoreAutoThrowawayItems();
         BaritoneAPI.getSettings().allowPlace.value = autoSavedAllowPlace;
         BaritoneHelper.stopAllPathing();
         releaseAllAutoKeys();
         if (takeoff.isActive()) takeoff.cancel();
-        autoWatchdogIdlePos = mc.player.getEntityPos();
+        autoWatchdogIdlePos = mc.player.position();
         resetAutoState();
     }
 
@@ -6013,9 +6012,9 @@ public class SpawnerDetector extends Module {
         if (autoHitThisTick) {
             autoLastHurtTime = mc.player.hurtTime;
             autoLastHitMs = System.currentTimeMillis();
-            DamageSource hitSource = mc.player.getRecentDamageSource();
-            Entity hitAttacker = hitSource != null ? hitSource.getAttacker() : null;
-            if (hitAttacker instanceof AbstractSkeletonEntity || hitAttacker instanceof WitchEntity) {
+            DamageSource hitSource = mc.player.getLastDamageSource();
+            Entity hitAttacker = hitSource != null ? hitSource.getEntity() : null;
+            if (hitAttacker instanceof AbstractSkeleton || hitAttacker instanceof Witch) {
                 autoHostileIds.add(hitAttacker.getId());
             }
             if (state == AutoState.SHAFT_ALIGN || state == AutoState.SHAFT_FLY) {
@@ -6028,13 +6027,13 @@ public class SpawnerDetector extends Module {
 
         try {
             AutoFlyingRegear regear = autoFlyingRegearModule();
-            if (regear != null && regear.isRunning() && isShipwreck() && mc.player.isTouchingWater()) {
+            if (regear != null && regear.isRunning() && isShipwreck() && mc.player.isInWater()) {
                 if (!autoShipwreckDeferred && !isVisited(autoSite.center)) abandonShipwreckChest("regear", System.currentTimeMillis());
             } else {
             if (regear != null && regear.isRunning()) {
                 boolean tellAreaLoader = autoAreaLoaderWasOn;
                 Module fm = selectedFlightModule();
-                autoLog("YIELD", autoSite != null ? autoSite.center : mc.player.getBlockPos(), "AutoFlyingRegear took over");
+                autoLog("YIELD", autoSite != null ? autoSite.center : mc.player.blockPosition(), "AutoFlyingRegear took over");
                 releaseAllAutoKeys();
                 if (takeoff.isActive()) takeoff.cancel();
                 BaritoneHelper.stopAllPathing();
@@ -6104,7 +6103,7 @@ public class SpawnerDetector extends Module {
                     autoTrailYaw = tf.headingYaw();
                     autoTrailYawSaved = true;
                 } else if (fm instanceof WaypointFollower) {
-                    autoWaypointYaw = mc.player.getYaw();
+                    autoWaypointYaw = mc.player.getYRot();
                     autoWaypointYawSaved = true;
                 }
                 fm.toggle();
@@ -6123,7 +6122,7 @@ public class SpawnerDetector extends Module {
             if (er != null && er.isActive()) er.toggle();
         }
 
-        if (mc.player.isGliding()) {
+        if (mc.player.isFallFlying()) {
             autoLandSpotAttempts = 0;
             autoLandSpotGaveUpLogged = false;
             autoWaterDiveClearTicks = 0;
@@ -6146,12 +6145,12 @@ public class SpawnerDetector extends Module {
     }
 
     private void applyGlideRotation(float yaw, float pitch) {
-        float curYaw = mc.player.getYaw();
-        float curPitch = mc.player.getPitch();
-        float yawDiff = MathHelper.clamp(MathHelper.wrapDegrees(yaw - curYaw), -12.0f, 12.0f);
-        float pitchDiff = MathHelper.clamp(pitch - curPitch, -12.0f, 12.0f);
-        mc.player.setYaw(curYaw + yawDiff);
-        mc.player.setPitch(MathHelper.clamp(curPitch + pitchDiff, -90.0f, 90.0f));
+        float curYaw = mc.player.getYRot();
+        float curPitch = mc.player.getXRot();
+        float yawDiff = Mth.clamp(Mth.wrapDegrees(yaw - curYaw), -12.0f, 12.0f);
+        float pitchDiff = Mth.clamp(pitch - curPitch, -12.0f, 12.0f);
+        mc.player.setYRot(curYaw + yawDiff);
+        mc.player.setXRot(Mth.clamp(curPitch + pitchDiff, -90.0f, 90.0f));
     }
 
     private void logFlightTelemetry(String tag, double H, double D, double speedH, double vy) {
@@ -6159,9 +6158,9 @@ public class SpawnerDetector extends Module {
         HunterBuddyAddon.LOG.info(
             "[SpawnerDetector/auto] {} site={},{},{} H={} D={} yaw={} pitch={} vy={} speedH={} gliding={} onGround={} health={}",
             tag, autoSite.center.getX(), autoSite.center.getY(), autoSite.center.getZ(),
-            String.format("%.1f", H), String.format("%.1f", D), String.format("%.1f", mc.player.getYaw()),
-            String.format("%.1f", mc.player.getPitch()), String.format("%.2f", vy), String.format("%.2f", speedH),
-            mc.player.isGliding(), mc.player.isOnGround(),
+            String.format("%.1f", H), String.format("%.1f", D), String.format("%.1f", mc.player.getYRot()),
+            String.format("%.1f", mc.player.getXRot()), String.format("%.2f", vy), String.format("%.2f", speedH),
+            mc.player.isFallFlying(), mc.player.onGround(),
             String.format("%.1f", mc.player.getHealth() + mc.player.getAbsorptionAmount()));
     }
 
@@ -6170,16 +6169,16 @@ public class SpawnerDetector extends Module {
         HunterBuddyAddon.LOG.info(
             "[SpawnerDetector/auto] {} site={},{},{} H={} D={} yaw={} pitch={} vy={} speedH={} gliding={} onGround={} health={} pos={},{},{}",
             tag, autoSite.center.getX(), autoSite.center.getY(), autoSite.center.getZ(),
-            String.format("%.1f", H), String.format("%.1f", D), String.format("%.1f", mc.player.getYaw()),
-            String.format("%.1f", mc.player.getPitch()), String.format("%.2f", vy), String.format("%.2f", speedH),
-            mc.player.isGliding(), mc.player.isOnGround(),
+            String.format("%.1f", H), String.format("%.1f", D), String.format("%.1f", mc.player.getYRot()),
+            String.format("%.1f", mc.player.getXRot()), String.format("%.2f", vy), String.format("%.2f", speedH),
+            mc.player.isFallFlying(), mc.player.onGround(),
             String.format("%.1f", mc.player.getHealth() + mc.player.getAbsorptionAmount()),
             String.format("%.1f", px), String.format("%.1f", py), String.format("%.1f", pz));
     }
 
     private void logNavTelemetry(String tag, BlockPos goal, int retries) {
         if (!log.get() || stateTicks % 40 != 0) return;
-        BlockPos pos = mc.player.getBlockPos();
+        BlockPos pos = mc.player.blockPosition();
         IBaritone bt = primaryBaritone();
         boolean pathing = bt != null && bt.getPathingBehavior().isPathing();
         HunterBuddyAddon.LOG.info(
@@ -6190,27 +6189,27 @@ public class SpawnerDetector extends Module {
     }
 
     private String playerPosLabel() {
-        BlockPos p = mc.player.getBlockPos();
+        BlockPos p = mc.player.blockPosition();
         return p.getX() + "," + p.getY() + "," + p.getZ();
     }
 
-    private boolean rayBlocked(Vec3d from, Vec3d to) {
-        HitResult hit = mc.world.raycast(new RaycastContext(
-            from, to, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
+    private boolean rayBlocked(Vec3 from, Vec3 to) {
+        HitResult hit = mc.level.clip(new ClipContext(
+            from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player));
         return hit != null && hit.getType() == HitResult.Type.BLOCK;
     }
 
     private boolean pathToPointBlocked(double px, double py, double pz, double tx, double ty, double tz) {
         double dx = tx - px, dz = tz - pz;
         double horiz = Math.hypot(dx, dz);
-        if (horiz < 1.0e-3) return rayBlocked(new Vec3d(px, py, pz), new Vec3d(tx, ty, tz));
+        if (horiz < 1.0e-3) return rayBlocked(new Vec3(px, py, pz), new Vec3(tx, ty, tz));
 
         double offX = -dz / horiz * 0.3;
         double offZ = dx / horiz * 0.3;
 
-        if (rayBlocked(new Vec3d(px, py, pz), new Vec3d(tx, ty, tz))) return true;
-        if (rayBlocked(new Vec3d(px + offX, py, pz + offZ), new Vec3d(tx + offX, ty, tz + offZ))) return true;
-        if (rayBlocked(new Vec3d(px - offX, py, pz - offZ), new Vec3d(tx - offX, ty, tz - offZ))) return true;
+        if (rayBlocked(new Vec3(px, py, pz), new Vec3(tx, ty, tz))) return true;
+        if (rayBlocked(new Vec3(px + offX, py, pz + offZ), new Vec3(tx + offX, ty, tz + offZ))) return true;
+        if (rayBlocked(new Vec3(px - offX, py, pz - offZ), new Vec3(tx - offX, ty, tz - offZ))) return true;
         return false;
     }
 
@@ -6242,7 +6241,7 @@ public class SpawnerDetector extends Module {
         for (int d = 4; d <= 20; d += 4) {
             int sx = (int) Math.floor(px + dirX * d);
             int sz = (int) Math.floor(pz + dirZ * d);
-            int top = mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING, sx, sz);
+            int top = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, sx, sz);
             if (py - top < 8) return true;
         }
         return false;
@@ -6255,11 +6254,11 @@ public class SpawnerDetector extends Module {
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 int x = plan.x() + dx, z = plan.z() + dz;
-                if (!mc.world.getChunkManager().isChunkLoaded(x >> 4, z >> 4)) return false;
+                if (!mc.level.getChunkSource().hasChunk(x >> 4, z >> 4)) return false;
 
-                int topY = mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z);
-                BlockState top = mc.world.getBlockState(new BlockPos(x, topY - 1, z));
-                if (!top.getFluidState().isIn(FluidTags.WATER)) return false;
+                int topY = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+                BlockState top = mc.level.getBlockState(new BlockPos(x, topY - 1, z));
+                if (!top.getFluidState().is(FluidTags.WATER)) return false;
             }
         }
 
@@ -6267,27 +6266,27 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean playerOverWater() {
-        int x = MathHelper.floor(mc.player.getX());
-        int z = MathHelper.floor(mc.player.getZ());
-        if (!mc.world.getChunkManager().isChunkLoaded(x >> 4, z >> 4)) return false;
+        int x = Mth.floor(mc.player.getX());
+        int z = Mth.floor(mc.player.getZ());
+        if (!mc.level.getChunkSource().hasChunk(x >> 4, z >> 4)) return false;
 
-        int topY = mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z);
-        return mc.world.getBlockState(new BlockPos(x, topY - 1, z)).getFluidState().isIn(FluidTags.WATER);
+        int topY = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+        return mc.level.getBlockState(new BlockPos(x, topY - 1, z)).getFluidState().is(FluidTags.WATER);
     }
 
     private double groundHeightBelowPlayer() {
-        int x = MathHelper.floor(mc.player.getX());
-        int z = MathHelper.floor(mc.player.getZ());
-        if (!mc.world.getChunkManager().isChunkLoaded(x >> 4, z >> 4)) return 0.0;
+        int x = Mth.floor(mc.player.getX());
+        int z = Mth.floor(mc.player.getZ());
+        if (!mc.level.getChunkSource().hasChunk(x >> 4, z >> 4)) return 0.0;
 
-        int topY = mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z);
+        int topY = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
         return mc.player.getY() - topY;
     }
 
     private void tickApproach() {
         stateTicks++;
 
-        if (mc.player.isOnGround() || mc.player.isTouchingWater() || !mc.player.isGliding()) {
+        if (mc.player.onGround() || mc.player.isInWater() || !mc.player.isFallFlying()) {
             enterState(AutoState.WALK, "landed");
             return;
         }
@@ -6302,7 +6301,7 @@ public class SpawnerDetector extends Module {
         double dx = (plan.x() + 0.5) - px, dz = (plan.z() + 0.5) - pz;
         double D = Math.hypot(dx, dz);
         double H = py - (plan.water() ? plan.exitY() : (plan.rim() != null ? plan.rim().getY() : plan.holeTopY()));
-        Vec3d vel = mc.player.getVelocity();
+        Vec3 vel = mc.player.getDeltaMovement();
         double speed = vel.length();
         double speedH = Math.hypot(vel.x, vel.z);
         BlockPos land = autoLandSpot;
@@ -6312,7 +6311,7 @@ public class SpawnerDetector extends Module {
 
         if (D > 28) {
             double raw = Math.toDegrees(Math.atan2(H - autoFlareHeight.get(), D - 28));
-            float pitch = (float) MathHelper.clamp(raw, -5.0, 45.0);
+            float pitch = (float) Mth.clamp(raw, -5.0, 45.0);
             if (speed > 2.2) pitch -= 15.0f;
             if (terrainCloseAhead(px, py, pz, yaw)) pitch -= 10.0f;
             if (speedH < 0.3) pitch = 30.0f;
@@ -6346,8 +6345,8 @@ public class SpawnerDetector extends Module {
             }
 
             double angleToCenter = Math.toDegrees(Math.atan2(-yawDx, yawDz));
-            double correction = MathHelper.clamp((D - 24) * 2, -30.0, 30.0);
-            float heading = (float) MathHelper.wrapDegrees(angleToCenter + 90.0 + correction);
+            double correction = Mth.clamp((D - 24) * 2, -30.0, 30.0);
+            float heading = (float) Mth.wrapDegrees(angleToCenter + 90.0 + correction);
             float pitch = 35.0f;
             if (speed > 2.2) pitch -= 15.0f;
             applyGlideRotation(heading, pitch);
@@ -6372,7 +6371,7 @@ public class SpawnerDetector extends Module {
 
         if (mc.player.isInLava()) { abort("in lava"); return; }
 
-        if (mc.player.isOnGround() || mc.player.isTouchingWater()) {
+        if (mc.player.onGround() || mc.player.isInWater()) {
             double after = mc.player.getHealth();
             autoLog("FINAL", autoSite.center,
                 String.format("landed health %.1f -> %.1f", autoHealthBeforeLanding, after));
@@ -6403,7 +6402,7 @@ public class SpawnerDetector extends Module {
         double D = Math.hypot(dx, dz);
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
 
-        Vec3d vel = mc.player.getVelocity();
+        Vec3 vel = mc.player.getDeltaMovement();
         double speedH = Math.hypot(vel.x, vel.z);
         double targetY = plan.exitY();
         double H = py - targetY;
@@ -6433,7 +6432,7 @@ public class SpawnerDetector extends Module {
             autoFinalDiving = true;
             autoLog("FINAL", autoSite.center, String.format("diving into water H=%.1f D=%.1f", H, D));
         }
-        float divePitch = (float) MathHelper.clamp(Math.toDegrees(Math.atan2(H, D)), 0.0, 85.0);
+        float divePitch = (float) Mth.clamp(Math.toDegrees(Math.atan2(H, D)), 0.0, 85.0);
         applyGlideRotation(yaw, divePitch);
         logFlightTelemetry("FINAL", H, D, speedH, vel.y, px, py, pz);
     }
@@ -6447,7 +6446,7 @@ public class SpawnerDetector extends Module {
         double yawDz = land != null ? (land.getZ() + 0.5) - mc.player.getZ() : dz;
         float yaw = (float) Math.toDegrees(Math.atan2(-yawDx, yawDz));
 
-        Vec3d vel = mc.player.getVelocity();
+        Vec3 vel = mc.player.getDeltaMovement();
         double groundHeight = groundHeightBelowPlayer();
         boolean waterMode = isWaterLandingZone() && playerOverWater() && groundHeight > 20.0;
 
@@ -6473,8 +6472,8 @@ public class SpawnerDetector extends Module {
         }
 
         double err = vel.y - targetVy;
-        float pitch = mc.player.getPitch() + (float) MathHelper.clamp(err * 40.0, -6.0, 6.0);
-        pitch = MathHelper.clamp(pitch, pitchMin, pitchMax);
+        float pitch = mc.player.getXRot() + (float) Mth.clamp(err * 40.0, -6.0, 6.0);
+        pitch = Mth.clamp(pitch, pitchMin, pitchMax);
         applyGlideRotation(yaw, pitch);
 
         double D = Math.hypot(dx, dz);
@@ -6491,13 +6490,13 @@ public class SpawnerDetector extends Module {
         double dz = (z + 0.5) - mc.player.getZ();
         double horiz = Math.hypot(dx, dz);
         if (horiz < eps) {
-            Utils.setPressed(mc.options.forwardKey, false);
+            Utils.setPressed(mc.options.keyUp, false);
             return true;
         }
         float targetYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-        float yawDiff = MathHelper.wrapDegrees(targetYaw - mc.player.getYaw());
-        if (Math.abs(yawDiff) > 5.0f) mc.player.setYaw(mc.player.getYaw() + Math.signum(yawDiff) * 5.0f);
-        Utils.setPressed(mc.options.forwardKey, Math.abs(yawDiff) < 30.0f);
+        float yawDiff = Mth.wrapDegrees(targetYaw - mc.player.getYRot());
+        if (Math.abs(yawDiff) > 5.0f) mc.player.setYRot(mc.player.getYRot() + Math.signum(yawDiff) * 5.0f);
+        Utils.setPressed(mc.options.keyUp, Math.abs(yawDiff) < 30.0f);
         return false;
     }
 
@@ -6507,11 +6506,11 @@ public class SpawnerDetector extends Module {
         autoBaritoneRetries = 0;
         IBaritone bt = primaryBaritone();
         if (bt != null) {
-            Goal goal = autoColumn.rim() != null && mc.player.getBlockPos().getY() > autoColumn.startY() + 3
+            Goal goal = autoColumn.rim() != null && mc.player.blockPosition().getY() > autoColumn.startY() + 3
                 ? new GoalBlock(autoColumn.rim())
-                : autoColumn.water() && mc.player.getBlockPos().getY() >= autoColumn.exitY() - 1
+                : autoColumn.water() && mc.player.blockPosition().getY() >= autoColumn.exitY() - 1
                     ? new GoalBlock(new BlockPos(autoColumn.x(), autoColumn.exitY() - 1, autoColumn.z()))
-                    : !autoColumn.water() && autoColumn.rim() == null && mc.player.getBlockPos().getY() > autoColumn.startY() + 3
+                    : !autoColumn.water() && autoColumn.rim() == null && mc.player.blockPosition().getY() > autoColumn.startY() + 3
                         ? new GoalNear(new BlockPos(autoColumn.x(), autoColumn.holeTopY(), autoColumn.z()), 1)
                         : new GoalBlock(new BlockPos(autoColumn.x(), autoColumn.startY(), autoColumn.z()));
             bt.getCustomGoalProcess().setGoalAndPath(goal);
@@ -6529,7 +6528,7 @@ public class SpawnerDetector extends Module {
 
         if (stateTicks == 1) {
             double startHoriz = Math.hypot((autoColumn.x() + 0.5) - mc.player.getX(), (autoColumn.z() + 0.5) - mc.player.getZ());
-            autoWalkDirect = autoColumn.water() && mc.player.isTouchingWater();
+            autoWalkDirect = autoColumn.water() && mc.player.isInWater();
             autoWalkStepping = false;
             autoWalkSwimOverride = false;
             autoWalkDirectDryTicks = 0;
@@ -6569,7 +6568,7 @@ public class SpawnerDetector extends Module {
             autoWalkBestDist = walkHoriz;
             autoWalkBestDistTick = stateTicks;
         }
-        int sinkFeetY = mc.player.getBlockPos().getY();
+        int sinkFeetY = mc.player.blockPosition().getY();
         if (autoWalkDirect && (autoColumn.water() || autoWalkSwimOverride) && walkHoriz <= 0.5) {
             if (autoWalkSinkBestTick < 0 || sinkFeetY < autoWalkSinkBestY) {
                 autoWalkSinkBestY = sinkFeetY;
@@ -6594,7 +6593,7 @@ public class SpawnerDetector extends Module {
                 ? String.format("sink stuck 5s at y=%d, re-approach %d by air", sinkFeetY, autoWalkReapproachCount)
                 : "no progress 60s, re-approach " + autoWalkReapproachCount + " by air");
             if (isClearSkyHere()) {
-                if (mc.player.isTouchingWater()) {
+                if (mc.player.isInWater()) {
                     autoWaterJumpAttempts = 0;
                     autoWaterJumpVertical = false;
                     enterState(AutoState.WATER_JUMP, "");
@@ -6608,13 +6607,13 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        if (autoWalkDirect && !mc.player.isTouchingWater() && mc.player.isOnGround()) {
+        if (autoWalkDirect && !mc.player.isInWater() && mc.player.onGround()) {
             autoWalkDirectDryTicks++;
         } else {
             autoWalkDirectDryTicks = 0;
         }
 
-        if (autoWalkDirect && !(autoColumn.water() || autoWalkSwimOverride) && mc.player.horizontalCollision && mc.player.isTouchingWater()) {
+        if (autoWalkDirect && !(autoColumn.water() || autoWalkSwimOverride) && mc.player.horizontalCollision && mc.player.isInWater()) {
             autoWalkDirectStuckTicks++;
         } else {
             autoWalkDirectStuckTicks = 0;
@@ -6646,14 +6645,14 @@ public class SpawnerDetector extends Module {
 
     private int waterHoleMouthY(ColumnPlan c) {
         int highestFloorY = Integer.MIN_VALUE;
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
-        for (Direction dir : Direction.Type.HORIZONTAL) {
-            int nx = c.x() + dir.getOffsetX();
-            int nz = c.z() + dir.getOffsetZ();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            int nx = c.x() + dir.getStepX();
+            int nz = c.z() + dir.getStepZ();
             for (int y = c.exitY() - 1; y >= c.startY(); y--) {
                 cursor.set(nx, y, nz);
-                BlockState state = mc.world.getBlockState(cursor);
-                if (state.getFluidState().isIn(FluidTags.WATER) || isOpenState(state, cursor)) continue;
+                BlockState state = mc.level.getBlockState(cursor);
+                if (state.getFluidState().is(FluidTags.WATER) || isOpenState(state, cursor)) continue;
                 if (state.getFluidState().isEmpty()) highestFloorY = Math.max(highestFloorY, y);
                 break;
             }
@@ -6672,44 +6671,44 @@ public class SpawnerDetector extends Module {
         if (horiz > 0.5) {
             if (autoColumn.water() || autoWalkSwimOverride) {
                 phase = "swim-descend";
-                BlockPos feet = mc.player.getBlockPos();
-                BlockPos below1 = feet.down();
-                BlockPos below2 = feet.down(2);
-                boolean onFloor = !isOpenState(mc.world.getBlockState(below1), below1);
-                boolean nearFloor = onFloor || !isOpenState(mc.world.getBlockState(below2), below2);
+                BlockPos feet = mc.player.blockPosition();
+                BlockPos below1 = feet.below();
+                BlockPos below2 = feet.below(2);
+                boolean onFloor = !isOpenState(mc.level.getBlockState(below1), below1);
+                boolean nearFloor = onFloor || !isOpenState(mc.level.getBlockState(below2), below2);
                 boolean horizCollision = mc.player.horizontalCollision;
                 boolean sprintSwim = horiz > 2.0
-                    && mc.player.isTouchingWater()
-                    && mc.player.getHungerManager().getFoodLevel() > 6;
+                    && mc.player.isInWater()
+                    && mc.player.getFoodData().getFoodLevel() > 6;
                 if (sprintSwim) {
-                    Vec3d eye = mc.player.getEyePos();
+                    Vec3 eye = mc.player.getEyePosition();
                     double pitchX = (autoColumn.x() + 0.5) - eye.x;
                     double pitchY = (waterHoleMouthY(autoColumn) + 0.5) - eye.y;
                     double pitchZ = (autoColumn.z() + 0.5) - eye.z;
-                    float pitch = MathHelper.wrapDegrees((float) -Math.toDegrees(Math.atan2(pitchY, Math.hypot(pitchX, pitchZ))));
-                    mc.player.setPitch(MathHelper.clamp(pitch, -90.0f, 90.0f));
-                    Utils.setPressed(mc.options.sprintKey, true);
-                    Utils.setPressed(mc.options.forwardKey, true);
-                    Utils.setPressed(mc.options.sneakKey, false);
-                    Utils.setPressed(mc.options.jumpKey, horizCollision);
+                    float pitch = Mth.wrapDegrees((float) -Math.toDegrees(Math.atan2(pitchY, Math.hypot(pitchX, pitchZ))));
+                    mc.player.setXRot(Mth.clamp(pitch, -90.0f, 90.0f));
+                    Utils.setPressed(mc.options.keySprint, true);
+                    Utils.setPressed(mc.options.keyUp, true);
+                    Utils.setPressed(mc.options.keyShift, false);
+                    Utils.setPressed(mc.options.keyJump, horizCollision);
                 } else {
-                    Utils.setPressed(mc.options.sprintKey, false);
-                    Utils.setPressed(mc.options.jumpKey, horizCollision || onFloor);
-                    Utils.setPressed(mc.options.sneakKey, !horizCollision && !nearFloor && !mc.player.isOnGround());
+                    Utils.setPressed(mc.options.keySprint, false);
+                    Utils.setPressed(mc.options.keyJump, horizCollision || onFloor);
+                    Utils.setPressed(mc.options.keyShift, !horizCollision && !nearFloor && !mc.player.onGround());
                 }
             } else {
                 phase = "swim";
-                boolean headUnderwater = mc.player.isSubmergedInWater();
+                boolean headUnderwater = mc.player.isUnderWater();
                 boolean holdJump = mc.player.horizontalCollision || headUnderwater;
-                Utils.setPressed(mc.options.sprintKey, false);
-                Utils.setPressed(mc.options.jumpKey, holdJump);
-                Utils.setPressed(mc.options.sneakKey, false);
+                Utils.setPressed(mc.options.keySprint, false);
+                Utils.setPressed(mc.options.keyJump, holdJump);
+                Utils.setPressed(mc.options.keyShift, false);
             }
         } else {
             phase = "sink";
-            Utils.setPressed(mc.options.sprintKey, false);
-            Utils.setPressed(mc.options.jumpKey, false);
-            Utils.setPressed(mc.options.sneakKey, horiz <= 0.15);
+            Utils.setPressed(mc.options.keySprint, false);
+            Utils.setPressed(mc.options.keyJump, false);
+            Utils.setPressed(mc.options.keyShift, horiz <= 0.15);
         }
 
         if ((autoColumn.water() || autoWalkSwimOverride) && (phase.equals("swim-descend") || phase.equals("sink"))) {
@@ -6721,13 +6720,13 @@ public class SpawnerDetector extends Module {
             autoWalkDirectSwimBreakTarget = null;
         }
 
-        int feetY = mc.player.getBlockPos().getY();
+        int feetY = mc.player.blockPosition().getY();
         boolean feetOk = Math.abs(feetY - autoColumn.startY()) <= 1
             || feetY <= autoSite.room.cy() + 3;
         BlockPos sinkBelow = new BlockPos(autoColumn.x(), feetY - 1, autoColumn.z());
-        BlockState sinkBelowState = mc.world.getBlockState(sinkBelow);
+        BlockState sinkBelowState = mc.level.getBlockState(sinkBelow);
         boolean onColumnBlock = !isOpenState(sinkBelowState, sinkBelow) && sinkBelowState.getFluidState().isEmpty();
-        if (mc.player.isOnGround() && (feetOk || onColumnBlock) && centered) {
+        if (mc.player.onGround() && (feetOk || onColumnBlock) && centered) {
             releaseAllAutoKeys();
             enterDigState("");
             return;
@@ -6741,7 +6740,7 @@ public class SpawnerDetector extends Module {
             swimBreakStep();
             return;
         }
-        BlockPos curPos = mc.player.getBlockPos();
+        BlockPos curPos = mc.player.blockPosition();
         if (mc.player.horizontalCollision && curPos.equals(autoWalkDirectSwimStuckPos)) {
             autoWalkDirectSwimStuckTicks++;
         } else {
@@ -6756,7 +6755,7 @@ public class SpawnerDetector extends Module {
     }
 
     private BlockPos swimBlockedCell(int stage) {
-        BlockPos feet = mc.player.getBlockPos();
+        BlockPos feet = mc.player.blockPosition();
         int nx = feet.getX();
         int nz = feet.getZ();
         if (feet.getX() != autoColumn.x()) nx += Integer.signum(autoColumn.x() - feet.getX());
@@ -6766,7 +6765,7 @@ public class SpawnerDetector extends Module {
 
     private void swimBreakStep() {
         BlockPos target = swimBlockedCell(autoWalkDirectSwimBreakStage);
-        BlockState state = mc.world.getBlockState(target);
+        BlockState state = mc.level.getBlockState(target);
         if (isOpenState(state, target)) {
             if (target.equals(autoWalkDirectSwimBreakTarget)) {
                 autoWalkDirectSwimBrokenTotal++;
@@ -6791,7 +6790,7 @@ public class SpawnerDetector extends Module {
             return;
         }
         autoWalkDirectSwimBreakTarget = target;
-        autoWalkDirectSwimBreakBlockName = Registries.BLOCK.getId(state.getBlock()).getPath();
+        autoWalkDirectSwimBreakBlockName = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
         autoMineTick("WALK", target, false);
     }
 
@@ -6799,19 +6798,19 @@ public class SpawnerDetector extends Module {
         int x = autoColumn.x();
         int z = autoColumn.z();
         int startY = autoColumn.startY();
-        int top = MathHelper.floor(mc.player.getY());
+        int top = Mth.floor(mc.player.getY());
         if (top <= startY) return false;
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int y = Math.min(top, startY + 40); y > startY; y--) {
-            if (!mc.world.getFluidState(cursor.set(x, y, z)).isIn(FluidTags.WATER)) return false;
+            if (!mc.level.getFluidState(cursor.set(x, y, z)).is(FluidTags.WATER)) return false;
         }
         return true;
     }
 
     private void tickWalkBaritone() {
         IBaritone bt = primaryBaritone();
-        BlockPos feet = mc.player.getBlockPos();
-        if (mc.player.isOnGround() || mc.player.isTouchingWater()) {
+        BlockPos feet = mc.player.blockPosition();
+        if (mc.player.onGround() || mc.player.isInWater()) {
             for (DugHoles.Feature shaft : autoSite.entryShafts) {
                 if ((shaft.minX() == autoColumn.x() && shaft.minZ() == autoColumn.z())
                     || feet.getX() < shaft.minX() || feet.getX() > shaft.maxX()
@@ -6832,9 +6831,9 @@ public class SpawnerDetector extends Module {
         double dx = (autoColumn.x() + 0.5) - mc.player.getX();
         double dz = (autoColumn.z() + 0.5) - mc.player.getZ();
         double horiz = Math.hypot(dx, dz);
-        boolean feetOk = mc.player.getBlockPos().getY() == autoColumn.startY()
-            || (!autoColumn.water() && autoColumn.rim() == null && mc.player.isOnGround()
-                && mc.player.getBlockPos().getY() > autoColumn.startY());
+        boolean feetOk = mc.player.blockPosition().getY() == autoColumn.startY()
+            || (!autoColumn.water() && autoColumn.rim() == null && mc.player.onGround()
+                && mc.player.blockPosition().getY() > autoColumn.startY());
 
         if (horiz <= 0.5 && feetOk) {
             if (bt != null) bt.getPathingBehavior().cancelEverything();
@@ -6845,7 +6844,7 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        int feetYNow = mc.player.getBlockPos().getY();
+        int feetYNow = mc.player.blockPosition().getY();
         boolean belowHoleTop = (!autoColumn.water() && autoColumn.rim() == null
             ? feetYNow <= autoColumn.holeTopY() : feetYNow < autoColumn.startY()) && feetYNow >= autoSite.room.cy();
         if (horiz <= 0.5 && belowHoleTop) {
@@ -6860,11 +6859,11 @@ public class SpawnerDetector extends Module {
         BlockPos rim = autoColumn.rim();
 
         if (autoWalkStepping) {
-            Utils.setPressed(mc.options.sneakKey, false);
+            Utils.setPressed(mc.options.keyShift, false);
             recenterDig(autoColumn.x(), autoColumn.z(), 0.15);
 
             int feetY = (int) Math.floor(mc.player.getY() + 0.5);
-            if (mc.player.isOnGround() && feetY < rim.getY()) {
+            if (mc.player.onGround() && feetY < rim.getY()) {
                 if (centerOnColumn(autoColumn.x(), autoColumn.z(), 0.2)) {
                     releaseAllAutoKeys();
                     enterDigState("landed in hole y=" + feetY);
@@ -6873,14 +6872,14 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        BlockPos gateRim = mc.player.getBlockPos().getY() > autoColumn.startY() + 3 ? rim : null;
+        BlockPos gateRim = mc.player.blockPosition().getY() > autoColumn.startY() + 3 ? rim : null;
 
         if (gateRim != null) {
             double rdx = (gateRim.getX() + 0.5) - mc.player.getX();
             double rdz = (gateRim.getZ() + 0.5) - mc.player.getZ();
             double rHoriz = Math.hypot(rdx, rdz);
             int rimFeetY = (int) Math.floor(mc.player.getY() + 0.5);
-            if (mc.player.isOnGround() && rimFeetY <= gateRim.getY() && rimFeetY >= gateRim.getY() - 3 && rHoriz <= 0.5) {
+            if (mc.player.onGround() && rimFeetY <= gateRim.getY() && rimFeetY >= gateRim.getY() - 3 && rHoriz <= 0.5) {
                 if (bt != null) bt.getPathingBehavior().cancelEverything();
                 releaseAllAutoKeys();
                 autoWalkStepping = true;
@@ -6890,7 +6889,7 @@ public class SpawnerDetector extends Module {
         }
 
         boolean pathing = bt != null && bt.getPathingBehavior().isPathing();
-        if (!pathing && mc.player.isTouchingWater() && waterAllTheWayToGoal()) {
+        if (!pathing && mc.player.isInWater() && waterAllTheWayToGoal()) {
             releaseAllAutoKeys();
             autoWalkDirect = true;
             autoWalkSwimOverride = true;
@@ -6899,7 +6898,7 @@ public class SpawnerDetector extends Module {
             autoLog("WALK", autoSite.center, "baritone stopped in water, swimming to goal");
             return;
         }
-        if (autoColumn.water() && mc.player.isTouchingWater() && horiz <= 2.0
+        if (autoColumn.water() && mc.player.isInWater() && horiz <= 2.0
             && !pathing && (bt == null || !bt.getCustomGoalProcess().isActive())) {
             releaseAllAutoKeys();
             autoWalkDirect = true;
@@ -6913,12 +6912,12 @@ public class SpawnerDetector extends Module {
             autoLog("WALK", autoSite.center, "near water hole, swimming down");
             return;
         }
-        boolean grounded = mc.player.isOnGround() || mc.player.isTouchingWater() || mc.player.isClimbing();
+        boolean grounded = mc.player.onGround() || mc.player.isInWater() || mc.player.onClimbable();
         boolean baritoneGaveUp = bt == null || !bt.getCustomGoalProcess().isActive();
         int nearKeyX = gateRim != null ? gateRim.getX() : autoColumn.x();
         int nearKeyZ = gateRim != null ? gateRim.getZ() : autoColumn.z();
         int nearKeyY = gateRim != null ? gateRim.getY()
-            : !autoColumn.water() && autoColumn.rim() == null && mc.player.getBlockPos().getY() > autoColumn.startY() + 3
+            : !autoColumn.water() && autoColumn.rim() == null && mc.player.blockPosition().getY() > autoColumn.startY() + 3
                 ? autoColumn.holeTopY() : autoColumn.startY();
         int feetY = (int) Math.floor(mc.player.getY() + 0.5);
         boolean nearHole = Math.hypot((nearKeyX + 0.5) - mc.player.getX(), (nearKeyZ + 0.5) - mc.player.getZ()) <= 3.0
@@ -6932,7 +6931,7 @@ public class SpawnerDetector extends Module {
             return;
         }
         if (pathing) {
-            BlockPos stuckFeet = mc.player.getBlockPos();
+            BlockPos stuckFeet = mc.player.blockPosition();
             if (autoWalkBoxPos != null
                 && Math.abs(stuckFeet.getX() - autoWalkBoxPos.getX()) <= 2
                 && Math.abs(stuckFeet.getY() - autoWalkBoxPos.getY()) <= 2
@@ -6969,9 +6968,9 @@ public class SpawnerDetector extends Module {
             autoBaritoneRetries++;
             if (bt != null) {
                 Goal goal = gateRim != null ? new GoalBlock(gateRim)
-                    : autoColumn.water() && mc.player.getBlockPos().getY() >= autoColumn.exitY() - 1
+                    : autoColumn.water() && mc.player.blockPosition().getY() >= autoColumn.exitY() - 1
                         ? new GoalBlock(new BlockPos(autoColumn.x(), autoColumn.exitY() - 1, autoColumn.z()))
-                        : !autoColumn.water() && autoColumn.rim() == null && mc.player.getBlockPos().getY() > autoColumn.startY() + 3
+                        : !autoColumn.water() && autoColumn.rim() == null && mc.player.blockPosition().getY() > autoColumn.startY() + 3
                             ? new GoalNear(new BlockPos(autoColumn.x(), autoColumn.holeTopY(), autoColumn.z()), 1)
                             : new GoalBlock(new BlockPos(autoColumn.x(), autoColumn.startY(), autoColumn.z()));
                 bt.getCustomGoalProcess().setGoalAndPath(goal);
@@ -6984,18 +6983,18 @@ public class SpawnerDetector extends Module {
                 autoLog("WALK", autoSite.center, String.format(nearHole ? "near hole, walking straight to %d,%d" : "baritone gave up, walking to %d,%d", keyX, keyZ));
             }
             if (autoWalkStuckBreaking) {
-                Utils.setPressed(mc.options.forwardKey, false);
-                Utils.setPressed(mc.options.jumpKey, false);
-                Utils.setPressed(mc.options.sneakKey, false);
-                BlockState breakState = mc.world.getBlockState(autoWalkStuckBreakPos);
+                Utils.setPressed(mc.options.keyUp, false);
+                Utils.setPressed(mc.options.keyJump, false);
+                Utils.setPressed(mc.options.keyShift, false);
+                BlockState breakState = mc.level.getBlockState(autoWalkStuckBreakPos);
                 if (isOpenState(breakState, autoWalkStuckBreakPos)) {
                     autoLog("WALK", autoSite.center, String.format("walk stuck, broken %d,%d,%d block=%s",
                         autoWalkStuckBreakPos.getX(), autoWalkStuckBreakPos.getY(), autoWalkStuckBreakPos.getZ(), autoWalkStuckBreakLabel));
                     BlockPos next = findWalkStuckObstacle(keyX, keyZ);
                     if (next != null) {
-                        BlockState nextState = mc.world.getBlockState(next);
+                        BlockState nextState = mc.level.getBlockState(next);
                         autoWalkStuckBreakPos = next;
-                        autoWalkStuckBreakLabel = Registries.BLOCK.getId(nextState.getBlock()).getPath();
+                        autoWalkStuckBreakLabel = BuiltInRegistries.BLOCK.getKey(nextState.getBlock()).getPath();
                         autoLog("WALK", autoSite.center, String.format("walk stuck, breaking %d,%d,%d block=%s (next)",
                             next.getX(), next.getY(), next.getZ(), autoWalkStuckBreakLabel));
                     } else {
@@ -7008,9 +7007,9 @@ public class SpawnerDetector extends Module {
                     autoMineTick("WALK", autoWalkStuckBreakPos, false);
                 }
             } else {
-                Utils.setPressed(mc.options.sneakKey, false);
+                Utils.setPressed(mc.options.keyShift, false);
                 recenterDig(keyX, keyZ, 0.2);
-                Utils.setPressed(mc.options.jumpKey, mc.player.horizontalCollision && (mc.player.isOnGround() || mc.player.isTouchingWater()));
+                Utils.setPressed(mc.options.keyJump, mc.player.horizontalCollision && (mc.player.onGround() || mc.player.isInWater()));
 
                 autoWalkStuckTicks++;
                 if (autoWalkStuckTicks >= 40) {
@@ -7025,10 +7024,10 @@ public class SpawnerDetector extends Module {
                         } else {
                             BlockPos obstacle = findWalkStuckObstacle(keyX, keyZ);
                             if (obstacle != null) {
-                                BlockState obstacleState = mc.world.getBlockState(obstacle);
+                                BlockState obstacleState = mc.level.getBlockState(obstacle);
                                 autoWalkStuckBreaking = true;
                                 autoWalkStuckBreakPos = obstacle;
-                                autoWalkStuckBreakLabel = Registries.BLOCK.getId(obstacleState.getBlock()).getPath();
+                                autoWalkStuckBreakLabel = BuiltInRegistries.BLOCK.getKey(obstacleState.getBlock()).getPath();
                                 autoWalkStuckUseBreak = false;
                                 autoLog("WALK", autoSite.center, String.format("walk stuck, breaking %d,%d,%d block=%s",
                                     obstacle.getX(), obstacle.getY(), obstacle.getZ(), autoWalkStuckBreakLabel));
@@ -7053,20 +7052,20 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean canBreakWalkStuckObstacle(BlockPos obstacle) {
-        BlockState obstacleState = mc.world.getBlockState(obstacle);
+        BlockState obstacleState = mc.level.getBlockState(obstacle);
         return obstacleState.getBlock() != Blocks.SPAWNER
             && !isContainerPresent(obstacle)
             && !isLava(obstacleState)
-            && !isLavaNearShaft(obstacle, obstacle.up())
-            && obstacleState.getHardness(mc.world, obstacle) >= 0
+            && !isLavaNearShaft(obstacle, obstacle.above())
+            && obstacleState.getDestroySpeed(mc.level, obstacle) >= 0
             && !autoStuckGivenUp.contains(obstacle)
-            && obstacle.getY() >= mc.player.getBlockPos().getY()
-            && mc.player.getEyePos().distanceTo(Vec3d.ofCenter(obstacle)) <= 4.2;
+            && obstacle.getY() >= mc.player.blockPosition().getY()
+            && mc.player.getEyePosition().distanceTo(Vec3.atCenterOf(obstacle)) <= 4.2;
     }
 
     private BlockPos walkStuckCandidate(BlockPos feet, int stepX, int stepZ) {
-        BlockPos cell = feet.add(stepX, 0, stepZ);
-        BlockPos headCell = cell.up();
+        BlockPos cell = feet.offset(stepX, 0, stepZ);
+        BlockPos headCell = cell.above();
         if (hasCollision(headCell) && canBreakWalkStuckObstacle(headCell)) {
             return headCell;
         }
@@ -7077,23 +7076,23 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean hasCollision(BlockPos pos) {
-        return !mc.world.getBlockState(pos).getCollisionShape(mc.world, pos).isEmpty();
+        return !mc.level.getBlockState(pos).getCollisionShape(mc.level, pos).isEmpty();
     }
 
     private boolean standsInside(BlockPos pos) {
         return hasCollision(pos)
-            && pos.getY() + mc.world.getBlockState(pos).getCollisionShape(mc.world, pos).getMax(Direction.Axis.Y) > mc.player.getY() + 0.1
+            && pos.getY() + mc.level.getBlockState(pos).getCollisionShape(mc.level, pos).max(Direction.Axis.Y) > mc.player.getY() + 0.1
             && canBreakWalkStuckObstacle(pos);
     }
 
     private BlockPos findStuckObstacle(BlockPos goal) {
-        BlockPos own = mc.player.getBlockPos();
+        BlockPos own = mc.player.blockPosition();
         if (standsInside(own)) return own;
-        if (standsInside(own.up())) return own.up();
+        if (standsInside(own.above())) return own.above();
         BlockPos side = findWalkStuckObstacle(goal.getX(), goal.getZ());
         if (side != null) return side;
-        BlockPos ceiling = mc.player.getBlockPos().up(2);
-        if (goal.getY() > mc.player.getBlockPos().getY() && hasCollision(ceiling) && canBreakWalkStuckObstacle(ceiling)) {
+        BlockPos ceiling = mc.player.blockPosition().above(2);
+        if (goal.getY() > mc.player.blockPosition().getY() && hasCollision(ceiling) && canBreakWalkStuckObstacle(ceiling)) {
             return ceiling;
         }
         return null;
@@ -7101,7 +7100,7 @@ public class SpawnerDetector extends Module {
 
     private void startStuckBreak(String stateLabel, BlockPos obstacle, String suffix) {
         autoStuckBreakPos = obstacle;
-        autoStuckBreakLabel = Registries.BLOCK.getId(mc.world.getBlockState(obstacle).getBlock()).getPath();
+        autoStuckBreakLabel = BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(obstacle).getBlock()).getPath();
         autoStuckBreakTicks = 0;
         autoLog(stateLabel, autoSite.center, String.format("%s stuck, breaking %d,%d,%d block=%s%s", stateLabel,
             obstacle.getX(), obstacle.getY(), obstacle.getZ(), autoStuckBreakLabel, suffix));
@@ -7116,7 +7115,7 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean tickStuckBreak(String stateLabel, BlockPos goal, boolean repath) {
-        Vec3d pos = mc.player.getEntityPos();
+        Vec3 pos = mc.player.position();
         IBaritone bt = repath ? primaryBaritone() : null;
         if (autoStuckBreakPos == null) {
             if (autoStuckRefPos == null || Math.hypot(pos.x - autoStuckRefPos.x, pos.z - autoStuckRefPos.z) > 0.3
@@ -7160,7 +7159,7 @@ public class SpawnerDetector extends Module {
     }
 
     private BlockPos findWalkStuckObstacle(int keyX, int keyZ) {
-        BlockPos feet = mc.player.getBlockPos();
+        BlockPos feet = mc.player.blockPosition();
         int dx = keyX - feet.getX();
         int dz = keyZ - feet.getZ();
         if (dx == 0 && dz == 0) return null;
@@ -7185,26 +7184,26 @@ public class SpawnerDetector extends Module {
         double dz = (z + 0.5) - mc.player.getZ();
         double dist = Math.hypot(dx, dz);
         if (dist <= eps) {
-            Utils.setPressed(mc.options.forwardKey, false);
+            Utils.setPressed(mc.options.keyUp, false);
             return true;
         }
         float targetYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-        mc.player.setYaw(targetYaw);
+        mc.player.setYRot(targetYaw);
         boolean pressForward = true;
-        if (mc.player.isTouchingWater()) {
-            Vec3d velocity = mc.player.getVelocity();
+        if (mc.player.isInWater()) {
+            Vec3 velocity = mc.player.getDeltaMovement();
             double towardTarget = (velocity.x * dx + velocity.z * dz) / dist;
-            double drag = mc.player.hasStatusEffect(net.minecraft.entity.effect.StatusEffects.DOLPHINS_GRACE) ? 0.96
+            double drag = mc.player.hasEffect(net.minecraft.world.effect.MobEffects.DOLPHINS_GRACE) ? 0.96
                 : mc.player.isSprinting() ? 0.9 : 0.8;
             double coast = Math.max(0.0, towardTarget) / (1.0 - drag);
             pressForward = dist - coast > eps;
         }
-        Utils.setPressed(mc.options.forwardKey, pressForward);
+        Utils.setPressed(mc.options.keyUp, pressForward);
         return false;
     }
 
     private boolean navigateExitColumn(int columnX, int columnZ, double columnEps, BlockPos entry, boolean holdJumpAlways) {
-        BlockPos pos = mc.player.getBlockPos();
+        BlockPos pos = mc.player.blockPosition();
 
         if (entry != null && (pos.getX() != columnX || pos.getZ() != columnZ)) {
             boolean angled = entry.getX() != columnX && entry.getZ() != columnZ;
@@ -7226,15 +7225,15 @@ public class SpawnerDetector extends Module {
                 autoLog("EXIT", autoSite.center, String.format("exit path step %d x=%d,z=%d", autoExitPathStep, nx, nz));
             }
 
-            Utils.setPressed(mc.options.sneakKey, mc.player.isTouchingWater() && !mc.player.isOnGround() && !mc.player.horizontalCollision);
+            Utils.setPressed(mc.options.keyShift, mc.player.isInWater() && !mc.player.onGround() && !mc.player.horizontalCollision);
             recenterDig(nx, nz, 0.3);
-            Utils.setPressed(mc.options.jumpKey, mc.player.horizontalCollision && (mc.player.isTouchingWater() || mc.player.isOnGround()));
+            Utils.setPressed(mc.options.keyJump, mc.player.horizontalCollision && (mc.player.isInWater() || mc.player.onGround()));
             return false;
         }
 
-        Utils.setPressed(mc.options.sneakKey, false);
+        Utils.setPressed(mc.options.keyShift, false);
         boolean centered = recenterDig(columnX, columnZ, columnEps);
-        Utils.setPressed(mc.options.jumpKey, holdJumpAlways || mc.player.horizontalCollision);
+        Utils.setPressed(mc.options.keyJump, holdJumpAlways || mc.player.horizontalCollision);
         return centered;
     }
 
@@ -7265,7 +7264,7 @@ public class SpawnerDetector extends Module {
     private void endAutoPause() {
         shiftAutoPauseTimers(System.currentTimeMillis() - autoPauseStartMs);
         autoLog(state.name(), autoSite.center, "resumed");
-        Utils.setPressed(mc.options.sneakKey, autoPauseOnSpawner());
+        Utils.setPressed(mc.options.keyShift, autoPauseOnSpawner());
         autoPaused = false;
         autoPauseReason = null;
         autoPauseStartMs = 0;
@@ -7273,8 +7272,8 @@ public class SpawnerDetector extends Module {
 
     private boolean autoPauseOnSpawner() {
         if (state != AutoState.ROOM || autoRoomSpawnerPos == null) return false;
-        if (mc.world.getBlockState(autoRoomSpawnerPos).getBlock() != Blocks.SPAWNER) return false;
-        if (mc.player.getBlockPos().getY() != autoRoomSpawnerPos.getY() + 1) return false;
+        if (mc.level.getBlockState(autoRoomSpawnerPos).getBlock() != Blocks.SPAWNER) return false;
+        if (mc.player.blockPosition().getY() != autoRoomSpawnerPos.getY() + 1) return false;
         double dx = mc.player.getX() - (autoRoomSpawnerPos.getX() + 0.5);
         double dz = mc.player.getZ() - (autoRoomSpawnerPos.getZ() + 0.5);
         return Math.abs(dx) <= 0.8 && Math.abs(dz) <= 0.8;
@@ -7308,14 +7307,14 @@ public class SpawnerDetector extends Module {
             return true;
         }
 
-        Utils.setPressed(mc.options.forwardKey, false);
-        Utils.setPressed(mc.options.backKey, false);
-        Utils.setPressed(mc.options.leftKey, false);
-        Utils.setPressed(mc.options.rightKey, false);
-        Utils.setPressed(mc.options.jumpKey, false);
-        Utils.setPressed(mc.options.sprintKey, false);
-        Utils.setPressed(mc.options.attackKey, false);
-        Utils.setPressed(mc.options.sneakKey, autoPauseOnSpawner());
+        Utils.setPressed(mc.options.keyUp, false);
+        Utils.setPressed(mc.options.keyDown, false);
+        Utils.setPressed(mc.options.keyLeft, false);
+        Utils.setPressed(mc.options.keyRight, false);
+        Utils.setPressed(mc.options.keyJump, false);
+        Utils.setPressed(mc.options.keySprint, false);
+        Utils.setPressed(mc.options.keyAttack, false);
+        Utils.setPressed(mc.options.keyShift, autoPauseOnSpawner());
         autoPausedTicks++;
         return true;
     }
@@ -7324,15 +7323,15 @@ public class SpawnerDetector extends Module {
         if (isShipwreck()) return Math.abs(x - autoSite.center.getX()) <= 8
             && Math.abs(y - autoSite.center.getY()) <= 8 && Math.abs(z - autoSite.center.getZ()) <= 8;
         Room room = autoSite.room;
-        int bx = MathHelper.floor(x);
-        int bz = MathHelper.floor(z);
+        int bx = Mth.floor(x);
+        int bz = Mth.floor(z);
         return bx >= room.minX() - 6 && bx <= room.maxX() + 6
             && bz >= room.minZ() - 6 && bz <= room.maxZ() + 6
             && y >= room.minY() - 6 && y <= room.maxY() + 6;
     }
 
     private boolean shaftSkeletonChaseable(Entity target) {
-        return (target instanceof AbstractSkeletonEntity || target instanceof WitchEntity)
+        return (target instanceof AbstractSkeleton || target instanceof Witch)
             && ((insideRoomBounds(target.getX(), target.getY(), target.getZ())
                 && insideRoomBounds(mc.player.getX(), mc.player.getY(), mc.player.getZ()))
                 || (autoExitShaft != null
@@ -7345,26 +7344,26 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean shaftSkeletonAiming(Entity target) {
-        return target instanceof AbstractSkeletonEntity skeleton
+        return target instanceof AbstractSkeleton skeleton
             && skeleton.isAlive()
-            && skeleton.isAttacking()
-            && skeleton.canSee(mc.player);
+            && skeleton.isAggressive()
+            && skeleton.hasLineOfSight(mc.player);
     }
 
     private void moveTowardShaftTarget(Entity target) {
         double dx = target.getX() - mc.player.getX();
         double dz = target.getZ() - mc.player.getZ();
         double distXZ = Math.hypot(dx, dz);
-        float yaw = MathHelper.wrapDegrees((float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0));
-        mc.player.setYaw(yaw);
-        Utils.setPressed(mc.options.sprintKey, false);
-        Utils.setPressed(mc.options.forwardKey, distXZ > 2.5);
-        Utils.setPressed(mc.options.backKey, false);
-        Utils.setPressed(mc.options.leftKey, false);
-        Utils.setPressed(mc.options.rightKey, false);
-        Utils.setPressed(mc.options.jumpKey, mc.player.isOnGround() && mc.player.horizontalCollision);
-        Utils.setPressed(mc.options.attackKey, false);
-        Utils.setPressed(mc.options.sneakKey, false);
+        float yaw = Mth.wrapDegrees((float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0));
+        mc.player.setYRot(yaw);
+        Utils.setPressed(mc.options.keySprint, false);
+        Utils.setPressed(mc.options.keyUp, distXZ > 2.5);
+        Utils.setPressed(mc.options.keyDown, false);
+        Utils.setPressed(mc.options.keyLeft, false);
+        Utils.setPressed(mc.options.keyRight, false);
+        Utils.setPressed(mc.options.keyJump, mc.player.onGround() && mc.player.horizontalCollision);
+        Utils.setPressed(mc.options.keyAttack, false);
+        Utils.setPressed(mc.options.keyShift, false);
     }
 
     private void cancelShaftChaseBaritone() {
@@ -7378,7 +7377,7 @@ public class SpawnerDetector extends Module {
     private boolean handleShaftCombat() {
         boolean recentHit = autoLastHitMs != 0 && (System.currentTimeMillis() - autoLastHitMs) < 3000L;
         boolean skeletonChaseable = false;
-        for (Entity entity : mc.world.getEntities()) {
+        for (Entity entity : mc.level.entitiesForRendering()) {
             boolean known = autoHostileIds.contains(entity.getId());
             if ((known || shaftSkeletonAiming(entity)) && entity.isAlive() && shaftSkeletonChaseable(entity)) {
                 if (!known) autoHostileIds.add(entity.getId());
@@ -7414,18 +7413,18 @@ public class SpawnerDetector extends Module {
             return true;
         }
 
-        DamageSource recentSource = mc.player.getRecentDamageSource();
-        Entity attacker = recentSource != null ? recentSource.getAttacker() : null;
-        Entity target = ((attacker instanceof AbstractSkeletonEntity || attacker instanceof WitchEntity) && attacker.isAlive() && shaftSkeletonChaseable(attacker))
+        DamageSource recentSource = mc.player.getLastDamageSource();
+        Entity attacker = recentSource != null ? recentSource.getEntity() : null;
+        Entity target = ((attacker instanceof AbstractSkeleton || attacker instanceof Witch) && attacker.isAlive() && shaftSkeletonChaseable(attacker))
             ? attacker : null;
-        double bestDistSq = target != null ? target.squaredDistanceTo(mc.player) : Double.MAX_VALUE;
+        double bestDistSq = target != null ? target.distanceToSqr(mc.player) : Double.MAX_VALUE;
         if (target == null) {
-            for (Entity entity : mc.world.getEntities()) {
+            for (Entity entity : mc.level.entitiesForRendering()) {
                 boolean known = autoHostileIds.contains(entity.getId());
                 if ((!known && !shaftSkeletonAiming(entity)) || !entity.isAlive()) continue;
                 if (!shaftSkeletonChaseable(entity)) continue;
                 if (!known) autoHostileIds.add(entity.getId());
-                double distSq = entity.squaredDistanceTo(mc.player);
+                double distSq = entity.distanceToSqr(mc.player);
                 if (distSq < bestDistSq) {
                     bestDistSq = distSq;
                     target = entity;
@@ -7448,7 +7447,7 @@ public class SpawnerDetector extends Module {
                 autoShaftChaseStuckTicks++;
             }
 
-            BlockPos targetPos = target.getBlockPos();
+            BlockPos targetPos = target.blockPosition();
             if (!autoShaftChaseBaritoneActive && autoShaftChaseStuckTicks >= 40) {
                 IBaritone bt = primaryBaritone();
                 if (bt != null) bt.getCustomGoalProcess().setGoalAndPath(new GoalNear(targetPos, 2));
@@ -7458,7 +7457,7 @@ public class SpawnerDetector extends Module {
             }
 
             if (autoShaftChaseBaritoneActive) {
-                if (autoShaftChaseBaritoneGoalPos == null || targetPos.getSquaredDistance(autoShaftChaseBaritoneGoalPos) > 4.0) {
+                if (autoShaftChaseBaritoneGoalPos == null || targetPos.distSqr(autoShaftChaseBaritoneGoalPos) > 4.0) {
                     IBaritone bt = primaryBaritone();
                     if (bt != null) bt.getCustomGoalProcess().setGoalAndPath(new GoalNear(targetPos, 2));
                     autoShaftChaseBaritoneGoalPos = targetPos;
@@ -7478,20 +7477,20 @@ public class SpawnerDetector extends Module {
     }
 
     private void aimAtBlockCenter(BlockPos pos) {
-        Vec3d eye = mc.player.getEyePos();
-        Vec3d target = Vec3d.ofCenter(pos);
+        Vec3 eye = mc.player.getEyePosition();
+        Vec3 target = Vec3.atCenterOf(pos);
         double diffX = target.x - eye.x;
         double diffY = target.y - eye.y;
         double diffZ = target.z - eye.z;
-        float yaw = MathHelper.wrapDegrees((float) (Math.toDegrees(Math.atan2(diffZ, diffX)) - 90.0));
-        float pitch = MathHelper.wrapDegrees((float) -Math.toDegrees(Math.atan2(diffY, Math.hypot(diffX, diffZ))));
-        mc.player.setYaw(yaw);
-        mc.player.setPitch(MathHelper.clamp(pitch, -90.0f, 90.0f));
+        float yaw = Mth.wrapDegrees((float) (Math.toDegrees(Math.atan2(diffZ, diffX)) - 90.0));
+        float pitch = Mth.wrapDegrees((float) -Math.toDegrees(Math.atan2(diffY, Math.hypot(diffX, diffZ))));
+        mc.player.setYRot(yaw);
+        mc.player.setXRot(Mth.clamp(pitch, -90.0f, 90.0f));
     }
 
     private Direction directionTowardsPlayer(BlockPos pos) {
-        Vec3d eye = mc.player.getEyePos();
-        Vec3d center = Vec3d.ofCenter(pos);
+        Vec3 eye = mc.player.getEyePosition();
+        Vec3 center = Vec3.atCenterOf(pos);
         double dx = eye.x - center.x;
         double dy = eye.y - center.y;
         double dz = eye.z - center.z;
@@ -7506,19 +7505,19 @@ public class SpawnerDetector extends Module {
     }
 
     private static boolean isMiningTool(ItemStack stack) {
-        return stack.isIn(ItemTags.PICKAXES) || stack.isIn(ItemTags.SHOVELS)
-            || stack.isIn(ItemTags.AXES) || stack.isIn(ItemTags.HOES);
+        return stack.is(ItemTags.PICKAXES) || stack.is(ItemTags.SHOVELS)
+            || stack.is(ItemTags.AXES) || stack.is(ItemTags.HOES);
     }
 
     private boolean holdMiningTool(String stateLabel, BlockState state) {
-        if (isMiningTool(mc.player.getMainHandStack())) return true;
+        if (isMiningTool(mc.player.getMainHandItem())) return true;
 
         int best = -1;
         float bestSpeed = 1.0f;
         for (int i = 0; i < 9; i++) {
-            ItemStack stack = mc.player.getInventory().getStack(i);
+            ItemStack stack = mc.player.getInventory().getItem(i);
             if (!isMiningTool(stack)) continue;
-            float speed = stack.getMiningSpeedMultiplier(state);
+            float speed = stack.getDestroySpeed(state);
             if (speed > bestSpeed) {
                 bestSpeed = speed;
                 best = i;
@@ -7526,7 +7525,7 @@ public class SpawnerDetector extends Module {
         }
         if (best < 0) {
             for (int i = 0; i < 9; i++) {
-                if (mc.player.getInventory().getStack(i).isIn(ItemTags.PICKAXES)) {
+                if (mc.player.getInventory().getItem(i).is(ItemTags.PICKAXES)) {
                     best = i;
                     break;
                 }
@@ -7534,17 +7533,17 @@ public class SpawnerDetector extends Module {
         }
         if (best < 0) return true;
 
-        String was = Registries.ITEM.getId(mc.player.getMainHandStack().getItem()).getPath();
+        String was = BuiltInRegistries.ITEM.getKey(mc.player.getMainHandItem().getItem()).getPath();
         InvUtils.swap(best, false);
         autoLog(stateLabel, autoSite.center, "tool back in hand slot=" + best + " was=" + was);
         return false;
     }
 
     private boolean autoMineTick(String stateLabel, BlockPos pos, boolean feetBelow) {
-        if (isShipwreck() && mc.world.getBlockState(pos).getBlock() == Blocks.CHEST
+        if (isShipwreck() && mc.level.getBlockState(pos).getBlock() == Blocks.CHEST
             && !(state == AutoState.ROOM && pos.equals(autoSite.center))) return false;
-        BlockState state = mc.world.getBlockState(pos);
-        if (state.isAir() || state.getBlock() instanceof FluidBlock) {
+        BlockState state = mc.level.getBlockState(pos);
+        if (state.isAir() || state.getBlock() instanceof LiquidBlock) {
             return true;
         }
 
@@ -7558,14 +7557,14 @@ public class SpawnerDetector extends Module {
         }
 
         if (feetBelow) {
-            mc.player.setPitch(90.0f);
+            mc.player.setXRot(90.0f);
         } else {
             aimAtBlockCenter(pos);
         }
 
         Direction face = feetBelow ? Direction.UP : directionTowardsPlayer(pos);
-        mc.interactionManager.updateBlockBreakingProgress(pos, face);
-        mc.player.swingHand(Hand.MAIN_HAND);
+        mc.gameMode.continueDestroyBlock(pos, face);
+        mc.player.swing(InteractionHand.MAIN_HAND);
         return false;
     }
 
@@ -7600,9 +7599,9 @@ public class SpawnerDetector extends Module {
         if (mc.player.isInLava()) { abort("lava"); return; }
         if (handleAutoPause(true)) return;
         if (otherPlayerPresent()) { abort("player appeared"); return; }
-        boolean underwater = mc.player.isSubmergedInWater();
+        boolean underwater = mc.player.isUnderWater();
 
-        boolean slowInWater = underwater && mc.player.getAttributeValue(EntityAttributes.SUBMERGED_MINING_SPEED) < 0.99;
+        boolean slowInWater = underwater && mc.player.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED) < 0.99;
         int mult = slowInWater ? 5 : 1;
         long perBlockTimeout = 15_000L * mult;
         long now = System.currentTimeMillis();
@@ -7610,17 +7609,17 @@ public class SpawnerDetector extends Module {
         if (System.currentTimeMillis() - autoDigTotalStartMs > totalTimeout) { abort("dig timeout"); return; }
 
         recenterDig(autoColumn.x(), autoColumn.z(), 0.12);
-        if (mc.player.isTouchingWater()) { Utils.setPressed(mc.options.sprintKey, false); mc.player.setSprinting(false); }
+        if (mc.player.isInWater()) { Utils.setPressed(mc.options.keySprint, false); mc.player.setSprinting(false); }
 
-        int feetY = mc.player.getBlockPos().getY();
+        int feetY = mc.player.blockPosition().getY();
         int roomCy = autoSite.room.cy();
         BlockPos below = new BlockPos(autoColumn.x(), feetY - 1, autoColumn.z());
-        BlockState belowState = mc.world.getBlockState(below);
+        BlockState belowState = mc.level.getBlockState(below);
         double gap = Math.hypot((autoColumn.x() + 0.5) - mc.player.getX(), (autoColumn.z() + 0.5) - mc.player.getZ());
 
         if (feetY > roomCy && below.getY() >= roomCy && below.getY() <= roomCy + 3 && roomColumnClearable(below, belowState)) {
             if (gap > 0.6) {
-                Utils.setPressed(mc.options.attackKey, false);
+                Utils.setPressed(mc.options.keyAttack, false);
                 if (autoDigDisplacedSinceMs == 0) {
                     autoDigDisplacedSinceMs = System.currentTimeMillis();
                     autoLog("DIG", autoSite.center, String.format("displaced gap=%.2f", gap));
@@ -7632,19 +7631,19 @@ public class SpawnerDetector extends Module {
             }
             autoDigDisplacedSinceMs = 0;
             if (!below.equals(autoDigQueuedPos)) {
-                if (!mc.player.isOnGround()) return;
+                if (!mc.player.onGround()) return;
                 autoDigQueuedPos = below;
-                autoDigQueuedBlockLabel = Registries.BLOCK.getId(belowState.getBlock()).getPath();
+                autoDigQueuedBlockLabel = BuiltInRegistries.BLOCK.getKey(belowState.getBlock()).getPath();
                 autoDigBlockStartMs = System.currentTimeMillis();
                 autoDigBlockTicks = 0;
             }
             autoDigBlockTicks++;
             if (autoMineTick("DIG", below, true)) handleDigBlockCleared(below, gap);
             if (autoDigQueuedPos != null && now - autoDigBlockStartMs > perBlockTimeout) {
-                if (autoDigBlockRetries.merge(autoDigQueuedPos.toImmutable(), 1, Integer::sum) >= 2) {
+                if (autoDigBlockRetries.merge(autoDigQueuedPos.immutable(), 1, Integer::sum) >= 2) {
                     abort("dig block timeout");
                 } else {
-                    Utils.setPressed(mc.options.attackKey, false);
+                    Utils.setPressed(mc.options.keyAttack, false);
                     autoDigQueuedPos = null;
                     autoDigBlockStartMs = now;
                     autoLog("DIG", autoSite.center, "dig block retry");
@@ -7653,8 +7652,8 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        boolean groundArrival = mc.player.isOnGround()
-            && (feetY <= roomCy || !(belowState.getBlock() instanceof net.minecraft.block.FallingBlock));
+        boolean groundArrival = mc.player.onGround()
+            && (feetY <= roomCy || !(belowState.getBlock() instanceof net.minecraft.world.level.block.FallingBlock));
 
         if (below.getY() < roomCy - 1
             || (feetY <= roomCy + 3 && (groundArrival || isOpenState(belowState, below)))) {
@@ -7670,7 +7669,7 @@ public class SpawnerDetector extends Module {
         }
 
         if (gap > 0.6) {
-            Utils.setPressed(mc.options.attackKey, false);
+            Utils.setPressed(mc.options.keyAttack, false);
             if (autoDigDisplacedSinceMs == 0) {
                 autoDigDisplacedSinceMs = System.currentTimeMillis();
                 autoLog("DIG", autoSite.center, String.format("displaced gap=%.2f", gap));
@@ -7682,20 +7681,20 @@ public class SpawnerDetector extends Module {
         }
         autoDigDisplacedSinceMs = 0;
 
-        if (isLavaNearShaft(below, mc.player.getBlockPos())) {
+        if (isLavaNearShaft(below, mc.player.blockPosition())) {
             abort("lava next to the shaft");
             return;
         }
 
-        Utils.setPressed(mc.options.sneakKey, mc.player.isTouchingWater() && gap <= 0.15);
+        Utils.setPressed(mc.options.keyShift, mc.player.isInWater() && gap <= 0.15);
 
-        if (mc.player.isOnGround() && isOpenState(belowState, below)) {
-            BlockPos feet = below.up();
-            BlockState feetState = mc.world.getBlockState(feet);
+        if (mc.player.onGround() && isOpenState(belowState, below)) {
+            BlockPos feet = below.above();
+            BlockState feetState = mc.level.getBlockState(feet);
             if (!isOpenState(feetState, feet) && !isLava(feetState) && feetState.getBlock() != Blocks.SPAWNER && !isContainerPresent(feet)) {
                 if (!feet.equals(autoDigQueuedPos)) {
                     autoDigQueuedPos = feet;
-                    autoDigQueuedBlockLabel = Registries.BLOCK.getId(feetState.getBlock()).getPath();
+                    autoDigQueuedBlockLabel = BuiltInRegistries.BLOCK.getKey(feetState.getBlock()).getPath();
                     autoDigBlockStartMs = System.currentTimeMillis();
                     autoDigBlockTicks = 0;
                 }
@@ -7705,7 +7704,7 @@ public class SpawnerDetector extends Module {
             }
         }
 
-        if (belowState.getFluidState().isIn(FluidTags.WATER)) {
+        if (belowState.getFluidState().is(FluidTags.WATER)) {
             handleDigBlockCleared(below, gap);
             return;
         }
@@ -7716,14 +7715,14 @@ public class SpawnerDetector extends Module {
         }
 
         if (autoEatSyncModule() != null && autoEatSyncModule().isEating()) {
-            Utils.setPressed(mc.options.attackKey, false);
+            Utils.setPressed(mc.options.keyAttack, false);
             return;
         }
 
         if (!below.equals(autoDigQueuedPos)) {
-            if (!mc.player.isOnGround()) return;
+            if (!mc.player.onGround()) return;
             autoDigQueuedPos = below;
-            autoDigQueuedBlockLabel = Registries.BLOCK.getId(belowState.getBlock()).getPath();
+            autoDigQueuedBlockLabel = BuiltInRegistries.BLOCK.getKey(belowState.getBlock()).getPath();
             autoDigBlockStartMs = System.currentTimeMillis();
             autoDigBlockTicks = 0;
         }
@@ -7732,10 +7731,10 @@ public class SpawnerDetector extends Module {
         autoMineTick("DIG", below, true);
 
         if (autoDigQueuedPos != null && now - autoDigBlockStartMs > perBlockTimeout) {
-            if (autoDigBlockRetries.merge(autoDigQueuedPos.toImmutable(), 1, Integer::sum) >= 2) {
+            if (autoDigBlockRetries.merge(autoDigQueuedPos.immutable(), 1, Integer::sum) >= 2) {
                 abort("dig block timeout");
             } else {
-                Utils.setPressed(mc.options.attackKey, false);
+                Utils.setPressed(mc.options.keyAttack, false);
                 autoDigQueuedPos = null;
                 autoDigBlockStartMs = now;
                 autoLog("DIG", autoSite.center, "dig block retry");
@@ -7744,7 +7743,7 @@ public class SpawnerDetector extends Module {
     }
 
     private void handleDigBlockCleared(BlockPos below, double gap) {
-        Utils.setPressed(mc.options.attackKey, false);
+        Utils.setPressed(mc.options.keyAttack, false);
         if (autoDigQueuedPos != null) {
             logDigBreak(below, autoDigQueuedBlockLabel, gap);
         }
@@ -7756,19 +7755,19 @@ public class SpawnerDetector extends Module {
         autoLog("DIG", autoSite.center, String.format(
             "broken %d,%d,%d block=%s ticks=%d gap=%.2f onGround=%b submerged=%b submergedSpeed=%.2f",
             pos.getX(), pos.getY(), pos.getZ(), label, autoDigBlockTicks, gap,
-            mc.player.isOnGround(), mc.player.isSubmergedInWater(),
-            mc.player.getAttributeValue(EntityAttributes.SUBMERGED_MINING_SPEED)));
+            mc.player.onGround(), mc.player.isUnderWater(),
+            mc.player.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED)));
     }
 
     private boolean roomColumnClearable(BlockPos pos, BlockState state) {
         if (isOpenState(state, pos) || !state.getFluidState().isEmpty()) return false;
         if (state.getBlock() == Blocks.SPAWNER || isContainerPresent(pos)) return false;
-        if (isLava(state) || isLavaNearShaft(pos, pos.up())) return false;
+        if (isLava(state) || isLavaNearShaft(pos, pos.above())) return false;
         return true;
     }
 
     private boolean isContainerPresent(BlockPos pos) {
-        Block b = mc.world.getBlockState(pos).getBlock();
+        Block b = mc.level.getBlockState(pos).getBlock();
         return b == Blocks.CHEST || b == Blocks.TRAPPED_CHEST || b == Blocks.BARREL || b instanceof ShulkerBoxBlock;
     }
 
@@ -7787,13 +7786,13 @@ public class SpawnerDetector extends Module {
         AutoEatSync eat = autoEatSyncModule();
         if (eat != null && eat.isEating()) return;
 
-        Utils.setPressed(mc.options.sneakKey, mc.player.isTouchingWater());
+        Utils.setPressed(mc.options.keyShift, mc.player.isInWater());
 
         ColumnPlan col = autoColumn;
         Room room = autoSite.room;
         int cy = room.cy();
         boolean deepSide = isDeepSidePlan(col, room);
-        BlockPos feet = mc.player.getBlockPos();
+        BlockPos feet = mc.player.blockPosition();
         int feetY = feet.getY();
 
         if (insideInterior(room, feet.getX(), feet.getZ()) && feetY >= cy && feetY <= cy + 3) {
@@ -7811,13 +7810,13 @@ public class SpawnerDetector extends Module {
 
         if (feetY > (deepSide ? col.startY() : cy)) {
             phase = deepSide ? "deep-descend" : "descend";
-            recenterDig(col.x(), col.z(), mc.player.isTouchingWater() ? 0.12 : 0.25);
+            recenterDig(col.x(), col.z(), mc.player.isInWater() ? 0.12 : 0.25);
             double gap = Math.hypot((col.x() + 0.5) - mc.player.getX(), (col.z() + 0.5) - mc.player.getZ());
-            Utils.setPressed(mc.options.sneakKey, mc.player.isTouchingWater() && gap <= 0.15);
+            Utils.setPressed(mc.options.keyShift, mc.player.isInWater() && gap <= 0.15);
             BlockPos below = new BlockPos(col.x(), feetY - 1, col.z());
             targetCell = below;
-            BlockState belowState = mc.world.getBlockState(below);
-            if (!isOpenState(belowState, below) && mc.player.isOnGround()) {
+            BlockState belowState = mc.level.getBlockState(below);
+            if (!isOpenState(belowState, below) && mc.player.onGround()) {
                 trackSideDigBlock(below);
                 if (state != AutoState.SIDE_DIG) return;
                 autoMineTick("SIDE_DIG", below, true);
@@ -7825,8 +7824,8 @@ public class SpawnerDetector extends Module {
         } else if (deepSide) {
             phase = "deep-bottom";
             targetCell = new BlockPos(col.x(), feetY, col.z());
-            recenterDig(col.x(), col.z(), mc.player.isTouchingWater() ? 0.12 : 0.25);
-            if (feetY < cy && (mc.player.isOnGround() || mc.player.isTouchingWater())) {
+            recenterDig(col.x(), col.z(), mc.player.isInWater() ? 0.12 : 0.25);
+            if (feetY < cy && (mc.player.onGround() || mc.player.isInWater())) {
                 enterTunnelFromDeepSideShaft(col, feetY);
                 return;
             }
@@ -7844,9 +7843,9 @@ public class SpawnerDetector extends Module {
             BlockPos nFloor = new BlockPos(nx, cy, nz);
             targetCell = nFloor;
 
-            BlockState headState = mc.world.getBlockState(nHead);
+            BlockState headState = mc.level.getBlockState(nHead);
             if (headState.getBlock() == Blocks.SPAWNER || isContainerPresent(nHead)
-                || mc.world.getBlockState(nFloor).getBlock() == Blocks.SPAWNER || isContainerPresent(nFloor)) {
+                || mc.level.getBlockState(nFloor).getBlock() == Blocks.SPAWNER || isContainerPresent(nFloor)) {
                 abort("side tunnel blocked by container");
                 return;
             }
@@ -7855,7 +7854,7 @@ public class SpawnerDetector extends Module {
                 if (state != AutoState.SIDE_DIG) return;
                 autoMineTick("SIDE_DIG", nHead, false);
             } else {
-                BlockState floorState = mc.world.getBlockState(nFloor);
+                BlockState floorState = mc.level.getBlockState(nFloor);
                 trackSideDigBlock(nFloor);
                 if (state != AutoState.SIDE_DIG) return;
                 if (!isOpenState(floorState, nFloor)) {
@@ -7873,7 +7872,7 @@ public class SpawnerDetector extends Module {
             autoLog("SIDE_DIG", autoSite.center, String.format(
                 "pos=%d,%d,%d phase=%s cell=%d,%d,%d water=%b",
                 feet.getX(), feet.getY(), feet.getZ(), phase,
-                targetCell.getX(), targetCell.getY(), targetCell.getZ(), mc.player.isTouchingWater()));
+                targetCell.getX(), targetCell.getY(), targetCell.getZ(), mc.player.isInWater()));
         }
     }
 
@@ -7883,11 +7882,11 @@ public class SpawnerDetector extends Module {
 
     private void enterTunnelFromDeepSideShaft(ColumnPlan col, int feetY) {
         releaseAllAutoKeys();
-        boolean water = col.water() || mc.player.isTouchingWater() || columnHasWater(col.x(), col.z(), col.startY(), col.holeTopY());
+        boolean water = col.water() || mc.player.isInWater() || columnHasWater(col.x(), col.z(), col.startY(), col.holeTopY());
         autoExitShaft = new ExitShaft(col.x(), col.z(), feetY, col.exitY(), water, col.skyBlocked(), null);
         autoExitShaftForeign = false;
         autoTunnelTrail.clear();
-        autoTunnelStep = mc.player.getBlockPos();
+        autoTunnelStep = mc.player.blockPosition();
         enterState(AutoState.TUNNEL, "deep side shaft bottom");
     }
 
@@ -7901,14 +7900,14 @@ public class SpawnerDetector extends Module {
         if (now - autoSideDigLastSlowLogMs >= 15_000L) {
             autoSideDigLastSlowLogMs = now;
             autoLog("SIDE_DIG", autoSite.center, String.format("side dig slow %d,%d,%d block=%s",
-                target.getX(), target.getY(), target.getZ(), Registries.BLOCK.getId(mc.world.getBlockState(target).getBlock())));
+                target.getX(), target.getY(), target.getZ(), BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(target).getBlock())));
             abort("dig block timeout");
         }
     }
 
     private BlockPos findRoomDebris() {
         Room room = autoSite.room;
-        Vec3d eye = mc.player.getEyePos();
+        Vec3 eye = mc.player.getEyePosition();
         BlockPos best = null;
         double bestDistSq = Double.MAX_VALUE;
         boolean sawDebris = false;
@@ -7929,22 +7928,22 @@ public class SpawnerDetector extends Module {
             candidates.add(new BlockPos(sx, sy + 2, sz));
         }
 
-        for (BlockPos chest : autoSite.roomContainers) candidates.add(chest.up());
+        for (BlockPos chest : autoSite.roomContainers) candidates.add(chest.above());
 
         for (BlockPos pos : candidates) {
             if (pos.getX() < room.cx() - room.k() || pos.getX() > room.cx() + room.k()
                 || pos.getY() < room.cy() || pos.getY() > room.cy() + 3
                 || pos.getZ() < room.cz() - room.p() || pos.getZ() > room.cz() + room.p()) continue;
 
-            BlockState state = mc.world.getBlockState(pos);
+            BlockState state = mc.level.getBlockState(pos);
             if (isOpenState(state, pos)) continue;
             if (!state.getFluidState().isEmpty()) continue;
             if (state.getBlock() == Blocks.SPAWNER) continue;
             if (isContainerPresent(pos)) continue;
 
-            if (!autoSite.roomContainers.contains(pos.down())) {
-                HitResult losHit = mc.world.raycast(new RaycastContext(
-                    eye, Vec3d.ofCenter(pos), RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
+            if (!autoSite.roomContainers.contains(pos.below())) {
+                HitResult losHit = mc.level.clip(new ClipContext(
+                    eye, Vec3.atCenterOf(pos), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player));
                 if (losHit instanceof BlockHitResult && losHit.getType() == HitResult.Type.BLOCK
                     && !((BlockHitResult) losHit).getBlockPos().equals(pos)) continue;
             }
@@ -7952,7 +7951,7 @@ public class SpawnerDetector extends Module {
             if (autoRoomDebrisIgnored.contains(pos)) continue;
             sawDebris = true;
             if (autoRoomDebrisDeferred.contains(pos)) continue;
-            double distSq = eye.squaredDistanceTo(Vec3d.ofCenter(pos));
+            double distSq = eye.distanceToSqr(Vec3.atCenterOf(pos));
             if (distSq < bestDistSq) {
                 bestDistSq = distSq;
                 best = pos;
@@ -7967,25 +7966,25 @@ public class SpawnerDetector extends Module {
         return best;
     }
 
-    private boolean interactWhenAligned(Vec3d lookTarget, BlockHitResult hit) {
-        float[] rot = RotationUtils.getRotationsTo(mc.player.getEyePos(), lookTarget);
+    private boolean interactWhenAligned(Vec3 lookTarget, BlockHitResult hit) {
+        float[] rot = RotationUtils.getRotationsTo(mc.player.getEyePosition(), lookTarget);
         RotationUtils.getInstance().setRotationFull(rot[0], rot[1], 120.0);
         if (!RotationUtils.getInstance().isAligned(3.0)) return false;
-        mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
+        mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
         return true;
     }
 
-    private boolean alignedTowards(Vec3d lookTarget) {
-        float[] rot = RotationUtils.getRotationsTo(mc.player.getEyePos(), lookTarget);
+    private boolean alignedTowards(Vec3 lookTarget) {
+        float[] rot = RotationUtils.getRotationsTo(mc.player.getEyePosition(), lookTarget);
         RotationUtils.getInstance().setRotationFull(rot[0], rot[1], 120.0);
         return RotationUtils.getInstance().isAligned(3.0);
     }
 
     private void holdNonBlockItem() {
-        ItemStack held = mc.player.getMainHandStack();
+        ItemStack held = mc.player.getMainHandItem();
         if (!(held.getItem() instanceof BlockItem)) return;
         for (int i = 0; i < 9; i++) {
-            ItemStack stack = mc.player.getInventory().getStack(i);
+            ItemStack stack = mc.player.getInventory().getItem(i);
             if (!stack.isEmpty() && !(stack.getItem() instanceof BlockItem)) {
                 ((PlayerInventoryAccessor) mc.player.getInventory()).setSelectedSlot(i);
                 return;
@@ -7994,38 +7993,38 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean readContainer(BlockPos target) {
-        boolean isShulkerScreen = mc.currentScreen instanceof ShulkerBoxScreen;
+        boolean isShulkerScreen = mc.screen instanceof ShulkerBoxScreen;
         int containerSlots;
         if (isShulkerScreen) {
             containerSlots = 27;
-        } else if (mc.currentScreen instanceof GenericContainerScreen gcs) {
-            containerSlots = ((GenericContainerScreenHandler) gcs.getScreenHandler()).getRows() * 9;
+        } else if (mc.screen instanceof ContainerScreen gcs) {
+            containerSlots = ((ChestMenu) gcs.getMenu()).getRowCount() * 9;
         } else {
-            mc.player.closeHandledScreen();
+            mc.player.closeContainer();
             return true;
         }
 
-        var handler = mc.player.currentScreenHandler;
+        var handler = mc.player.containerMenu;
         int fullShulkers = 0, emptyShulkers = 0, piles = 0, items = 0;
 
         for (int i = 0; i < containerSlots; i++) {
-            ItemStack stack = handler.getSlot(i).getStack();
+            ItemStack stack = handler.getSlot(i).getItem();
             if (stack.isEmpty()) continue;
             piles++;
             items += stack.getCount();
-            if (Block.getBlockFromItem(stack.getItem()) instanceof ShulkerBoxBlock) {
-                ContainerComponent cc = stack.get(DataComponentTypes.CONTAINER);
-                boolean full = cc != null && cc.iterateNonEmpty().iterator().hasNext();
+            if (Block.byItem(stack.getItem()) instanceof ShulkerBoxBlock) {
+                ItemContainerContents cc = stack.get(DataComponents.CONTAINER);
+                boolean full = cc != null && cc.nonEmptyItems().iterator().hasNext();
                 if (full) fullShulkers++; else emptyShulkers++;
             }
         }
 
-        mc.player.closeHandledScreen();
+        mc.player.closeContainer();
 
         int shulkers = isShulkerScreen ? (piles > 0 ? 1 : 0) : fullShulkers;
         statShulkersFound += shulkers;
 
-        String kindLabel = isShulkerScreen ? "shulker_box" : Registries.BLOCK.getId(mc.world.getBlockState(target).getBlock()).getPath();
+        String kindLabel = isShulkerScreen ? "shulker_box" : BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(target).getBlock()).getPath();
         boolean keep = shulkers > 0;
         if (keep) {
             playAutoSound("shulker_found", soundShulker);
@@ -8050,12 +8049,12 @@ public class SpawnerDetector extends Module {
     }
 
     private BlockPos findSpawnerInRoom(Room room) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int x = room.cx() - room.k(); x <= room.cx() + room.k(); x++) {
             for (int z = room.cz() - room.p(); z <= room.cz() + room.p(); z++) {
                 for (int y = room.cy(); y <= room.cy() + 3; y++) {
-                    if (mc.world.getBlockState(cursor.set(x, y, z)).getBlock() == Blocks.SPAWNER) {
-                        return cursor.toImmutable();
+                    if (mc.level.getBlockState(cursor.set(x, y, z)).getBlock() == Blocks.SPAWNER) {
+                        return cursor.immutable();
                     }
                 }
             }
@@ -8070,7 +8069,7 @@ public class SpawnerDetector extends Module {
     private BlockPos findRoomApproachTarget(BlockPos container, Set<BlockPos> exclude) {
         Room room = autoSite.room;
         int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         BlockPos best = null;
         double bestDistSq = Double.MAX_VALUE;
 
@@ -8080,11 +8079,11 @@ public class SpawnerDetector extends Module {
             if (x < room.minX() || x > room.maxX() || z < room.minZ() || z > room.maxZ()) continue;
 
             cursor.set(x, room.cy(), z);
-            if (!isOpenState(mc.world.getBlockState(cursor), cursor)) continue;
+            if (!isOpenState(mc.level.getBlockState(cursor), cursor)) continue;
 
             BlockPos feet = new BlockPos(x, room.cy(), z);
             if (exclude.contains(feet)) continue;
-            double distSq = feet.getSquaredDistance(mc.player.getBlockPos());
+            double distSq = feet.distSqr(mc.player.blockPosition());
             if (distSq < bestDistSq) {
                 bestDistSq = distSq;
                 best = feet;
@@ -8093,19 +8092,19 @@ public class SpawnerDetector extends Module {
 
         if (best != null) return best;
 
-        Vec3d containerCenter = Vec3d.ofCenter(container);
+        Vec3 containerCenter = Vec3.atCenterOf(container);
         for (int x = room.minX(); x <= room.maxX(); x++) {
             for (int z = room.minZ(); z <= room.maxZ(); z++) {
                 BlockPos feet = new BlockPos(x, room.cy(), z);
                 if (exclude.contains(feet)) continue;
-                if (!isOpenState(mc.world.getBlockState(feet), feet)) continue;
-                BlockPos head = feet.up();
-                if (!isOpenState(mc.world.getBlockState(head), head)) continue;
-                BlockPos floor = feet.down();
-                BlockState floorState = mc.world.getBlockState(floor);
+                if (!isOpenState(mc.level.getBlockState(feet), feet)) continue;
+                BlockPos head = feet.above();
+                if (!isOpenState(mc.level.getBlockState(head), head)) continue;
+                BlockPos floor = feet.below();
+                BlockState floorState = mc.level.getBlockState(floor);
                 if (isOpenState(floorState, floor) || !floorState.getFluidState().isEmpty() || isLava(floorState)) continue;
-                if (new Vec3d(x + 0.5, room.cy() + 1.62, z + 0.5).squaredDistanceTo(containerCenter) > 4.2 * 4.2) continue;
-                double distSq = feet.getSquaredDistance(mc.player.getBlockPos());
+                if (new Vec3(x + 0.5, room.cy() + 1.62, z + 0.5).distanceToSqr(containerCenter) > 4.2 * 4.2) continue;
+                double distSq = feet.distSqr(mc.player.blockPosition());
                 if (distSq < bestDistSq) {
                     bestDistSq = distSq;
                     best = feet;
@@ -8119,8 +8118,8 @@ public class SpawnerDetector extends Module {
     private void approachBlock(BlockPos target) {
         if (isShipwreck()) {
             recenterDig(target.getX(), target.getZ(), 0.3);
-            Utils.setPressed(mc.options.jumpKey, mc.player.isTouchingWater() && mc.player.getY() < target.getY());
-            Utils.setPressed(mc.options.sneakKey, false);
+            Utils.setPressed(mc.options.keyJump, mc.player.isInWater() && mc.player.getY() < target.getY());
+            Utils.setPressed(mc.options.keyShift, false);
             return;
         }
         if (!target.equals(autoApproachTarget)) {
@@ -8139,7 +8138,7 @@ public class SpawnerDetector extends Module {
 
         if (autoApproachBaritoneStartMs != 0 && tickApproachBaritone(target)) return;
 
-        double eyeDist = mc.player.getEyePos().distanceTo(Vec3d.ofCenter(target));
+        double eyeDist = mc.player.getEyePosition().distanceTo(Vec3.atCenterOf(target));
 
         if (autoApproachTicks == 1) {
             autoApproachBaselineDist = eyeDist;
@@ -8169,7 +8168,7 @@ public class SpawnerDetector extends Module {
         BlockPos aimAt = autoApproachCell != null ? autoApproachCell : target;
 
         if (autoApproachBreakPos != null) {
-            BlockState breakState = mc.world.getBlockState(autoApproachBreakPos);
+            BlockState breakState = mc.level.getBlockState(autoApproachBreakPos);
             if (isOpenState(breakState, autoApproachBreakPos)) {
                 autoLog("ROOM", target, String.format("approach blocked, broken %d,%d,%d block=%s",
                     autoApproachBreakPos.getX(), autoApproachBreakPos.getY(), autoApproachBreakPos.getZ(), autoApproachBreakLabel));
@@ -8186,15 +8185,15 @@ public class SpawnerDetector extends Module {
                 autoApproachBaselineDist = eyeDist;
                 autoApproachTicks = 1;
             } else {
-                Utils.setPressed(mc.options.forwardKey, false);
-                Utils.setPressed(mc.options.jumpKey, false);
-                Utils.setPressed(mc.options.sneakKey, false);
+                Utils.setPressed(mc.options.keyUp, false);
+                Utils.setPressed(mc.options.keyJump, false);
+                Utils.setPressed(mc.options.keyShift, false);
                 autoMineTick("ROOM", autoApproachBreakPos, false);
                 return;
             }
         } else {
-            HitResult obstacleHit = mc.world.raycast(new RaycastContext(
-                mc.player.getEyePos(), Vec3d.ofCenter(aimAt), RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
+            HitResult obstacleHit = mc.level.clip(new ClipContext(
+                mc.player.getEyePosition(), Vec3.atCenterOf(aimAt), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player));
             BlockPos obstacle = null;
             if (obstacleHit instanceof BlockHitResult && obstacleHit.getType() == HitResult.Type.BLOCK) {
                 BlockPos hitPos = ((BlockHitResult) obstacleHit).getBlockPos();
@@ -8206,32 +8205,32 @@ public class SpawnerDetector extends Module {
                 obstacle = findApproachFallbackObstacle(target, aimAt);
             }
             if (obstacle != null) {
-                BlockState obstacleState = mc.world.getBlockState(obstacle);
+                BlockState obstacleState = mc.level.getBlockState(obstacle);
                 autoApproachBreakPos = obstacle;
                 autoApproachTicks = 1;
-                autoApproachBreakLabel = Registries.BLOCK.getId(obstacleState.getBlock()).getPath();
+                autoApproachBreakLabel = BuiltInRegistries.BLOCK.getKey(obstacleState.getBlock()).getPath();
                 autoLog("ROOM", target, String.format("approach blocked at %d,%d,%d block=%s, breaking",
                     obstacle.getX(), obstacle.getY(), obstacle.getZ(), autoApproachBreakLabel));
-                Utils.setPressed(mc.options.forwardKey, false);
-                Utils.setPressed(mc.options.jumpKey, false);
+                Utils.setPressed(mc.options.keyUp, false);
+                Utils.setPressed(mc.options.keyJump, false);
                 autoMineTick("ROOM", autoApproachBreakPos, false);
                 return;
             }
         }
 
-        BlockPos approachFeet = mc.player.getBlockPos();
+        BlockPos approachFeet = mc.player.blockPosition();
         double aimDxz = Math.hypot((aimAt.getX() + 0.5) - mc.player.getX(), (aimAt.getZ() + 0.5) - mc.player.getZ());
-        BlockPos approachCeiling = approachFeet.up(2);
-        if (!mc.player.isTouchingWater() && aimAt.getY() > approachFeet.getY() && aimDxz <= 0.7
-            && isOpenState(mc.world.getBlockState(approachCeiling), approachCeiling) && mc.world.getFluidState(approachCeiling).isEmpty()) {
-            Utils.setPressed(mc.options.forwardKey, false);
-            Utils.setPressed(mc.options.sprintKey, false);
-            Utils.setPressed(mc.options.sneakKey, false);
-            Utils.setPressed(mc.options.jumpKey, true);
-            mc.player.setPitch(90.0f);
-            if (!mc.player.isOnGround() && mc.player.getVelocity().y <= 0.05) {
-                BlockPos placePos = approachFeet.down();
-                BlockState placeState = mc.world.getBlockState(placePos);
+        BlockPos approachCeiling = approachFeet.above(2);
+        if (!mc.player.isInWater() && aimAt.getY() > approachFeet.getY() && aimDxz <= 0.7
+            && isOpenState(mc.level.getBlockState(approachCeiling), approachCeiling) && mc.level.getFluidState(approachCeiling).isEmpty()) {
+            Utils.setPressed(mc.options.keyUp, false);
+            Utils.setPressed(mc.options.keySprint, false);
+            Utils.setPressed(mc.options.keyShift, false);
+            Utils.setPressed(mc.options.keyJump, true);
+            mc.player.setXRot(90.0f);
+            if (!mc.player.onGround() && mc.player.getDeltaMovement().y <= 0.05) {
+                BlockPos placePos = approachFeet.below();
+                BlockState placeState = mc.level.getBlockState(placePos);
                 if (isOpenState(placeState, placePos) && placeState.getFluidState().isEmpty()
                     && selfAscendCanPlaceStep(placePos) && ensureObsidianInHotbar() >= 0) {
                     tickSelfAscendPlaceStep(placePos);
@@ -8240,23 +8239,23 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        Vec3d cellCenter = Vec3d.ofCenter(aimAt);
+        Vec3 cellCenter = Vec3.atCenterOf(aimAt);
         double dx = cellCenter.x - mc.player.getX();
         double dz = cellCenter.z - mc.player.getZ();
         if (!target.equals(autoApproachBaritoneFailedTarget) && approachWouldWalkOverMissingFloor(dx, dz)
             && tickApproachBaritone(target)) return;
 
-        mc.player.setYaw((float) Math.toDegrees(Math.atan2(-dx, dz)));
-        Utils.setPressed(mc.options.forwardKey, true);
+        mc.player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
+        Utils.setPressed(mc.options.keyUp, true);
 
-        boolean inWater = mc.player.isTouchingWater();
-        if (inWater && mc.player.getBlockPos().getY() > autoSite.room.cy() && !mc.player.isOnGround()) {
-            Utils.setPressed(mc.options.sneakKey, true);
-            Utils.setPressed(mc.options.jumpKey, false);
+        boolean inWater = mc.player.isInWater();
+        if (inWater && mc.player.blockPosition().getY() > autoSite.room.cy() && !mc.player.onGround()) {
+            Utils.setPressed(mc.options.keyShift, true);
+            Utils.setPressed(mc.options.keyJump, false);
         } else {
-            Utils.setPressed(mc.options.sneakKey, false);
-            Utils.setPressed(mc.options.jumpKey, mc.player.horizontalCollision
-                || (inWater && mc.player.getBlockPos().getY() < autoSite.room.cy()));
+            Utils.setPressed(mc.options.keyShift, false);
+            Utils.setPressed(mc.options.keyJump, mc.player.horizontalCollision
+                || (inWater && mc.player.blockPosition().getY() < autoSite.room.cy()));
         }
 
         if (autoApproachTicks % 40 == 0) {
@@ -8264,18 +8263,18 @@ public class SpawnerDetector extends Module {
                 "approach pos=%.1f,%.1f,%.1f cell=%d,%d,%d dist=%.2f water=%b submerged=%b ground=%b hcol=%b",
                 mc.player.getX(), mc.player.getY(), mc.player.getZ(),
                 aimAt.getX(), aimAt.getY(), aimAt.getZ(), eyeDist, inWater,
-                mc.player.isSubmergedInWater(), mc.player.isOnGround(), mc.player.horizontalCollision));
+                mc.player.isUnderWater(), mc.player.onGround(), mc.player.horizontalCollision));
         }
     }
 
     private boolean approachWouldWalkOverMissingFloor(double dx, double dz) {
-        if (!mc.player.isOnGround() || mc.player.isTouchingWater()) return false;
+        if (!mc.player.onGround() || mc.player.isInWater()) return false;
         double length = Math.hypot(dx, dz);
         if (length < 0.3) return false;
         double scale = Math.min(1.0, length) / length;
-        BlockPos ahead = BlockPos.ofFloored(mc.player.getX() + dx * scale, mc.player.getY(), mc.player.getZ() + dz * scale);
-        BlockPos floor = ahead.down();
-        BlockState floorState = mc.world.getBlockState(floor);
+        BlockPos ahead = BlockPos.containing(mc.player.getX() + dx * scale, mc.player.getY(), mc.player.getZ() + dz * scale);
+        BlockPos floor = ahead.below();
+        BlockState floorState = mc.level.getBlockState(floor);
         return isOpenState(floorState, floor) || isLava(floorState);
     }
 
@@ -8290,7 +8289,7 @@ public class SpawnerDetector extends Module {
             autoLog("ROOM", target, "missing floor ahead, baritone approach");
             if (bt != null) bt.getCustomGoalProcess().setGoalAndPath(new GoalNear(target, 3));
         }
-        autoApproachBaritoneTick = mc.world.getTime();
+        autoApproachBaritoneTick = mc.level.getGameTime();
 
         if (now - autoApproachBaritoneStartMs > 30_000L) {
             failApproachBaritone(target, "timeout");
@@ -8351,7 +8350,7 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean belowRoomFloor() {
-        return mc.player.getBlockPos().getY() < autoSite.room.cy() - 2;
+        return mc.player.blockPosition().getY() < autoSite.room.cy() - 2;
     }
 
     private boolean roomTimedOut() {
@@ -8360,32 +8359,32 @@ public class SpawnerDetector extends Module {
 
     private boolean canBreakApproachObstacle(BlockPos obstacle, BlockPos target, BlockPos aimAt) {
         if (obstacle.equals(target) || obstacle.equals(aimAt)) return false;
-        BlockState obstacleState = mc.world.getBlockState(obstacle);
-        boolean falling = obstacleState.getBlock() instanceof net.minecraft.block.FallingBlock;
+        BlockState obstacleState = mc.level.getBlockState(obstacle);
+        boolean falling = obstacleState.getBlock() instanceof net.minecraft.world.level.block.FallingBlock;
         return obstacleState.getBlock() != Blocks.SPAWNER
             && !isContainerPresent(obstacle)
             && !isLava(obstacleState)
-            && !isLavaNearShaft(obstacle, obstacle.up())
-            && obstacle.getY() >= mc.player.getBlockPos().getY()
-            && mc.player.getEyePos().distanceTo(Vec3d.ofCenter(obstacle)) <= 4.2
+            && !isLavaNearShaft(obstacle, obstacle.above())
+            && obstacle.getY() >= mc.player.blockPosition().getY()
+            && mc.player.getEyePosition().distanceTo(Vec3.atCenterOf(obstacle)) <= 4.2
             && (!falling || autoApproachBreakCount < 16)
             && autoRoomDebrisBreaks.getOrDefault(obstacle, 0) < (falling ? 16 : 2);
     }
 
     private BlockPos approachFallbackCandidate(BlockPos feet, int stepX, int stepZ, BlockPos target, BlockPos aimAt) {
-        BlockPos cell = feet.add(stepX, 0, stepZ);
-        if (!isOpenState(mc.world.getBlockState(cell), cell) && canBreakApproachObstacle(cell, target, aimAt)) {
+        BlockPos cell = feet.offset(stepX, 0, stepZ);
+        if (!isOpenState(mc.level.getBlockState(cell), cell) && canBreakApproachObstacle(cell, target, aimAt)) {
             return cell;
         }
-        BlockPos headCell = cell.up();
-        if (!isOpenState(mc.world.getBlockState(headCell), headCell) && canBreakApproachObstacle(headCell, target, aimAt)) {
+        BlockPos headCell = cell.above();
+        if (!isOpenState(mc.level.getBlockState(headCell), headCell) && canBreakApproachObstacle(headCell, target, aimAt)) {
             return headCell;
         }
         return null;
     }
 
     private BlockPos findApproachFallbackObstacle(BlockPos target, BlockPos aimAt) {
-        BlockPos feet = mc.player.getBlockPos();
+        BlockPos feet = mc.player.blockPosition();
         int dx = aimAt.getX() - feet.getX();
         int dz = aimAt.getZ() - feet.getZ();
         if (dx == 0 && dz == 0) return null;
@@ -8402,30 +8401,30 @@ public class SpawnerDetector extends Module {
     }
 
     private void tickRoomSpawner() {
-        if (autoRoomSpawnerPos == null || mc.world.getBlockState(autoRoomSpawnerPos).getBlock() != Blocks.SPAWNER) {
+        if (autoRoomSpawnerPos == null || mc.level.getBlockState(autoRoomSpawnerPos).getBlock() != Blocks.SPAWNER) {
             if (autoRoomSpawnerPos != null) statSpawnersBroken++;
-            Utils.setPressed(mc.options.attackKey, false);
+            Utils.setPressed(mc.options.keyAttack, false);
             autoRoomSpawnerHandled = true;
             return;
         }
 
-        double distSq = mc.player.getEyePos().squaredDistanceTo(Vec3d.ofCenter(autoRoomSpawnerPos));
+        double distSq = mc.player.getEyePosition().distanceToSqr(Vec3.atCenterOf(autoRoomSpawnerPos));
         double moved = autoRoomSpawnerAnchor == null ? 0.0
             : Math.hypot(mc.player.getX() - autoRoomSpawnerAnchor.x, mc.player.getZ() - autoRoomSpawnerAnchor.z);
 
         if (!autoRoomSpawnerRepositioning && (moved > 1.0 || distSq > 4.4 * 4.4)) {
             autoRoomSpawnerRepositioning = true;
-            Utils.setPressed(mc.options.attackKey, false);
-            if (autoRoomSpawnerAnchor != null) mc.interactionManager.cancelBlockBreaking();
+            Utils.setPressed(mc.options.keyAttack, false);
+            if (autoRoomSpawnerAnchor != null) mc.gameMode.stopDestroyBlock();
             autoLog("ROOM", autoRoomSpawnerPos, String.format("spawner out of place moved=%.2f dist=%.2f, repositioning", moved, Math.sqrt(distSq)));
         }
 
         if (autoRoomSpawnerRepositioning) {
-            boolean readyToResume = distSq <= 4.2 * 4.2 && (mc.player.isOnGround() || mc.player.isTouchingWater());
+            boolean readyToResume = distSq <= 4.2 * 4.2 && (mc.player.onGround() || mc.player.isInWater());
             if (readyToResume) {
                 releaseAllAutoKeys();
                 autoRoomSpawnerRepositioning = false;
-                autoRoomSpawnerAnchor = new Vec3d(mc.player.getX(), mc.player.getY(), mc.player.getZ());
+                autoRoomSpawnerAnchor = new Vec3(mc.player.getX(), mc.player.getY(), mc.player.getZ());
                 autoRoomSpawnerStartMs = System.currentTimeMillis();
                 autoLog("ROOM", autoRoomSpawnerPos, "spawner repositioned, breaking again");
             } else {
@@ -8435,11 +8434,11 @@ public class SpawnerDetector extends Module {
         }
 
         if (autoRoomSpawnerAnchor == null) {
-            autoRoomSpawnerAnchor = new Vec3d(mc.player.getX(), mc.player.getY(), mc.player.getZ());
+            autoRoomSpawnerAnchor = new Vec3(mc.player.getX(), mc.player.getY(), mc.player.getZ());
         }
 
         if (System.currentTimeMillis() - autoRoomSpawnerStartMs > 20_000L) {
-            Utils.setPressed(mc.options.attackKey, false);
+            Utils.setPressed(mc.options.keyAttack, false);
             autoRoomSpawnerHandled = true;
             autoLog("ROOM", autoRoomSpawnerPos, "spawner break timeout");
             return;
@@ -8448,15 +8447,15 @@ public class SpawnerDetector extends Module {
         AutoEatSync eat = autoEatSyncModule();
         if (eat != null && eat.isEating()) return;
 
-        int pickaxe = ensurePickaxeInHotbar(mc.world.getBlockState(autoRoomSpawnerPos));
+        int pickaxe = ensurePickaxeInHotbar(mc.level.getBlockState(autoRoomSpawnerPos));
         if (pickaxe >= 0 && mc.player.getInventory().getSelectedSlot() != pickaxe) {
-            Utils.setPressed(mc.options.attackKey, false);
+            Utils.setPressed(mc.options.keyAttack, false);
             InvUtils.swap(pickaxe, false);
             autoLog("ROOM", autoRoomSpawnerPos, "pickaxe in hand slot=" + pickaxe);
             return;
         }
 
-        Utils.setPressed(mc.options.sneakKey, mc.player.isTouchingWater() && !isOpenState(mc.world.getBlockState(mc.player.getBlockPos().down()), mc.player.getBlockPos().down()));
+        Utils.setPressed(mc.options.keyShift, mc.player.isInWater() && !isOpenState(mc.level.getBlockState(mc.player.blockPosition().below()), mc.player.blockPosition().below()));
         if (autoMineTick("ROOM", autoRoomSpawnerPos, false)) {
             autoRoomSpawnerHandled = true;
         }
@@ -8466,9 +8465,9 @@ public class SpawnerDetector extends Module {
         int best = -1;
         float bestSpeed = 0.0f;
         for (int i = 0; i < 9; i++) {
-            ItemStack stack = mc.player.getInventory().getStack(i);
-            if (!stack.isIn(ItemTags.PICKAXES)) continue;
-            float speed = stack.getMiningSpeedMultiplier(state);
+            ItemStack stack = mc.player.getInventory().getItem(i);
+            if (!stack.is(ItemTags.PICKAXES)) continue;
+            float speed = stack.getDestroySpeed(state);
             if (speed > bestSpeed) {
                 bestSpeed = speed;
                 best = i;
@@ -8477,9 +8476,9 @@ public class SpawnerDetector extends Module {
 
         int invBest = -1;
         for (int i = 9; i < 36; i++) {
-            ItemStack stack = mc.player.getInventory().getStack(i);
-            if (!stack.isIn(ItemTags.PICKAXES)) continue;
-            float speed = stack.getMiningSpeedMultiplier(state);
+            ItemStack stack = mc.player.getInventory().getItem(i);
+            if (!stack.is(ItemTags.PICKAXES)) continue;
+            float speed = stack.getDestroySpeed(state);
             if (speed > bestSpeed) {
                 bestSpeed = speed;
                 invBest = i;
@@ -8489,13 +8488,13 @@ public class SpawnerDetector extends Module {
 
         int target = -1;
         for (int i = 0; i < 9; i++) {
-            if (mc.player.getInventory().getStack(i).isEmpty()) { target = i; break; }
+            if (mc.player.getInventory().getItem(i).isEmpty()) { target = i; break; }
         }
         if (target < 0) target = best;
         if (target < 0) {
             for (int i = 0; i < 9; i++) {
-                ItemStack s = mc.player.getInventory().getStack(i);
-                if (s.isIn(ItemTags.SWORDS) || s.isIn(ItemTags.AXES) || s.getItem() == Items.FIREWORK_ROCKET
+                ItemStack s = mc.player.getInventory().getItem(i);
+                if (s.is(ItemTags.SWORDS) || s.is(ItemTags.AXES) || s.getItem() == Items.FIREWORK_ROCKET
                     || s.getItem() == Items.OBSIDIAN || s.getItem() == Items.ENCHANTED_GOLDEN_APPLE
                     || s.getItem() == Items.GOLDEN_APPLE || s.getItem() == Items.TOTEM_OF_UNDYING) continue;
                 target = i;
@@ -8550,12 +8549,12 @@ public class SpawnerDetector extends Module {
             case 0 -> {
                 autoRoomSubStateStartMs = System.currentTimeMillis();
                 autoRoomOpenAttempts = 0;
-                double distSq = mc.player.getEyePos().squaredDistanceTo(Vec3d.ofCenter(target));
-                autoRoomSubState = (isShipwreck() ? !mc.player.canInteractWithBlockAt(target, 0.0) : distSq > 4.2 * 4.2) ? 1 : 2;
+                double distSq = mc.player.getEyePosition().distanceToSqr(Vec3.atCenterOf(target));
+                autoRoomSubState = (isShipwreck() ? !mc.player.isWithinBlockInteractionRange(target, 0.0) : distSq > 4.2 * 4.2) ? 1 : 2;
             }
             case 1 -> {
-                double distSq = mc.player.getEyePos().squaredDistanceTo(Vec3d.ofCenter(target));
-                if (isShipwreck() ? mc.player.canInteractWithBlockAt(target, 0.0) : distSq <= 4.2 * 4.2) {
+                double distSq = mc.player.getEyePosition().distanceToSqr(Vec3.atCenterOf(target));
+                if (isShipwreck() ? mc.player.isWithinBlockInteractionRange(target, 0.0) : distSq <= 4.2 * 4.2) {
                     releaseAllAutoKeys();
                     autoRoomPillarTarget = null;
                     autoRoomPillarPhase = 0;
@@ -8572,8 +8571,8 @@ public class SpawnerDetector extends Module {
             case 2 -> {
                 if (autoEatSyncModule() != null && autoEatSyncModule().isEating()) return;
                 holdNonBlockItem();
-                Utils.setPressed(mc.options.sneakKey, false);
-                Vec3d center = Vec3d.ofCenter(target);
+                Utils.setPressed(mc.options.keyShift, false);
+                Vec3 center = Vec3.atCenterOf(target);
                 boolean aligned = interactWhenAligned(center, new BlockHitResult(center, Direction.UP, target, false));
                 if (aligned) {
                     autoRoomSubStateStartMs = System.currentTimeMillis();
@@ -8582,7 +8581,7 @@ public class SpawnerDetector extends Module {
                 }
             }
             case 3 -> {
-                if (mc.currentScreen instanceof GenericContainerScreen || mc.currentScreen instanceof ShulkerBoxScreen) {
+                if (mc.screen instanceof ContainerScreen || mc.screen instanceof ShulkerBoxScreen) {
                     autoRoomWaitTicks = 5;
                     autoRoomSubState = 4;
                 } else if (System.currentTimeMillis() - autoRoomSubStateStartMs > 1000L) {
@@ -8602,9 +8601,9 @@ public class SpawnerDetector extends Module {
             }
             case 4 -> {
                 if (autoRoomWaitTicks > 0) { autoRoomWaitTicks--; return; }
-                if (mc.player.currentScreenHandler.getRevision() == 0) {
+                if (mc.player.containerMenu.getStateId() == 0) {
                     if (System.currentTimeMillis() - autoRoomSubStateStartMs < 8000L) return;
-                    mc.player.closeHandledScreen();
+                    mc.player.closeContainer();
                     autoLog("ROOM", target, "container contents never arrived, left unbroken");
                     autoRoomNotOpened = true;
                     autoRoomIndex++;
@@ -8626,7 +8625,7 @@ public class SpawnerDetector extends Module {
                     autoRoomBreakStartMs = System.currentTimeMillis();
                     autoRoomBreakTicks = 0;
                     autoRoomContainerGoneTicks = 0;
-                    autoRoomBreakAnchor = new Vec3d(mc.player.getX(), mc.player.getY(), mc.player.getZ());
+                    autoRoomBreakAnchor = new Vec3(mc.player.getX(), mc.player.getY(), mc.player.getZ());
                     autoRoomBreakRepositioning = false;
                     autoRoomSubState = 5;
                 }
@@ -8636,14 +8635,14 @@ public class SpawnerDetector extends Module {
     }
 
     private void tickRoomContainerBreak(BlockPos target) {
-        Utils.setPressed(mc.options.sneakKey, mc.player.isTouchingWater() && !isOpenState(mc.world.getBlockState(mc.player.getBlockPos().down()), mc.player.getBlockPos().down()));
+        Utils.setPressed(mc.options.keyShift, mc.player.isInWater() && !isOpenState(mc.level.getBlockState(mc.player.blockPosition().below()), mc.player.blockPosition().below()));
         autoRoomBreakTicks++;
 
         boolean present = isContainerPresent(target);
         if (!present) {
             autoRoomContainerGoneTicks++;
             if (autoRoomContainerGoneTicks >= 20) {
-                Utils.setPressed(mc.options.attackKey, false);
+                Utils.setPressed(mc.options.keyAttack, false);
                 statChestsBroken++;
                 autoLog("ROOM", target, "broken in " + autoRoomBreakTicks + " ticks");
                 autoRoomIndex++;
@@ -8656,19 +8655,19 @@ public class SpawnerDetector extends Module {
         } else {
             autoRoomContainerGoneTicks = 0;
 
-            double distSq = mc.player.getEyePos().squaredDistanceTo(Vec3d.ofCenter(target));
+            double distSq = mc.player.getEyePosition().distanceToSqr(Vec3.atCenterOf(target));
             double moved = autoRoomBreakAnchor == null ? 0.0
                 : Math.hypot(mc.player.getX() - autoRoomBreakAnchor.x, mc.player.getZ() - autoRoomBreakAnchor.z);
 
             if (!autoRoomBreakRepositioning && !isShipwreck() && (moved > 1.0 || distSq > 4.4 * 4.4)) {
                 autoRoomBreakRepositioning = true;
-                Utils.setPressed(mc.options.attackKey, false);
-                mc.interactionManager.cancelBlockBreaking();
+                Utils.setPressed(mc.options.keyAttack, false);
+                mc.gameMode.stopDestroyBlock();
                 autoLog("ROOM", target, String.format("pushed away moved=%.2f dist=%.2f, repositioning", moved, Math.sqrt(distSq)));
             }
 
             if (System.currentTimeMillis() - autoRoomBreakStartMs > 20_000L) {
-                Utils.setPressed(mc.options.attackKey, false);
+                Utils.setPressed(mc.options.keyAttack, false);
                 autoRoomBreakRepositioning = false;
                 autoRoomContainerFails++;
                 if (autoRoomContainerFails >= 2) {
@@ -8687,11 +8686,11 @@ public class SpawnerDetector extends Module {
             }
 
             if (autoRoomBreakRepositioning) {
-                boolean readyToResume = distSq <= 4.2 * 4.2 && (mc.player.isOnGround() || mc.player.isTouchingWater());
+                boolean readyToResume = distSq <= 4.2 * 4.2 && (mc.player.onGround() || mc.player.isInWater());
                 if (readyToResume) {
                     releaseAllAutoKeys();
                     autoRoomBreakRepositioning = false;
-                    autoRoomBreakAnchor = new Vec3d(mc.player.getX(), mc.player.getY(), mc.player.getZ());
+                    autoRoomBreakAnchor = new Vec3(mc.player.getX(), mc.player.getY(), mc.player.getZ());
                     autoRoomBreakStartMs = System.currentTimeMillis();
                     autoLog("ROOM", target, "repositioned, breaking again");
                 } else if (tickRoomContainerPillar(target)) {
@@ -8707,10 +8706,10 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean containerOutOfReachHigh(BlockPos target) {
-        double eyeY = mc.player.getEyePos().y;
+        double eyeY = mc.player.getEyePosition().y;
         double centerY = target.getY() + 0.5;
         if (centerY - eyeY <= 3.9) return false;
-        if (!mc.player.isOnGround()) return false;
+        if (!mc.player.onGround()) return false;
         double dx = (target.getX() + 0.5) - mc.player.getX();
         double dz = (target.getZ() + 0.5) - mc.player.getZ();
         return Math.hypot(dx, dz) <= 1.5;
@@ -8725,11 +8724,11 @@ public class SpawnerDetector extends Module {
             autoRoomPillarPhase = 0;
         }
 
-        BlockPos feet = mc.player.getBlockPos();
+        BlockPos feet = mc.player.blockPosition();
 
-        mc.player.setPitch(90.0f);
-        Utils.setPressed(mc.options.forwardKey, false);
-        Utils.setPressed(mc.options.sprintKey, false);
+        mc.player.setXRot(90.0f);
+        Utils.setPressed(mc.options.keyUp, false);
+        Utils.setPressed(mc.options.keySprint, false);
 
         if (autoRoomPillarPhase == 0) {
             if (hasBlockAbove(feet.getX(), feet.getY() + 1, feet.getZ(), 2)) {
@@ -8758,20 +8757,20 @@ public class SpawnerDetector extends Module {
 
         if (autoRoomPillarPhase == 1) {
             if (mc.player.getY() < autoRoomPillarFeetY + 1.0) {
-                Utils.setPressed(mc.options.jumpKey, true);
+                Utils.setPressed(mc.options.keyJump, true);
                 return true;
             }
-            Utils.setPressed(mc.options.jumpKey, false);
+            Utils.setPressed(mc.options.keyJump, false);
             BlockPos supportPos = new BlockPos(autoRoomPillarFeetX, autoRoomPillarFeetY - 1, autoRoomPillarFeetZ);
-            mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, new BlockHitResult(
-                new Vec3d(autoRoomPillarFeetX + 0.5, autoRoomPillarFeetY - 1 + 1.0, autoRoomPillarFeetZ + 0.5),
+            mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(
+                new Vec3(autoRoomPillarFeetX + 0.5, autoRoomPillarFeetY - 1 + 1.0, autoRoomPillarFeetZ + 0.5),
                 Direction.UP, supportPos, false));
-            mc.player.swingHand(Hand.MAIN_HAND);
+            mc.player.swing(InteractionHand.MAIN_HAND);
             autoLog("ROOM", target, "container pillar placed y=" + autoRoomPillarFeetY);
             autoRoomPillarPhase = 2;
         }
 
-        if (!mc.player.isOnGround()) return true;
+        if (!mc.player.onGround()) return true;
 
         autoRoomPillarPhase = 0;
         if (containerOutOfReachHigh(target)) return true;
@@ -8780,7 +8779,7 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean standingOnContainer(BlockPos target) {
-        if (!mc.player.isOnGround()) return false;
+        if (!mc.player.onGround()) return false;
         double y = mc.player.getY();
         if (y < target.getY() + 0.5 || y > target.getY() + 1.2) return false;
         double dx = mc.player.getX() - (target.getX() + 0.5);
@@ -8790,15 +8789,15 @@ public class SpawnerDetector extends Module {
 
     private boolean isValidStepOffCell(BlockPos c, BlockPos target) {
         BlockPos below = new BlockPos(c.getX(), c.getY() - 1, c.getZ());
-        BlockState belowState = mc.world.getBlockState(below);
+        BlockState belowState = mc.level.getBlockState(below);
         if (isOpenState(belowState, below) || !belowState.getFluidState().isEmpty()) return false;
         if (isContainerPresent(below) || belowState.getBlock() == Blocks.SPAWNER) return false;
         if (isLava(belowState) || isLavaNearShaft(below, c)) return false;
-        if (!isOpenState(mc.world.getBlockState(c), c)) return false;
-        BlockPos head = c.up();
-        if (!isOpenState(mc.world.getBlockState(head), head)) return false;
-        Vec3d eyes = new Vec3d(c.getX() + 0.5, c.getY() + 1.62, c.getZ() + 0.5);
-        return eyes.squaredDistanceTo(Vec3d.ofCenter(target)) <= 4.2 * 4.2;
+        if (!isOpenState(mc.level.getBlockState(c), c)) return false;
+        BlockPos head = c.above();
+        if (!isOpenState(mc.level.getBlockState(head), head)) return false;
+        Vec3 eyes = new Vec3(c.getX() + 0.5, c.getY() + 1.62, c.getZ() + 0.5);
+        return eyes.distanceToSqr(Vec3.atCenterOf(target)) <= 4.2 * 4.2;
     }
 
     private BlockPos findStepOffCell(BlockPos target, Set<BlockPos> excluded) {
@@ -8811,7 +8810,7 @@ public class SpawnerDetector extends Module {
                 BlockPos c = new BlockPos(target.getX() + dx, target.getY(), target.getZ() + dz);
                 if (excluded.contains(c)) continue;
                 if (!isValidStepOffCell(c, target)) continue;
-                double distSq = c.getSquaredDistance(mc.player.getBlockPos());
+                double distSq = c.distSqr(mc.player.blockPosition());
                 if (distSq < bestDistSq) {
                     bestDistSq = distSq;
                     best = c;
@@ -8822,7 +8821,7 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean tickStepOffContainer(BlockPos target) {
-        if (mc.player.isTouchingWater() || isShipwreck()) {
+        if (mc.player.isInWater() || isShipwreck()) {
             if (autoRoomStepOffTarget != null || autoRoomStepOffCell != null) releaseAllAutoKeys();
             autoRoomStepOffTarget = null;
             autoRoomStepOffCell = null;
@@ -8833,8 +8832,8 @@ public class SpawnerDetector extends Module {
         if (!walking && !standingOnContainer(target)) return false;
 
         if (!walking) {
-            Utils.setPressed(mc.options.attackKey, false);
-            mc.interactionManager.cancelBlockBreaking();
+            Utils.setPressed(mc.options.keyAttack, false);
+            mc.gameMode.stopDestroyBlock();
             autoRoomStepOffTarget = target;
             autoRoomStepOffTried = new java.util.HashSet<>();
             autoRoomStepOffCell = findStepOffCell(target, autoRoomStepOffTried);
@@ -8846,7 +8845,7 @@ public class SpawnerDetector extends Module {
             }
         }
 
-        Utils.setPressed(mc.options.attackKey, false);
+        Utils.setPressed(mc.options.keyAttack, false);
 
         if (autoRoomStepOffCell == null) {
             if (!target.equals(autoRoomStepOffNoCellLoggedTarget)) {
@@ -8857,8 +8856,8 @@ public class SpawnerDetector extends Module {
             return false;
         }
 
-        BlockPos feet = mc.player.getBlockPos();
-        if (feet.getX() == autoRoomStepOffCell.getX() && feet.getZ() == autoRoomStepOffCell.getZ() && mc.player.isOnGround()) {
+        BlockPos feet = mc.player.blockPosition();
+        if (feet.getX() == autoRoomStepOffCell.getX() && feet.getZ() == autoRoomStepOffCell.getZ() && mc.player.onGround()) {
             releaseAllAutoKeys();
             autoRoomStepOffTarget = null;
             autoRoomStepOffCell = null;
@@ -8891,7 +8890,7 @@ public class SpawnerDetector extends Module {
         }
 
         recenterDig(autoRoomStepOffCell.getX(), autoRoomStepOffCell.getZ(), 0.2);
-        Utils.setPressed(mc.options.jumpKey, mc.player.horizontalCollision);
+        Utils.setPressed(mc.options.keyJump, mc.player.horizontalCollision);
         return true;
     }
 
@@ -8942,13 +8941,13 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean isRoomFlooded(Room room) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int waterCells = 0;
         for (int x = room.cx() - room.k(); x <= room.cx() + room.k(); x++) {
             for (int z = room.cz() - room.p(); z <= room.cz() + room.p(); z++) {
                 for (int y = room.cy(); y <= room.cy() + 1; y++) {
                     cursor.set(x, y, z);
-                    if (mc.world.getFluidState(cursor).isIn(FluidTags.WATER)) {
+                    if (mc.level.getFluidState(cursor).is(FluidTags.WATER)) {
                         waterCells++;
                         if (waterCells >= 3) return true;
                     }
@@ -9030,8 +9029,8 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean isTunnelOpen(BlockPos pos) {
-        BlockState block = mc.world.getBlockState(pos);
-        return !isLava(block) && block.getCollisionShape(mc.world, pos).isEmpty();
+        BlockState block = mc.level.getBlockState(pos);
+        return !isLava(block) && block.getCollisionShape(mc.level, pos).isEmpty();
     }
 
     private BlockPos findTunnelGoal(Room room) {
@@ -9040,10 +9039,10 @@ public class SpawnerDetector extends Module {
         for (int x = room.cx() - room.k(); x <= room.cx() + room.k(); x++) {
             for (int z = room.cz() - room.p(); z <= room.cz() + room.p(); z++) {
                 BlockPos feet = new BlockPos(x, room.cy(), z);
-                if (!isTunnelOpen(feet) || !isTunnelOpen(feet.up()) || isTunnelProtected(feet)) continue;
-                BlockState floor = mc.world.getBlockState(feet.down());
-                if (floor.getCollisionShape(mc.world, feet.down()).isEmpty() || isLava(floor)) continue;
-                double distSq = feet.getSquaredDistance(mc.player.getBlockPos());
+                if (!isTunnelOpen(feet) || !isTunnelOpen(feet.above()) || isTunnelProtected(feet)) continue;
+                BlockState floor = mc.level.getBlockState(feet.below());
+                if (floor.getCollisionShape(mc.level, feet.below()).isEmpty() || isLava(floor)) continue;
+                double distSq = feet.distSqr(mc.player.blockPosition());
                 if (distSq < bestDistSq) {
                     bestDistSq = distSq;
                     best = feet;
@@ -9076,7 +9075,7 @@ public class SpawnerDetector extends Module {
                 autoLog("TUNNEL", autoSite.center, "no floor cell, aiming at the room center");
                 autoTunnelGoal = new BlockPos(autoSite.room.cx(), autoSite.room.cy(), autoSite.room.cz());
             }
-            autoTunnelBestDist = mc.player.getEyePos().distanceTo(Vec3d.ofCenter(autoTunnelGoal));
+            autoTunnelBestDist = mc.player.getEyePosition().distanceTo(Vec3.atCenterOf(autoTunnelGoal));
             autoTunnelBestElapsed = 0;
             autoTunnelGoalBestDist = autoTunnelBestDist;
             autoTunnelGoalBestElapsed = 0;
@@ -9097,12 +9096,12 @@ public class SpawnerDetector extends Module {
         }
         recordTunnelTrail();
 
-        BlockPos feet = mc.player.getBlockPos();
+        BlockPos feet = mc.player.blockPosition();
         int elapsed = stateTicks - autoPausedTicks;
         boolean atFloor = Math.abs(mc.player.getY() - autoSite.room.cy()) <= 0.2;
-        if ((mc.player.isOnGround() || mc.player.isTouchingWater()) && atFloor
+        if ((mc.player.onGround() || mc.player.isInWater()) && atFloor
             && insideInterior(autoSite.room, feet.getX(), feet.getZ())
-            && isTunnelOpen(feet) && isTunnelOpen(feet.up())) {
+            && isTunnelOpen(feet) && isTunnelOpen(feet.above())) {
             releaseAllAutoKeys();
             if (bt != null) bt.getPathingBehavior().cancelEverything();
             autoExitShaftForeign = autoExitShaft != null;
@@ -9110,7 +9109,7 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        double dist = mc.player.getEyePos().distanceTo(Vec3d.ofCenter(autoTunnelGoal));
+        double dist = mc.player.getEyePosition().distanceTo(Vec3.atCenterOf(autoTunnelGoal));
         if (dist < autoTunnelBestDist - 0.2) {
             autoTunnelBestDist = dist;
             autoTunnelBestElapsed = elapsed;
@@ -9166,7 +9165,7 @@ public class SpawnerDetector extends Module {
             autoLog("TUNNEL", autoSite.center, "direct broken=" + broken.toShortString() + " block=" + autoBreachLabel);
             autoBreachPos = null;
             autoTunnelBestElapsed = elapsed;
-            mc.interactionManager.cancelBlockBreaking();
+            mc.gameMode.stopDestroyBlock();
             autoTunnelRefillCount = broken.equals(autoTunnelRefillPos) ? autoTunnelRefillCount + 1 : 1;
             autoTunnelRefillPos = broken;
             if (autoTunnelRefillCount >= TUNNEL_REFILL_LIMIT) {
@@ -9175,51 +9174,51 @@ public class SpawnerDetector extends Module {
             }
         }
         int stallLimit = 10 * 20;
-        if (autoBreachPos != null && mc.player.isSubmergedInWater() && mc.player.getAttributeValue(EntityAttributes.SUBMERGED_MINING_SPEED) < 0.99) stallLimit *= 5;
+        if (autoBreachPos != null && mc.player.isUnderWater() && mc.player.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED) < 0.99) stallLimit *= 5;
         if (elapsed - autoTunnelBestElapsed > stallLimit) {
             startTunnelBaritone(autoBreachPos != null ? autoBreachPos : autoTunnelStep, "direct passage stalled");
             return;
         }
 
-        BlockPos feet = mc.player.getBlockPos();
+        BlockPos feet = mc.player.blockPosition();
         double stepDist = Math.hypot(autoTunnelStep.getX() + 0.5 - mc.player.getX(), autoTunnelStep.getZ() + 0.5 - mc.player.getZ());
         if (stepDist <= 0.2 && Math.abs(mc.player.getY() - autoTunnelStep.getY()) <= 0.2
-            && (mc.player.isOnGround() || mc.player.isTouchingWater())) {
+            && (mc.player.onGround() || mc.player.isInWater())) {
             int dx = autoTunnelGoal.getX() - autoTunnelStep.getX();
             int dz = autoTunnelGoal.getZ() - autoTunnelStep.getZ();
             int dy = Integer.signum(autoTunnelGoal.getY() - autoTunnelStep.getY());
-            BlockPos xFirst = autoTunnelStep.add(Integer.signum(dx), dy, 0);
+            BlockPos xFirst = autoTunnelStep.offset(Integer.signum(dx), dy, 0);
             BlockPos next = dx != 0 && !(dz != 0 && isTunnelProtected(xFirst))
                 ? xFirst
-                : autoTunnelStep.add(0, dy, Integer.signum(dz));
+                : autoTunnelStep.offset(0, dy, Integer.signum(dz));
             if (dy > 0 && Math.abs(dx) + Math.abs(dz) > autoTunnelGoal.getY() - autoTunnelStep.getY()
-                && tunnelStepNeedsFloor(next) && !isTunnelProtected(next.down())) next = next.down();
+                && tunnelStepNeedsFloor(next) && !isTunnelProtected(next.below())) next = next.below();
             autoTunnelStep = next;
             autoTunnelBestElapsed = elapsed;
         }
 
         int top = Math.max(feet.getY(), autoTunnelStep.getY()) + 1;
         List<BlockPos> clearance = new ArrayList<>();
-        if (autoTunnelStep.getY() > feet.getY()) clearance.add(feet.up(2));
+        if (autoTunnelStep.getY() > feet.getY()) clearance.add(feet.above(2));
         for (int y = top; y >= autoTunnelStep.getY(); y--) {
             clearance.add(new BlockPos(autoTunnelStep.getX(), y, autoTunnelStep.getZ()));
         }
         for (BlockPos pos : clearance) {
-            BlockState block = mc.world.getBlockState(pos);
-            if (!mc.world.getChunkManager().isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)
-                || block.getBlock() == Blocks.SPAWNER || isContainerPresent(pos) || isLavaNearShaft(pos, pos.up())
-                || isLava(mc.world.getBlockState(pos.up()))) {
+            BlockState block = mc.level.getBlockState(pos);
+            if (!mc.level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+                || block.getBlock() == Blocks.SPAWNER || isContainerPresent(pos) || isLavaNearShaft(pos, pos.above())
+                || isLava(mc.level.getBlockState(pos.above()))) {
                 startTunnelBaritone(pos, "protected or unsafe cell");
                 return;
             }
-            if (!isTunnelOpen(pos) && block.getHardness(mc.world, pos) < 0) {
+            if (!isTunnelOpen(pos) && block.getDestroySpeed(mc.level, pos) < 0) {
                 startTunnelBaritone(pos, "unbreakable cell");
                 return;
             }
         }
 
-        BlockPos floor = autoTunnelStep.down();
-        BlockState floorState = mc.world.getBlockState(floor);
+        BlockPos floor = autoTunnelStep.below();
+        BlockState floorState = mc.level.getBlockState(floor);
         if (isLava(floorState) || isLavaNearShaft(floor, autoTunnelStep)) {
             startTunnelBaritone(floor, "lava below passage");
             return;
@@ -9230,7 +9229,7 @@ public class SpawnerDetector extends Module {
         if (needsFloor && (!autoTunnelDirectRetried || (!placed && autoTunnelRescuePlacements >= 2)
             || Math.abs(feet.getX() - autoTunnelGoal.getX()) > 2 || Math.abs(feet.getY() - autoTunnelGoal.getY()) > 2
             || Math.abs(feet.getZ() - autoTunnelGoal.getZ()) > 2
-            || !floorState.isReplaceable() || side == null || (!placed && ensureObsidianInHotbar() < 0))) {
+            || !floorState.canBeReplaced() || side == null || (!placed && ensureObsidianInHotbar() < 0))) {
             startTunnelBaritone(floor, autoTunnelDirectRetried ? "direct rescue cannot place" : "step without floor");
             return;
         }
@@ -9238,7 +9237,7 @@ public class SpawnerDetector extends Module {
             if (isTunnelOpen(pos)) continue;
             if (!pos.equals(autoBreachPos)) {
                 autoBreachPos = pos;
-                autoBreachLabel = Registries.BLOCK.getId(mc.world.getBlockState(pos).getBlock()).getPath();
+                autoBreachLabel = BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(pos).getBlock()).getPath();
                 autoLog("TUNNEL", autoSite.center, "direct breaking=" + pos.toShortString() + " block=" + autoBreachLabel);
             }
             autoMineTick("TUNNEL", pos, false);
@@ -9247,39 +9246,39 @@ public class SpawnerDetector extends Module {
 
         if (needsFloor) {
             int slot = ensureObsidianInHotbar();
-            if (mc.player.getBoundingBox().intersects(new Box(floor))) {
+            if (mc.player.getBoundingBox().intersects(new AABB(floor))) {
                 recenterDig(feet.getX(), feet.getZ(), 0.2);
-                Utils.setPressed(mc.options.jumpKey, autoTunnelStep.getY() > mc.player.getY());
+                Utils.setPressed(mc.options.keyJump, autoTunnelStep.getY() > mc.player.getY());
                 return;
             }
             if (!placed) InvUtils.swap(slot, false);
-            BlockPos support = floor.offset(side.getOpposite());
-            Vec3d hitPos = Vec3d.ofCenter(support).add(side.getOffsetX() * 0.5, side.getOffsetY() * 0.5, side.getOffsetZ() * 0.5);
-            Utils.setPressed(mc.options.sneakKey, true);
+            BlockPos support = floor.relative(side.getOpposite());
+            Vec3 hitPos = Vec3.atCenterOf(support).add(side.getStepX() * 0.5, side.getStepY() * 0.5, side.getStepZ() * 0.5);
+            Utils.setPressed(mc.options.keyShift, true);
             if (alignedTowards(hitPos) && !placed && stateTicks % 5 == 0 && interactWhenAligned(hitPos, new BlockHitResult(hitPos, side, support, false))) {
                 autoTunnelRescuePlacements++;
                 autoTunnelRescuePlacePos = floor;
-                mc.player.swingHand(Hand.MAIN_HAND);
+                mc.player.swing(InteractionHand.MAIN_HAND);
                 autoLog("TUNNEL", autoSite.center, "direct placed obsidian=" + floor.toShortString());
             }
             return;
         }
 
         recenterDig(autoTunnelStep.getX(), autoTunnelStep.getZ(), 0.2);
-        mc.player.setPitch(0.0f);
+        mc.player.setXRot(0.0f);
         boolean rising = autoTunnelStep.getY() > mc.player.getY() + 0.2;
-        Utils.setPressed(mc.options.jumpKey, rising);
-        Utils.setPressed(mc.options.sneakKey, mc.player.isTouchingWater() && !mc.player.isOnGround()
+        Utils.setPressed(mc.options.keyJump, rising);
+        Utils.setPressed(mc.options.keyShift, mc.player.isInWater() && !mc.player.onGround()
             && mc.player.getY() > autoTunnelStep.getY() + 0.1);
         if (stateTicks % 40 == 0) autoLog("TUNNEL", autoSite.center,
-            "direct step=" + autoTunnelStep.toShortString() + " water=" + mc.player.isTouchingWater() + " jump=" + rising);
+            "direct step=" + autoTunnelStep.toShortString() + " water=" + mc.player.isInWater() + " jump=" + rising);
     }
 
     private void abandonTunnel() {
         autoLog("TUNNEL", autoSite.center, "tunnel failed: no path around blocked direct passage");
         autoRunAbandoned = true;
         releaseAllAutoKeys();
-        mc.interactionManager.cancelBlockBreaking();
+        mc.gameMode.stopDestroyBlock();
         IBaritone bt = primaryBaritone();
         if (bt != null) bt.getPathingBehavior().cancelEverything();
         if (autoExitShaft != null && !autoTunnelTrail.isEmpty()) autoExitShaftForeign = true;
@@ -9293,19 +9292,19 @@ public class SpawnerDetector extends Module {
             return;
         }
         releaseAllAutoKeys();
-        mc.interactionManager.cancelBlockBreaking();
+        mc.gameMode.stopDestroyBlock();
         autoBreachPos = null;
         autoTunnelBaritone = true;
         autoTunnelBestElapsed = stateTicks - autoPausedTicks;
         autoTunnelGoalBestElapsed = autoTunnelBestElapsed;
         autoLog("TUNNEL", autoSite.center, "direct blocked=" + blocked.toShortString()
-            + " block=" + Registries.BLOCK.getId(mc.world.getBlockState(blocked).getBlock()).getPath()
+            + " block=" + BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(blocked).getBlock()).getPath()
             + " reason=" + reason + ", baritone fallback");
         BaritoneAPI.getSettings().allowPlace.value = false;
         autoTunnelDisallowedBreaking = BaritoneAPI.getSettings().blocksToDisallowBreaking.value;
         List<Block> protectedBlocks = new ArrayList<>(autoTunnelDisallowedBreaking);
         protectedBlocks.addAll(List.of(Blocks.SPAWNER, Blocks.CHEST, Blocks.TRAPPED_CHEST, Blocks.BARREL));
-        for (Block block : Registries.BLOCK) {
+        for (Block block : BuiltInRegistries.BLOCK) {
             if (block instanceof ShulkerBoxBlock) protectedBlocks.add(block);
         }
         BaritoneAPI.getSettings().blocksToDisallowBreaking.value = protectedBlocks;
@@ -9324,7 +9323,7 @@ public class SpawnerDetector extends Module {
     }
 
     private void recordTunnelTrail() {
-        BlockPos feet = mc.player.getBlockPos();
+        BlockPos feet = mc.player.blockPosition();
         if (autoTunnelTrail.isEmpty() || !autoTunnelTrail.get(autoTunnelTrail.size() - 1).equals(feet)) {
             autoTunnelTrail.add(feet);
             if (autoTunnelTrail.size() > 4000) autoTunnelTrail.remove(0);
@@ -9332,15 +9331,15 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean tunnelStepNeedsFloor(BlockPos step) {
-        BlockPos floor = step.down();
-        BlockState floorState = mc.world.getBlockState(floor);
-        return floorState.getCollisionShape(mc.world, floor).isEmpty()
-            && (floorState.getFluidState().isEmpty() || mc.world.getFluidState(step).isEmpty());
+        BlockPos floor = step.below();
+        BlockState floorState = mc.level.getBlockState(floor);
+        return floorState.getCollisionShape(mc.level, floor).isEmpty()
+            && (floorState.getFluidState().isEmpty() || mc.level.getFluidState(step).isEmpty());
     }
 
     private boolean isTunnelProtected(BlockPos pos) {
-        for (BlockPos p : new BlockPos[]{pos, pos.up()}) {
-            if (mc.world.getBlockState(p).getBlock() == Blocks.SPAWNER || isContainerPresent(p)) return true;
+        for (BlockPos p : new BlockPos[]{pos, pos.above()}) {
+            if (mc.level.getBlockState(p).getBlock() == Blocks.SPAWNER || isContainerPresent(p)) return true;
         }
         return false;
     }
@@ -9353,7 +9352,7 @@ public class SpawnerDetector extends Module {
     }
 
     private void tickBreach(String stateLabel, BlockPos goal) {
-        double dist = mc.player.getEyePos().distanceTo(Vec3d.ofCenter(goal));
+        double dist = mc.player.getEyePosition().distanceTo(Vec3.atCenterOf(goal));
         int elapsed = stateTicks - autoPausedTicks;
         if (dist < autoBreachBestDist - 1.0) {
             autoBreachBestDist = dist;
@@ -9362,15 +9361,15 @@ public class SpawnerDetector extends Module {
         }
         if (elapsed - autoBreachBestElapsed < 160 || autoBreachCount >= 6) return;
 
-        BlockPos feet = mc.player.getBlockPos();
+        BlockPos feet = mc.player.blockPosition();
         BlockPos target;
         double horizontalToGoal = Math.hypot(goal.getX() - feet.getX(), goal.getZ() - feet.getZ());
         if (goal.getY() > feet.getY() + 1 && horizontalToGoal <= 2.0) {
-            target = feet.up(2);
+            target = feet.above(2);
             int top = Math.min(goal.getY() + 1, feet.getY() + 9);
             for (int y = feet.getY() + 2; y <= top; y++) {
                 BlockPos above = new BlockPos(feet.getX(), y, feet.getZ());
-                if (!isOpenState(mc.world.getBlockState(above), above)) {
+                if (!isOpenState(mc.level.getBlockState(above), above)) {
                     target = above;
                     break;
                 }
@@ -9379,15 +9378,15 @@ public class SpawnerDetector extends Module {
             int dx = goal.getX() - feet.getX();
             int dz = goal.getZ() - feet.getZ();
             if (dx == 0 && dz == 0) return;
-            BlockPos first = dx != 0 ? feet.add(Integer.signum(dx), 0, 0) : feet.add(0, 0, Integer.signum(dz));
-            BlockPos alt = dx != 0 && dz != 0 ? feet.add(0, 0, Integer.signum(dz)) : null;
+            BlockPos first = dx != 0 ? feet.offset(Integer.signum(dx), 0, 0) : feet.offset(0, 0, Integer.signum(dz));
+            BlockPos alt = dx != 0 && dz != 0 ? feet.offset(0, 0, Integer.signum(dz)) : null;
             BlockPos next = first;
             if (isTunnelProtected(first) && alt != null && !isTunnelProtected(alt)) next = alt;
-            BlockPos head = next.up();
-            target = !isOpenState(mc.world.getBlockState(head), head) ? head : next;
+            BlockPos head = next.above();
+            target = !isOpenState(mc.level.getBlockState(head), head) ? head : next;
         }
 
-        if (isTunnelProtected(target) || isOpenState(mc.world.getBlockState(target), target)) {
+        if (isTunnelProtected(target) || isOpenState(mc.level.getBlockState(target), target)) {
             autoBreachPos = null;
             autoBreachBestDist = dist;
             autoBreachBestElapsed = elapsed;
@@ -9396,7 +9395,7 @@ public class SpawnerDetector extends Module {
 
         if (!target.equals(autoBreachPos)) {
             autoBreachPos = target;
-            autoBreachLabel = Registries.BLOCK.getId(mc.world.getBlockState(target).getBlock()).getPath();
+            autoBreachLabel = BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(target).getBlock()).getPath();
             IBaritone stopBt = primaryBaritone();
             if (stopBt != null) stopBt.getPathingBehavior().cancelEverything();
             releaseAllAutoKeys();
@@ -9409,39 +9408,39 @@ public class SpawnerDetector extends Module {
         autoLog(stateLabel, target, "breach " + target.getX() + "," + target.getY() + "," + target.getZ() + " block=" + autoBreachLabel);
         IBaritone bt = primaryBaritone();
         if (bt != null) bt.getCustomGoalProcess().setGoalAndPath(new GoalBlock(goal));
-        autoBreachBestDist = mc.player.getEyePos().distanceTo(Vec3d.ofCenter(goal));
+        autoBreachBestDist = mc.player.getEyePosition().distanceTo(Vec3.atCenterOf(goal));
         autoBreachBestElapsed = elapsed;
     }
 
     private void tickRoomDebris(BlockPos pos) {
-        int regenLimit = mc.world.getBlockState(pos).getBlock() instanceof net.minecraft.block.FallingBlock
-            ? (autoSite.roomContainers.contains(pos.down()) ? Integer.MAX_VALUE : 16) : 2;
+        int regenLimit = mc.level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.FallingBlock
+            ? (autoSite.roomContainers.contains(pos.below()) ? Integer.MAX_VALUE : 16) : 2;
         if (!pos.equals(autoRoomDebrisCurrent) && autoRoomDebrisBreaks.getOrDefault(pos, 0) >= regenLimit) {
             autoRoomDebrisIgnored.add(pos);
             autoRoomDebrisCurrent = null;
             autoLog("ROOM", pos, "debris regenerates block="
-                + Registries.BLOCK.getId(mc.world.getBlockState(pos).getBlock()).getPath() + ", ignored");
+                + BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(pos).getBlock()).getPath() + ", ignored");
             return;
         }
         if (!pos.equals(autoRoomDebrisCurrent)) {
             autoRoomDebrisCurrent = pos;
             autoRoomDebrisStartMs = System.currentTimeMillis();
-            if (mc.player.getEyePos().distanceTo(Vec3d.ofCenter(pos)) <= 4.2) autoRoomDebrisBreaks.merge(pos, 1, Integer::sum);
+            if (mc.player.getEyePosition().distanceTo(Vec3.atCenterOf(pos)) <= 4.2) autoRoomDebrisBreaks.merge(pos, 1, Integer::sum);
             autoLog("ROOM", pos, String.format("debris block=%s dist=%.2f",
-                Registries.BLOCK.getId(mc.world.getBlockState(pos).getBlock()).getPath(),
-                mc.player.getEyePos().distanceTo(Vec3d.ofCenter(pos))));
+                BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(pos).getBlock()).getPath(),
+                mc.player.getEyePosition().distanceTo(Vec3.atCenterOf(pos))));
         }
 
-        double eyeDist = mc.player.getEyePos().distanceTo(Vec3d.ofCenter(pos));
+        double eyeDist = mc.player.getEyePosition().distanceTo(Vec3.atCenterOf(pos));
         if (eyeDist > 4.2) {
-            Utils.setPressed(mc.options.attackKey, false);
+            Utils.setPressed(mc.options.keyAttack, false);
             autoRoomDebrisStartMs = System.currentTimeMillis();
             approachBlock(pos);
             return;
         }
 
         releaseAllAutoKeys();
-        Utils.setPressed(mc.options.sneakKey, mc.player.isTouchingWater() && !isOpenState(mc.world.getBlockState(mc.player.getBlockPos().down()), mc.player.getBlockPos().down()));
+        Utils.setPressed(mc.options.keyShift, mc.player.isInWater() && !isOpenState(mc.level.getBlockState(mc.player.blockPosition().below()), mc.player.blockPosition().below()));
 
         if (autoMineTick("ROOM", pos, false)) {
             autoRoomDebrisBroken++;
@@ -9467,7 +9466,7 @@ public class SpawnerDetector extends Module {
         stateTicks++;
         syncRoomClockToSite();
 
-        if (autoApproachBaritoneStartMs != 0 && mc.world.getTime() - autoApproachBaritoneTick > 2) stopApproachBaritone();
+        if (autoApproachBaritoneStartMs != 0 && mc.level.getGameTime() - autoApproachBaritoneTick > 2) stopApproachBaritone();
 
         if (stateTicks == 1) {
             if (belowRoomFloor()) {
@@ -9478,7 +9477,7 @@ public class SpawnerDetector extends Module {
             autoSite.roomContainers = computeRoomContainers(autoSite.room);
             autoRoomQueue = new ArrayList<>(autoSite.roomContainers);
             autoRoomQueue.removeAll(autoRoomSkippedContainers);
-            autoRoomQueue.sort(Comparator.comparingDouble(p -> p.getSquaredDistance(mc.player.getBlockPos())));
+            autoRoomQueue.sort(Comparator.comparingDouble(p -> p.distSqr(mc.player.blockPosition())));
             autoRoomFoundShulkers = 0;
             autoRoomNotOpened = false;
             autoRoomFoundItems = 0;
@@ -9517,9 +9516,9 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        if ((mc.player.isOnGround() || mc.player.isSubmergedInWater()) && belowRoomFloor()) {
-            if (mc.currentScreen instanceof GenericContainerScreen || mc.currentScreen instanceof ShulkerBoxScreen) {
-                mc.player.closeHandledScreen();
+        if ((mc.player.onGround() || mc.player.isUnderWater()) && belowRoomFloor()) {
+            if (mc.screen instanceof ContainerScreen || mc.screen instanceof ShulkerBoxScreen) {
+                mc.player.closeContainer();
             }
             releaseAllAutoKeys();
             BaritoneHelper.stopAllPathing();
@@ -9540,8 +9539,8 @@ public class SpawnerDetector extends Module {
             long now = System.currentTimeMillis();
             if (!autoRoomSpawnerHandled) autoRoomSpawnerStartMs = now;
             if (autoRoomSubState == 5) autoRoomBreakStartMs = now;
-            if (mc.currentScreen instanceof GenericContainerScreen || mc.currentScreen instanceof ShulkerBoxScreen) {
-                mc.player.closeHandledScreen();
+            if (mc.screen instanceof ContainerScreen || mc.screen instanceof ShulkerBoxScreen) {
+                mc.player.closeContainer();
                 autoRoomSubState = 0;
             }
             tickRoomDebris(debris);
@@ -9564,16 +9563,16 @@ public class SpawnerDetector extends Module {
             autoMineTick("ROOM", visible, false);
             return;
         }
-        if (mc.world.getBlockState(pot).isOf(Blocks.DECORATED_POT)) {
+        if (mc.level.getBlockState(pot).is(Blocks.DECORATED_POT)) {
             autoRoomPotPickupTicks = 0;
-            if (mc.player.getEyePos().squaredDistanceTo(Vec3d.ofCenter(pot)) <= 4.2 * 4.2) {
+            if (mc.player.getEyePosition().distanceToSqr(Vec3.atCenterOf(pot)) <= 4.2 * 4.2) {
                 autoMineTick("ROOM", pot, false);
             } else {
                 approachBlock(pot);
             }
             return;
         }
-        Utils.setPressed(mc.options.attackKey, false);
+        Utils.setPressed(mc.options.keyAttack, false);
         autoRoomPotPickupTicks++;
         ItemEntity drop = nearestDrop();
         if (drop != null) {
@@ -9587,15 +9586,15 @@ public class SpawnerDetector extends Module {
     }
 
     private BlockPos nearestVisiblePot() {
-        Vec3d eye = mc.player.getEyePos();
+        Vec3 eye = mc.player.getEyePosition();
         BlockPos best = null;
         double bestDistSq = 4.2 * 4.2;
         for (Site site : sites.values()) {
-            if (!site.pot || !mc.world.getBlockState(site.center).isOf(Blocks.DECORATED_POT)) continue;
-            double distSq = eye.squaredDistanceTo(Vec3d.ofCenter(site.center));
+            if (!site.pot || !mc.level.getBlockState(site.center).is(Blocks.DECORATED_POT)) continue;
+            double distSq = eye.distanceToSqr(Vec3.atCenterOf(site.center));
             if (distSq > bestDistSq) continue;
-            BlockHitResult hit = mc.world.raycast(new RaycastContext(eye, Vec3d.ofCenter(site.center),
-                RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player));
+            BlockHitResult hit = mc.level.clip(new ClipContext(eye, Vec3.atCenterOf(site.center),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player));
             if (!site.center.equals(hit.getBlockPos())) continue;
             bestDistSq = distSq;
             best = site.center;
@@ -9604,9 +9603,9 @@ public class SpawnerDetector extends Module {
     }
 
     private ItemEntity nearestDrop() {
-        Box area = mc.player.getBoundingBox().expand(5.0, 1.5, 5.0);
-        return mc.world.getEntitiesByClass(ItemEntity.class, area, ItemEntity::isAlive).stream()
-            .min(Comparator.comparingDouble(item -> item.squaredDistanceTo(mc.player))).orElse(null);
+        AABB area = mc.player.getBoundingBox().inflate(5.0, 1.5, 5.0);
+        return mc.level.getEntitiesOfClass(ItemEntity.class, area, ItemEntity::isAlive).stream()
+            .min(Comparator.comparingDouble(item -> item.distanceToSqr(mc.player))).orElse(null);
     }
 
     private void tickRoomClimb() {
@@ -9652,18 +9651,18 @@ public class SpawnerDetector extends Module {
 
     private BlockPos findRoomFloorHole() {
         Room room = autoSite.room;
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         BlockPos best = null;
         double bestDistSq = Double.MAX_VALUE;
         for (int x = room.cx() - room.k(); x <= room.cx() + room.k(); x++) {
             for (int z = room.cz() - room.p(); z <= room.cz() + room.p(); z++) {
                 cursor.set(x, room.minY(), z);
-                if (!isOpenState(mc.world.getBlockState(cursor), cursor)) continue;
+                if (!isOpenState(mc.level.getBlockState(cursor), cursor)) continue;
                 double dx = (x + 0.5) - mc.player.getX(), dz = (z + 0.5) - mc.player.getZ();
                 double distSq = dx * dx + dz * dz;
                 if (distSq < bestDistSq) {
                     bestDistSq = distSq;
-                    best = cursor.toImmutable();
+                    best = cursor.immutable();
                 }
             }
         }
@@ -9672,18 +9671,18 @@ public class SpawnerDetector extends Module {
 
     private BlockPos findRoomClimbLedge() {
         Room room = autoSite.room;
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         BlockPos best = null;
         double bestDistSq = Double.MAX_VALUE;
         for (int x = room.cx() - room.k(); x <= room.cx() + room.k(); x++) {
             for (int z = room.cz() - room.p(); z <= room.cz() + room.p(); z++) {
                 cursor.set(x, room.cy() - 1, z);
-                BlockState floorState = mc.world.getBlockState(cursor);
+                BlockState floorState = mc.level.getBlockState(cursor);
                 if (isOpenState(floorState, cursor) || !floorState.getFluidState().isEmpty()) continue;
                 cursor.set(x, room.cy(), z);
-                if (!isOpenState(mc.world.getBlockState(cursor), cursor)) continue;
+                if (!isOpenState(mc.level.getBlockState(cursor), cursor)) continue;
                 cursor.set(x, room.cy() + 1, z);
-                if (!isOpenState(mc.world.getBlockState(cursor), cursor)) continue;
+                if (!isOpenState(mc.level.getBlockState(cursor), cursor)) continue;
                 double dx = (x + 0.5) - mc.player.getX(), dz = (z + 0.5) - mc.player.getZ();
                 double distSq = dx * dx + dz * dz;
                 if (distSq < bestDistSq) {
@@ -9696,28 +9695,28 @@ public class SpawnerDetector extends Module {
     }
 
     private void tickRoomClimbPillar() {
-        BlockPos feet = mc.player.getBlockPos();
-        if (autoRoomClimbPillarPhase == 0 && feet.getY() >= autoSite.room.cy() && mc.player.isOnGround()) {
+        BlockPos feet = mc.player.blockPosition();
+        if (autoRoomClimbPillarPhase == 0 && feet.getY() >= autoSite.room.cy() && mc.player.onGround()) {
             releaseAllAutoKeys();
             enterState(AutoState.ROOM, "climb complete");
             return;
         }
 
-        if (mc.player.isTouchingWater()) autoRoomClimbWater = true;
+        if (mc.player.isInWater()) autoRoomClimbWater = true;
 
         if (stateTicks % 20 == 0) {
             autoLog("ROOM_CLIMB", autoSite.center, String.format("pos=%.1f,%.1f,%.1f water=%b touching=%b submerged=%b ground=%b phase=%d",
-                mc.player.getX(), mc.player.getY(), mc.player.getZ(), autoRoomClimbWater, mc.player.isTouchingWater(),
-                mc.player.isSubmergedInWater(), mc.player.isOnGround(), autoRoomClimbPillarPhase));
+                mc.player.getX(), mc.player.getY(), mc.player.getZ(), autoRoomClimbWater, mc.player.isInWater(),
+                mc.player.isUnderWater(), mc.player.onGround(), autoRoomClimbPillarPhase));
         }
 
         if (autoRoomClimbWater) {
             autoRoomClimbPillarPhase = 0;
 
             if (autoRoomClimbSwimStartMs == 0) {
-                BlockPos.Mutable underCursor = new BlockPos.Mutable();
+                BlockPos.MutableBlockPos underCursor = new BlockPos.MutableBlockPos();
                 underCursor.set(feet.getX(), autoSite.room.minY(), feet.getZ());
-                boolean underOpening = isOpenState(mc.world.getBlockState(underCursor), underCursor);
+                boolean underOpening = isOpenState(mc.level.getBlockState(underCursor), underCursor);
                 if (underOpening) {
                     autoRoomClimbSwimTarget = findRoomClimbLedge();
                     autoRoomClimbSwimIsFloorHole = false;
@@ -9755,7 +9754,7 @@ public class SpawnerDetector extends Module {
                 }
             }
 
-            if ((mc.player.isOnGround() && !mc.player.isTouchingWater() && !belowRoomFloor())
+            if ((mc.player.onGround() && !mc.player.isInWater() && !belowRoomFloor())
                 || (feet.getY() >= autoSite.room.cy() && feet.getX() == autoRoomClimbSwimTarget.getX()
                     && feet.getZ() == autoRoomClimbSwimTarget.getZ())) {
                 releaseAllAutoKeys();
@@ -9771,21 +9770,21 @@ public class SpawnerDetector extends Module {
             double sdx = (autoRoomClimbSwimTarget.getX() + 0.5) - mc.player.getX();
             double sdz = (autoRoomClimbSwimTarget.getZ() + 0.5) - mc.player.getZ();
             if (Math.hypot(sdx, sdz) > 0.3) {
-                mc.player.setYaw((float) Math.toDegrees(Math.atan2(-sdx, sdz)));
+                mc.player.setYRot((float) Math.toDegrees(Math.atan2(-sdx, sdz)));
             }
-            mc.player.setPitch(-30.0f);
-            Utils.setPressed(mc.options.sneakKey, false);
-            Utils.setPressed(mc.options.sprintKey, false);
-            Utils.setPressed(mc.options.forwardKey, true);
-            Utils.setPressed(mc.options.jumpKey, true);
+            mc.player.setXRot(-30.0f);
+            Utils.setPressed(mc.options.keyShift, false);
+            Utils.setPressed(mc.options.keySprint, false);
+            Utils.setPressed(mc.options.keyUp, true);
+            Utils.setPressed(mc.options.keyJump, true);
             return;
         }
 
-        mc.player.setPitch(90.0f);
-        Utils.setPressed(mc.options.forwardKey, false);
-        Utils.setPressed(mc.options.sprintKey, false);
+        mc.player.setXRot(90.0f);
+        Utils.setPressed(mc.options.keyUp, false);
+        Utils.setPressed(mc.options.keySprint, false);
 
-        if (autoRoomClimbPillarPhase == 0 && mc.player.isOnGround()) {
+        if (autoRoomClimbPillarPhase == 0 && mc.player.onGround()) {
             if (hasBlockAbove(feet.getX(), feet.getY() + 1, feet.getZ(), 2)) {
                 abandonRoomClimbPillar("blocked above");
                 return;
@@ -9807,10 +9806,10 @@ public class SpawnerDetector extends Module {
 
         if (autoRoomClimbPillarPhase == 1 && mc.player.getY() >= autoRoomClimbFeetY + 1.0) {
             BlockPos supportPos = new BlockPos(autoRoomClimbFeetX, autoRoomClimbFeetY - 1, autoRoomClimbFeetZ);
-            mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, new BlockHitResult(
-                new Vec3d(autoRoomClimbFeetX + 0.5, autoRoomClimbFeetY - 1 + 1.0, autoRoomClimbFeetZ + 0.5),
+            mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(
+                new Vec3(autoRoomClimbFeetX + 0.5, autoRoomClimbFeetY - 1 + 1.0, autoRoomClimbFeetZ + 0.5),
                 Direction.UP, supportPos, false));
-            mc.player.swingHand(Hand.MAIN_HAND);
+            mc.player.swing(InteractionHand.MAIN_HAND);
             autoLog("ROOM_CLIMB", autoSite.center, "climb pillar placed y=" + autoRoomClimbFeetY);
             autoRoomClimbStartMs = System.currentTimeMillis();
             autoRoomClimbPillarPhase = 0;
@@ -9818,8 +9817,8 @@ public class SpawnerDetector extends Module {
 
         if (autoRoomClimbPillarPhase == 1) {
             if (mc.player.getY() < autoRoomClimbFeetY + 1.0) {
-                Utils.setPressed(mc.options.jumpKey, true);
-                if (mc.player.isOnGround()) {
+                Utils.setPressed(mc.options.keyJump, true);
+                if (mc.player.onGround()) {
                     autoRoomClimbPillarStallTicks++;
                     if (autoRoomClimbPillarStallTicks >= 20) {
                         abandonRoomClimbPillar("jump blocked");
@@ -9829,10 +9828,10 @@ public class SpawnerDetector extends Module {
                     autoRoomClimbPillarStallTicks = 0;
                 }
             } else {
-                Utils.setPressed(mc.options.jumpKey, false);
+                Utils.setPressed(mc.options.keyJump, false);
             }
         } else {
-            Utils.setPressed(mc.options.jumpKey, false);
+            Utils.setPressed(mc.options.keyJump, false);
             autoRoomClimbPillarStallTicks = 0;
         }
 
@@ -9863,7 +9862,7 @@ public class SpawnerDetector extends Module {
 
         if (autoRoomClimbBaritoneTryStartMs == 0) {
             autoRoomClimbBaritoneTryStartMs = System.currentTimeMillis();
-            autoRoomClimbBaritoneMoveAnchor = new Vec3d(mc.player.getX(), mc.player.getY(), mc.player.getZ());
+            autoRoomClimbBaritoneMoveAnchor = new Vec3(mc.player.getX(), mc.player.getY(), mc.player.getZ());
             autoRoomClimbBaritoneMoveAnchorMs = System.currentTimeMillis();
             autoBaritoneRetries = 0;
             autoLog("ROOM_CLIMB", autoSite.center, "climb baritone try " + (autoRoomClimbBaritoneIndex + 1)
@@ -9873,11 +9872,11 @@ public class SpawnerDetector extends Module {
         }
 
         Room room = autoSite.room;
-        BlockPos feet = mc.player.getBlockPos();
+        BlockPos feet = mc.player.blockPosition();
         boolean inInterior = feet.getX() >= room.cx() - room.k() && feet.getX() <= room.cx() + room.k()
             && feet.getZ() >= room.cz() - room.p() && feet.getZ() <= room.cz() + room.p();
 
-        if (feet.getY() >= room.cy() && feet.getY() <= room.cy() + 2 && inInterior && mc.player.isOnGround()) {
+        if (feet.getY() >= room.cy() && feet.getY() <= room.cy() + 2 && inInterior && mc.player.onGround()) {
             BaritoneAPI.getSettings().allowPlace.value = autoSavedAllowPlace;
             releaseAllAutoKeys();
             BaritoneHelper.stopAllPathing();
@@ -9886,9 +9885,9 @@ public class SpawnerDetector extends Module {
         }
 
         double movedFromAnchor = autoRoomClimbBaritoneMoveAnchor == null ? 0.0
-            : autoRoomClimbBaritoneMoveAnchor.distanceTo(new Vec3d(mc.player.getX(), mc.player.getY(), mc.player.getZ()));
+            : autoRoomClimbBaritoneMoveAnchor.distanceTo(new Vec3(mc.player.getX(), mc.player.getY(), mc.player.getZ()));
         if (movedFromAnchor >= 1.0) {
-            autoRoomClimbBaritoneMoveAnchor = new Vec3d(mc.player.getX(), mc.player.getY(), mc.player.getZ());
+            autoRoomClimbBaritoneMoveAnchor = new Vec3(mc.player.getX(), mc.player.getY(), mc.player.getZ());
             autoRoomClimbBaritoneMoveAnchorMs = System.currentTimeMillis();
         }
 
@@ -9929,23 +9928,23 @@ public class SpawnerDetector extends Module {
 
     private List<BlockPos> findRoomClimbCandidates(Room room) {
         List<BlockPos> open = new ArrayList<>();
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
         for (int x = room.cx() - room.k(); x <= room.cx() + room.k(); x++) {
             for (int z = room.cz() - room.p(); z <= room.cz() + room.p(); z++) {
                 cursor.set(x, room.cy() - 1, z);
-                BlockState floorState = mc.world.getBlockState(cursor);
+                BlockState floorState = mc.level.getBlockState(cursor);
                 if (isOpenState(floorState, cursor) || !floorState.getFluidState().isEmpty()) continue;
                 if (isContainerPresent(cursor) || floorState.getBlock() == Blocks.SPAWNER) continue;
                 cursor.set(x, room.cy(), z);
-                if (!isOpenState(mc.world.getBlockState(cursor), cursor)) continue;
+                if (!isOpenState(mc.level.getBlockState(cursor), cursor)) continue;
                 cursor.set(x, room.cy() + 1, z);
-                if (!isOpenState(mc.world.getBlockState(cursor), cursor)) continue;
+                if (!isOpenState(mc.level.getBlockState(cursor), cursor)) continue;
                 open.add(new BlockPos(x, room.cy(), z));
             }
         }
 
-        open.sort(Comparator.comparingDouble(p -> p.getSquaredDistance(mc.player.getBlockPos())));
+        open.sort(Comparator.comparingDouble(p -> p.distSqr(mc.player.blockPosition())));
 
         List<BlockPos> picked = new ArrayList<>();
         Set<Integer> usedSides = new java.util.HashSet<>();
@@ -10072,7 +10071,7 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        if (autoExitReturnSettingsSaved && autoExitShaft != null && mc.player.isTouchingWater()
+        if (autoExitReturnSettingsSaved && autoExitShaft != null && mc.player.isInWater()
             && Math.hypot(autoExitShaft.x() + 0.5 - mc.player.getX(), autoExitShaft.z() + 0.5 - mc.player.getZ()) <= 1.5
             && mc.player.getY() >= autoExitShaft.bottomY() - 2 && mc.player.getY() <= autoExitShaft.exitY()
             && columnHasWater(autoExitShaft.x(), autoExitShaft.z(), autoExitShaft.bottomY(), autoExitShaft.exitY())) {
@@ -10080,10 +10079,10 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        BlockPos feet = mc.player.getBlockPos();
+        BlockPos feet = mc.player.blockPosition();
         BlockPos target = autoTunnelTrail.get(autoTunnelTrail.size() - 1);
         boolean descending = feet.getX() == target.getX() && feet.getZ() == target.getZ() && target.getY() < feet.getY();
-        if (descending) Utils.setPressed(mc.options.forwardKey, false);
+        if (descending) Utils.setPressed(mc.options.keyUp, false);
         for (int i = autoTunnelTrail.size() - 2; i >= 0; i--) {
             BlockPos p = autoTunnelTrail.get(i);
             int d = Math.max(Math.abs(p.getX() - feet.getX()), Math.max(Math.abs(p.getY() - feet.getY()), Math.abs(p.getZ() - feet.getZ())));
@@ -10115,7 +10114,7 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        if (autoExitReturnSettingsSaved && !autoExitTrailDirectTried && !mc.player.isTouchingWater() && dy >= 2 && mc.world.getFluidState(target).isEmpty()) {
+        if (autoExitReturnSettingsSaved && !autoExitTrailDirectTried && !mc.player.isInWater() && dy >= 2 && mc.level.getFluidState(target).isEmpty()) {
             autoLog("EXIT", autoSite.center, String.format("trail climbs dy=%d to %d,%d,%d, back with baritone",
                 dy, target.getX(), target.getY(), target.getZ()));
             autoExitTrailDirectTried = true;
@@ -10150,7 +10149,7 @@ public class SpawnerDetector extends Module {
                 autoExitTrailGoal = autoTunnelTrail.get(0);
                 autoExitNoPathChecks = 0;
                 autoExitSelfWalk = false;
-                autoExitSelfBestDist = new Vec3d(mc.player.getX(), mc.player.getY(), mc.player.getZ()).distanceTo(Vec3d.ofBottomCenter(autoExitTrailGoal));
+                autoExitSelfBestDist = new Vec3(mc.player.getX(), mc.player.getY(), mc.player.getZ()).distanceTo(Vec3.atBottomCenterOf(autoExitTrailGoal));
                 autoExitSelfStuckTicks = 0;
                 releaseAllAutoKeys();
                 IBaritone bt = primaryBaritone();
@@ -10170,7 +10169,7 @@ public class SpawnerDetector extends Module {
                     return;
                 }
                 autoExitNoPathChecks = pathing ? 0 : autoExitNoPathChecks + 1;
-                double dist = new Vec3d(mc.player.getX(), mc.player.getY(), mc.player.getZ()).distanceTo(Vec3d.ofBottomCenter(autoExitTrailGoal));
+                double dist = new Vec3(mc.player.getX(), mc.player.getY(), mc.player.getZ()).distanceTo(Vec3.atBottomCenterOf(autoExitTrailGoal));
                 if (dist < autoExitSelfBestDist - 0.3) {
                     autoExitSelfBestDist = dist;
                     autoExitSelfStuckTicks = 0;
@@ -10197,7 +10196,7 @@ public class SpawnerDetector extends Module {
         }
 
         if (autoExitTrailBreakPos != null) {
-            BlockState breakState = mc.world.getBlockState(autoExitTrailBreakPos);
+            BlockState breakState = mc.level.getBlockState(autoExitTrailBreakPos);
             if (isOpenState(breakState, autoExitTrailBreakPos)) {
                 autoLog("EXIT", autoSite.center, String.format("trail broken %d,%d,%d block=%s",
                     autoExitTrailBreakPos.getX(), autoExitTrailBreakPos.getY(), autoExitTrailBreakPos.getZ(), autoExitTrailBreakLabel));
@@ -10207,21 +10206,21 @@ public class SpawnerDetector extends Module {
                 autoExitTrailSkipped = 0;
             } else {
                 releaseAllAutoKeys();
-                autoMineTick("EXIT", autoExitTrailBreakPos, descending && autoExitTrailBreakPos.equals(feet.down()));
+                autoMineTick("EXIT", autoExitTrailBreakPos, descending && autoExitTrailBreakPos.equals(feet.below()));
                 return;
             }
         }
 
-        BlockPos below = feet.down();
-        BlockState belowState = mc.world.getBlockState(below);
-        boolean descendNow = descending && !mc.player.isTouchingWater() && mc.player.isOnGround()
-            && !isOpenState(belowState, below) && belowState.getHardness(mc.world, below) >= 0
-            && !isTunnelProtected(below) && !isLavaNearShaft(below, feet) && !isLavaNearShaft(below.down(), below);
+        BlockPos below = feet.below();
+        BlockState belowState = mc.level.getBlockState(below);
+        boolean descendNow = descending && !mc.player.isInWater() && mc.player.onGround()
+            && !isOpenState(belowState, below) && belowState.getDestroySpeed(mc.level, below) >= 0
+            && !isTunnelProtected(below) && !isLavaNearShaft(below, feet) && !isLavaNearShaft(below.below(), below);
         if (descendNow || autoExitTrailTicks >= 40) {
             BlockPos obstacle = descendNow ? below : findTrailRetraceObstacle(target);
             if (obstacle != null) {
                 autoExitTrailBreakPos = obstacle;
-                autoExitTrailBreakLabel = Registries.BLOCK.getId(mc.world.getBlockState(obstacle).getBlock()).getPath();
+                autoExitTrailBreakLabel = BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(obstacle).getBlock()).getPath();
                 autoLog("EXIT", autoSite.center, String.format("trail blocked at %d,%d,%d block=%s, breaking",
                     obstacle.getX(), obstacle.getY(), obstacle.getZ(), autoExitTrailBreakLabel));
                 releaseAllAutoKeys();
@@ -10230,18 +10229,18 @@ public class SpawnerDetector extends Module {
             }
         }
 
-        if (!mc.player.isTouchingWater() && target.getY() > feet.getY() && dxz <= 0.7) {
-            BlockPos belowTarget = target.down();
-            BlockState belowTargetState = mc.world.getBlockState(belowTarget);
+        if (!mc.player.isInWater() && target.getY() > feet.getY() && dxz <= 0.7) {
+            BlockPos belowTarget = target.below();
+            BlockState belowTargetState = mc.level.getBlockState(belowTarget);
             if (isOpenState(belowTargetState, belowTarget) || target.getY() - feet.getY() >= 2) {
-                Utils.setPressed(mc.options.forwardKey, false);
-                Utils.setPressed(mc.options.sprintKey, false);
-                Utils.setPressed(mc.options.sneakKey, false);
-                Utils.setPressed(mc.options.jumpKey, true);
-                mc.player.setPitch(90.0f);
-                if (!mc.player.isOnGround() && mc.player.getVelocity().y <= 0.05) {
-                    BlockPos placePos = mc.player.getBlockPos().down();
-                    BlockState placeState = mc.world.getBlockState(placePos);
+                Utils.setPressed(mc.options.keyUp, false);
+                Utils.setPressed(mc.options.keySprint, false);
+                Utils.setPressed(mc.options.keyShift, false);
+                Utils.setPressed(mc.options.keyJump, true);
+                mc.player.setXRot(90.0f);
+                if (!mc.player.onGround() && mc.player.getDeltaMovement().y <= 0.05) {
+                    BlockPos placePos = mc.player.blockPosition().below();
+                    BlockState placeState = mc.level.getBlockState(placePos);
                     if (isOpenState(placeState, placePos) && placeState.getFluidState().isEmpty() && ensureObsidianInHotbar() >= 0) {
                         tickSelfAscendPlaceStep(placePos);
                     }
@@ -10250,11 +10249,11 @@ public class SpawnerDetector extends Module {
             }
         }
 
-        if (!descending) mc.player.setYaw((float) Math.toDegrees(Math.atan2(-dx, dz)));
-        Utils.setPressed(mc.options.forwardKey, !descending);
-        Utils.setPressed(mc.options.sprintKey, false);
-        Utils.setPressed(mc.options.jumpKey, target.getY() > feet.getY() || mc.player.horizontalCollision);
-        Utils.setPressed(mc.options.sneakKey, mc.player.isTouchingWater() && !mc.player.isOnGround() && target.getY() < feet.getY());
+        if (!descending) mc.player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
+        Utils.setPressed(mc.options.keyUp, !descending);
+        Utils.setPressed(mc.options.keySprint, false);
+        Utils.setPressed(mc.options.keyJump, target.getY() > feet.getY() || mc.player.horizontalCollision);
+        Utils.setPressed(mc.options.keyShift, mc.player.isInWater() && !mc.player.onGround() && target.getY() < feet.getY());
     }
 
     private void removeTunnelTrailFrom(int index) {
@@ -10317,7 +10316,7 @@ public class SpawnerDetector extends Module {
     }
 
     private BlockPos findTrailRetraceObstacle(BlockPos target) {
-        BlockPos feet = mc.player.getBlockPos();
+        BlockPos feet = mc.player.blockPosition();
         int dx = Integer.signum(target.getX() - feet.getX());
         int dz = Integer.signum(target.getZ() - feet.getZ());
         if (dx != 0 && dz != 0) {
@@ -10325,12 +10324,12 @@ public class SpawnerDetector extends Module {
             else dx = 0;
         }
         if (dx == 0 && dz == 0) {
-            if (target.getY() >= feet.getY() + 2) return trailRetraceCandidate(feet.up(2));
+            if (target.getY() >= feet.getY() + 2) return trailRetraceCandidate(feet.above(2));
             if (target.getY() > feet.getY()) {
-                BlockPos candidate = trailRetraceCandidate(feet.up());
-                return candidate != null || !autoExitReturnSettingsSaved ? candidate : trailRetraceCandidate(feet.up(2));
+                BlockPos candidate = trailRetraceCandidate(feet.above());
+                return candidate != null || !autoExitReturnSettingsSaved ? candidate : trailRetraceCandidate(feet.above(2));
             }
-            if (target.getY() < feet.getY()) return trailRetraceCandidate(feet.down());
+            if (target.getY() < feet.getY()) return trailRetraceCandidate(feet.below());
             return null;
         }
         if (target.getY() >= feet.getY() + 2) return null;
@@ -10339,41 +10338,41 @@ public class SpawnerDetector extends Module {
         if (autoExitReturnSettingsSaved && !autoTunnelTrail.contains(side)) return null;
         BlockPos candidate = trailRetraceCandidate(side);
         if (candidate != null) return candidate;
-        return trailRetraceCandidate(side.up());
+        return trailRetraceCandidate(side.above());
     }
 
     private BlockPos trailRetraceCandidate(BlockPos pos) {
-        BlockState state = mc.world.getBlockState(pos);
+        BlockState state = mc.level.getBlockState(pos);
         if (isOpenState(state, pos)) return null;
         if (state.getBlock() == Blocks.SPAWNER || isContainerPresent(pos)) return null;
-        if (isLava(state) || isLavaNearShaft(pos, pos.up())) return null;
+        if (isLava(state) || isLavaNearShaft(pos, pos.above())) return null;
         return pos;
     }
 
     private BlockPos findDryExitReturnGoal(BlockPos shaftBottom) {
         BlockPos best = null;
-        for (Direction dir : Direction.Type.HORIZONTAL) {
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
             for (int distance = 1; distance <= 12; distance++) {
-                BlockPos wall = shaftBottom.offset(dir, distance);
-                if (!mc.world.isChunkLoaded(wall.getX() >> 4, wall.getZ() >> 4)
-                    || mc.world.getBlockState(wall).isOf(Blocks.SPAWNER) || isContainerPresent(wall)
-                    || mc.world.getBlockState(wall.up()).isOf(Blocks.SPAWNER) || isContainerPresent(wall.up())) break;
-                if (mc.world.getFluidState(wall).isIn(FluidTags.WATER)
-                    || mc.world.getFluidState(wall.up()).isIn(FluidTags.WATER)) continue;
-                if (isOpenState(mc.world.getBlockState(wall), wall)) break;
-                BlockPos goal = wall.offset(dir);
+                BlockPos wall = shaftBottom.relative(dir, distance);
+                if (!mc.level.hasChunk(wall.getX() >> 4, wall.getZ() >> 4)
+                    || mc.level.getBlockState(wall).is(Blocks.SPAWNER) || isContainerPresent(wall)
+                    || mc.level.getBlockState(wall.above()).is(Blocks.SPAWNER) || isContainerPresent(wall.above())) break;
+                if (mc.level.getFluidState(wall).is(FluidTags.WATER)
+                    || mc.level.getFluidState(wall.above()).is(FluidTags.WATER)) continue;
+                if (isOpenState(mc.level.getBlockState(wall), wall)) break;
+                BlockPos goal = wall.relative(dir);
                 boolean safe = true;
-                for (BlockPos pos : BlockPos.iterate(goal.getX() - 1, goal.getY() - 1, goal.getZ() - 1,
+                for (BlockPos pos : BlockPos.betweenClosed(goal.getX() - 1, goal.getY() - 1, goal.getZ() - 1,
                     goal.getX() + 1, goal.getY() + 2, goal.getZ() + 1)) {
-                    if (!mc.world.isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4)
-                        || !mc.world.getFluidState(pos).isEmpty()
-                        || mc.world.getBlockState(pos).isOf(Blocks.SPAWNER) || isContainerPresent(pos)) {
+                    if (!mc.level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+                        || !mc.level.getFluidState(pos).isEmpty()
+                        || mc.level.getBlockState(pos).is(Blocks.SPAWNER) || isContainerPresent(pos)) {
                         safe = false;
                         break;
                     }
                 }
-                if (safe && !isOpenState(mc.world.getBlockState(goal.down()), goal.down())
-                    && (best == null || goal.getSquaredDistance(shaftBottom) < best.getSquaredDistance(shaftBottom))) best = goal;
+                if (safe && !isOpenState(mc.level.getBlockState(goal.below()), goal.below())
+                    && (best == null || goal.distSqr(shaftBottom) < best.distSqr(shaftBottom))) best = goal;
                 break;
             }
         }
@@ -10461,7 +10460,7 @@ public class SpawnerDetector extends Module {
                         return;
                     }
                 } else {
-                    boolean roomWater = mc.player.isTouchingWater()
+                    boolean roomWater = mc.player.isInWater()
                         && columnHasWater(autoExitShaft.x(), autoExitShaft.z(), autoExitShaft.bottomY(), autoExitShaft.exitY());
                     autoExitReturning = (farDxz > 4.0 || mc.player.getY() < autoExitShaft.bottomY() - 1.5)
                         && !roomWater && autoExitShaft.entry() == null;
@@ -10477,8 +10476,8 @@ public class SpawnerDetector extends Module {
                     resetBreach();
                     autoLog("EXIT", autoSite.center, String.format("returning to shaft %d,%d,%d with baritone dist=%.1f",
                         shaftBottom.getX(), shaftBottom.getY(), shaftBottom.getZ(), farDxz));
-                    if (mc.world.getFluidState(shaftBottom).isIn(FluidTags.WATER)
-                        || mc.world.getFluidState(shaftBottom.up()).isIn(FluidTags.WATER)) {
+                    if (mc.level.getFluidState(shaftBottom).is(FluidTags.WATER)
+                        || mc.level.getFluidState(shaftBottom.above()).is(FluidTags.WATER)) {
                         autoExitReturnDryGoal = findDryExitReturnGoal(shaftBottom);
                         if (autoExitReturnDryGoal == null) {
                             autoExitReturning = false;
@@ -10510,7 +10509,7 @@ public class SpawnerDetector extends Module {
                     if (autoExitRetracingTrail && goal != null && !autoExitSelfWalk) {
                         autoExitSelfStuckTicks = 0;
                         autoExitNoPathChecks = 0;
-                        autoExitSelfBestDist = new Vec3d(mc.player.getX(), mc.player.getY(), mc.player.getZ()).distanceTo(Vec3d.ofBottomCenter(goal));
+                        autoExitSelfBestDist = new Vec3(mc.player.getX(), mc.player.getY(), mc.player.getZ()).distanceTo(Vec3.atBottomCenterOf(goal));
                     }
                     if (bt != null && goal != null && !autoExitSelfWalk) {
                         bt.getCustomGoalProcess().setGoalAndPath(new GoalBlock(goal));
@@ -10524,11 +10523,11 @@ public class SpawnerDetector extends Module {
             }
 
             if (autoExitReturning) {
-                boolean returnWater = mc.player.isTouchingWater()
+                boolean returnWater = mc.player.isInWater()
                     && columnHasWater(autoExitShaft.x(), autoExitShaft.z(), autoExitShaft.bottomY(), autoExitShaft.exitY());
                 double rdy = Math.abs(mc.player.getY() - autoExitShaft.bottomY());
                 IBaritone bt = primaryBaritone();
-                if (farDxz <= 1.5 && rdy <= 1.5 && (autoExitReturnDryGoal == null || mc.player.isTouchingWater())) {
+                if (farDxz <= 1.5 && rdy <= 1.5 && (autoExitReturnDryGoal == null || mc.player.isInWater())) {
                     if (bt != null) bt.getPathingBehavior().cancelEverything();
                     releaseAllAutoKeys();
                     autoExitReturning = false;
@@ -10544,7 +10543,7 @@ public class SpawnerDetector extends Module {
                     if (bt != null) bt.getPathingBehavior().cancelEverything();
                     releaseAllAutoKeys();
                     autoExitReturning = false;
-                    if (autoExitReturnDryGoal != null && !mc.player.isTouchingWater()) {
+                    if (autoExitReturnDryGoal != null && !mc.player.isInWater()) {
                         enterState(returnWater ? AutoState.SWIM_UP : AutoState.ASCEND, "dry return to flooded room timeout");
                         return;
                     }
@@ -10557,7 +10556,7 @@ public class SpawnerDetector extends Module {
                     return;
                 }
 
-                if (farDxz <= 1.5 && mc.player.isTouchingWater()
+                if (farDxz <= 1.5 && mc.player.isInWater()
                     && columnHasWater(autoExitShaft.x(), autoExitShaft.z(), autoExitShaft.bottomY(), autoExitShaft.exitY())) {
                     releaseAllAutoKeys();
                     autoExitReturning = false;
@@ -10566,7 +10565,7 @@ public class SpawnerDetector extends Module {
                     return;
                 }
 
-                if (autoExitReturnDryGoal != null && !autoExitSelfWalk && mc.player.getBlockPos().equals(autoExitReturnDryGoal)) {
+                if (autoExitReturnDryGoal != null && !autoExitSelfWalk && mc.player.blockPosition().equals(autoExitReturnDryGoal)) {
                     if (bt != null) bt.getPathingBehavior().cancelEverything();
                     releaseAllAutoKeys();
                     autoExitSelfWalk = true;
@@ -10586,7 +10585,7 @@ public class SpawnerDetector extends Module {
                     }
 
                     if (autoExitBreakPos != null) {
-                        BlockState breakState = mc.world.getBlockState(autoExitBreakPos);
+                        BlockState breakState = mc.level.getBlockState(autoExitBreakPos);
                         if (isOpenState(breakState, autoExitBreakPos)) {
                             autoLog("EXIT", autoSite.center, String.format("exit blocked, broken %d,%d,%d block=%s",
                                 autoExitBreakPos.getX(), autoExitBreakPos.getY(), autoExitBreakPos.getZ(), autoExitBreakLabel));
@@ -10594,18 +10593,18 @@ public class SpawnerDetector extends Module {
                             autoExitSelfStuckTicks = 0;
                             autoExitSelfBestDist = farDxz;
                         } else {
-                            Utils.setPressed(mc.options.forwardKey, false);
-                            Utils.setPressed(mc.options.jumpKey, false);
-                            Utils.setPressed(mc.options.sneakKey, false);
+                            Utils.setPressed(mc.options.keyUp, false);
+                            Utils.setPressed(mc.options.keyJump, false);
+                            Utils.setPressed(mc.options.keyShift, false);
                             autoMineTick("EXIT", autoExitBreakPos, false);
                             return;
                         }
                     }
 
-                    Utils.setPressed(mc.options.sneakKey, false);
+                    Utils.setPressed(mc.options.keyShift, false);
                     recenterDig(autoExitShaft.x(), autoExitShaft.z(), 0.3);
-                    Utils.setPressed(mc.options.jumpKey, (mc.player.isOnGround() && mc.player.horizontalCollision)
-                        || (autoExitReturnDryGoal != null && mc.player.isTouchingWater()));
+                    Utils.setPressed(mc.options.keyJump, (mc.player.onGround() && mc.player.horizontalCollision)
+                        || (autoExitReturnDryGoal != null && mc.player.isInWater()));
 
                     if (farDxz <= autoExitSelfBestDist - 0.3) {
                         autoExitSelfBestDist = farDxz;
@@ -10617,19 +10616,19 @@ public class SpawnerDetector extends Module {
                         BlockPos obstacle = findApproachFallbackObstacle(shaftBottom, shaftBottom);
                         if (obstacle != null) {
                             autoExitBreakPos = obstacle;
-                            autoExitBreakLabel = Registries.BLOCK.getId(mc.world.getBlockState(obstacle).getBlock()).getPath();
+                            autoExitBreakLabel = BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(obstacle).getBlock()).getPath();
                             autoLog("EXIT", autoSite.center, String.format("exit blocked at %d,%d,%d block=%s, breaking",
                                 obstacle.getX(), obstacle.getY(), obstacle.getZ(), autoExitBreakLabel));
                             autoExitSelfStuckTicks = 0;
-                            Utils.setPressed(mc.options.forwardKey, false);
-                            Utils.setPressed(mc.options.jumpKey, false);
+                            Utils.setPressed(mc.options.keyUp, false);
+                            Utils.setPressed(mc.options.keyJump, false);
                             autoMineTick("EXIT", autoExitBreakPos, false);
                             return;
                         } else if (autoExitSelfStuckTicks >= 200) {
                             releaseAllAutoKeys();
                             autoExitReturning = false;
                             autoExitSelfWalk = false;
-                            if (autoExitReturnDryGoal != null && !mc.player.isTouchingWater()) {
+                            if (autoExitReturnDryGoal != null && !mc.player.isInWater()) {
                                 enterState(returnWater ? AutoState.SWIM_UP : AutoState.ASCEND, "dry return to flooded room stuck");
                                 return;
                             }
@@ -10649,7 +10648,7 @@ public class SpawnerDetector extends Module {
 
                 boolean pathing = bt != null && bt.getPathingBehavior().isPathing();
                 if (autoExitReturnSettingsSaved) {
-                    double dist = new Vec3d(mc.player.getX(), mc.player.getY(), mc.player.getZ()).distanceTo(Vec3d.ofBottomCenter(shaftBottom));
+                    double dist = new Vec3(mc.player.getX(), mc.player.getY(), mc.player.getZ()).distanceTo(Vec3.atBottomCenterOf(shaftBottom));
                     if (dist < autoExitSelfBestDist - 0.3) {
                         autoExitSelfBestDist = dist;
                         autoExitSelfStuckTicks = 0;
@@ -10693,7 +10692,7 @@ public class SpawnerDetector extends Module {
             }
         }
 
-        if (mc.player.isTouchingWater() && autoExitShaft != null
+        if (mc.player.isInWater() && autoExitShaft != null
             && columnHasWater(autoExitShaft.x(), autoExitShaft.z(), autoExitShaft.bottomY(), autoExitShaft.exitY())) {
             IBaritone bt = primaryBaritone();
             if (bt != null) bt.getPathingBehavior().cancelEverything();
@@ -10756,7 +10755,7 @@ public class SpawnerDetector extends Module {
         IBaritone bt = primaryBaritone();
         boolean pathing = bt != null && bt.getPathingBehavior().isPathing();
         boolean exitBaritoneGaveUp = bt == null || !bt.getCustomGoalProcess().isActive();
-        boolean exitGrounded = mc.player.isOnGround() || mc.player.isTouchingWater() || mc.player.isClimbing();
+        boolean exitGrounded = mc.player.onGround() || mc.player.isInWater() || mc.player.onClimbable();
         boolean nearShaft = dxz <= 3.0;
         if (!pathing && !exitBaritoneGaveUp) {
             autoExitIdleTicks++;
@@ -10775,10 +10774,10 @@ public class SpawnerDetector extends Module {
                 autoLog("EXIT", autoSite.center, nearShaft ? "near shaft, walking straight to it" : "baritone gave up, walking to shaft");
             }
             if (autoExitStuckBreaking) {
-                Utils.setPressed(mc.options.forwardKey, false);
-                Utils.setPressed(mc.options.jumpKey, false);
-                Utils.setPressed(mc.options.sneakKey, false);
-                BlockState exitBreakState = mc.world.getBlockState(autoExitStuckBreakPos);
+                Utils.setPressed(mc.options.keyUp, false);
+                Utils.setPressed(mc.options.keyJump, false);
+                Utils.setPressed(mc.options.keyShift, false);
+                BlockState exitBreakState = mc.level.getBlockState(autoExitStuckBreakPos);
                 if (isOpenState(exitBreakState, autoExitStuckBreakPos)) {
                     autoLog("EXIT", autoSite.center, String.format("exit stuck, broken %d,%d,%d block=%s",
                         autoExitStuckBreakPos.getX(), autoExitStuckBreakPos.getY(), autoExitStuckBreakPos.getZ(), autoExitStuckBreakLabel));
@@ -10799,7 +10798,7 @@ public class SpawnerDetector extends Module {
                 navigateExitColumn(autoExitShaft.x(), autoExitShaft.z(), 0.3, autoExitShaft.entry(), false);
                 autoExitStuckTicks++;
                 if (autoExitStuckTicks >= 40) {
-                    Vec3d here = new Vec3d(mc.player.getX(), 0.0, mc.player.getZ());
+                    Vec3 here = new Vec3(mc.player.getX(), 0.0, mc.player.getZ());
                     boolean stuck = autoExitStuckAnchor != null && here.distanceTo(autoExitStuckAnchor) < 0.3 && (dxz > 0.5 || dy > 0.5);
                     if (stuck) {
                         autoExitStuckCount++;
@@ -10810,7 +10809,7 @@ public class SpawnerDetector extends Module {
                             autoExitStuckBreaking = true;
                             autoExitStuckBreakPos = obstacle;
                             autoExitStuckBreakTicks = 0;
-                            autoExitStuckBreakLabel = Registries.BLOCK.getId(mc.world.getBlockState(obstacle).getBlock()).getPath();
+                            autoExitStuckBreakLabel = BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(obstacle).getBlock()).getPath();
                             releaseAllAutoKeys();
                             autoLog("EXIT", autoSite.center, String.format("exit stuck, breaking %d,%d,%d block=%s",
                                 obstacle.getX(), obstacle.getY(), obstacle.getZ(), autoExitStuckBreakLabel));
@@ -10872,8 +10871,8 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean shaftFlyWaterAtBottom() {
-        BlockPos feet = mc.player.getBlockPos();
-        return mc.player.isTouchingWater() || mc.world.getFluidState(feet).isIn(FluidTags.WATER);
+        BlockPos feet = mc.player.blockPosition();
+        return mc.player.isInWater() || mc.level.getFluidState(feet).is(FluidTags.WATER);
     }
 
     private boolean waterTakeoffColumnFailed(int x, int z) {
@@ -10896,21 +10895,21 @@ public class SpawnerDetector extends Module {
     }
 
     private String blockItemLabel(int slot) {
-        ItemStack stack = mc.player.getInventory().getStack(slot);
+        ItemStack stack = mc.player.getInventory().getItem(slot);
         Item item = stack.getItem();
-        if (item instanceof BlockItem blockItem) return Registries.BLOCK.getId(blockItem.getBlock()).getPath();
-        return Registries.ITEM.getId(item).getPath();
+        if (item instanceof BlockItem blockItem) return BuiltInRegistries.BLOCK.getKey(blockItem.getBlock()).getPath();
+        return BuiltInRegistries.ITEM.getKey(item).getPath();
     }
 
     private String shaftRecoveryPlacementIssue(BlockPos pos) {
         if (autoExitShaft != null && pos.getY() > autoExitShaft.bottomY() + 1) return "above shaft bottom";
-        BlockState target = mc.world.getBlockState(pos);
+        BlockState target = mc.level.getBlockState(pos);
         if (!isOpenState(target, pos)) return "target blocked";
-        if (target.getFluidState().isIn(FluidTags.LAVA)) return "lava";
-        BlockState head = mc.world.getBlockState(pos.up());
-        if (!isOpenState(head, pos.up())) return "head blocked";
-        BlockState support = mc.world.getBlockState(pos.down());
-        if (isOpenState(support, pos.down()) || !support.getFluidState().isEmpty()) return "no support";
+        if (target.getFluidState().is(FluidTags.LAVA)) return "lava";
+        BlockState head = mc.level.getBlockState(pos.above());
+        if (!isOpenState(head, pos.above())) return "head blocked";
+        BlockState support = mc.level.getBlockState(pos.below());
+        if (isOpenState(support, pos.below()) || !support.getFluidState().isEmpty()) return "no support";
         return null;
     }
 
@@ -10930,15 +10929,15 @@ public class SpawnerDetector extends Module {
         }
         InvUtils.swap(slot, false);
         autoShaftDryBlockLabel = blockItemLabel(slot);
-        BlockPos supportPos = pos.down();
-        Vec3d lookTarget = new Vec3d(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+        BlockPos supportPos = pos.below();
+        Vec3 lookTarget = new Vec3(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
         BlockHitResult hit = new BlockHitResult(lookTarget, Direction.UP, supportPos, false);
         if ("under".equals(kind)) {
-            mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
+            mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
         } else if (!interactWhenAligned(lookTarget, hit)) {
             return false;
         }
-        mc.player.swingHand(Hand.MAIN_HAND);
+        mc.player.swing(InteractionHand.MAIN_HAND);
         if ("under".equals(kind)) {
             autoLog("SHAFT_FLY", autoSite.center, String.format("water at the bottom, placed %s at %d,%d,%d",
                 autoShaftDryBlockLabel, pos.getX(), pos.getY(), pos.getZ()));
@@ -10962,7 +10961,7 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean shaftRecoveryBlockPlaced(BlockPos pos) {
-        BlockState state = mc.world.getBlockState(pos);
+        BlockState state = mc.level.getBlockState(pos);
         return !isOpenState(state, pos) && state.getFluidState().isEmpty();
     }
 
@@ -10990,8 +10989,8 @@ public class SpawnerDetector extends Module {
     }
 
     private BlockPos findShaftRecoverySideStep(BlockPos shaftPos) {
-        for (Direction dir : Direction.Type.HORIZONTAL) {
-            BlockPos side = shaftPos.offset(dir);
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            BlockPos side = shaftPos.relative(dir);
             if (shaftRecoveryPlacementIssue(side) == null) return side;
         }
         return null;
@@ -11021,8 +11020,8 @@ public class SpawnerDetector extends Module {
 
     private boolean startShaftFlyWaterRecovery() {
         if (!shaftFlyWaterAtBottom() || autoExitShaft == null
-            || mc.player.getBlockPos().getY() > autoExitShaft.bottomY() + 1) return false;
-        BlockPos shaftPos = new BlockPos(autoExitShaft.x(), mc.player.getBlockPos().getY(), autoExitShaft.z());
+            || mc.player.blockPosition().getY() > autoExitShaft.bottomY() + 1) return false;
+        BlockPos shaftPos = new BlockPos(autoExitShaft.x(), mc.player.blockPosition().getY(), autoExitShaft.z());
         autoShaftDryStartTick = stateTicks;
         if (autoShaftDryUnderPlacements < 3) {
             if (ensureShaftRecoveryBlockInHotbar() < 0) {
@@ -11039,11 +11038,11 @@ public class SpawnerDetector extends Module {
 
     private boolean dryAboveShaft() {
         if (autoExitShaft == null || autoShaftDryBridgePos == null) return false;
-        BlockPos feet = mc.player.getBlockPos();
+        BlockPos feet = mc.player.blockPosition();
         return feet.getX() == autoExitShaft.x() && feet.getZ() == autoExitShaft.z()
             && feet.getY() >= autoShaftDryBridgePos.getY() + 1
-            && !mc.player.isTouchingWater()
-            && !mc.world.getFluidState(feet).isIn(FluidTags.WATER);
+            && !mc.player.isInWater()
+            && !mc.level.getFluidState(feet).is(FluidTags.WATER);
     }
 
     private void finishShaftFlyRerouteAttempt() {
@@ -11068,14 +11067,14 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        Utils.setPressed(mc.options.sprintKey, false);
+        Utils.setPressed(mc.options.keySprint, false);
         if (tickShaftRecoveryVerify()) return;
 
         if (autoShaftDryPhase == ShaftDryPhase.UNDER_JUMP) {
-            mc.player.setPitch(90.0f);
-            Utils.setPressed(mc.options.forwardKey, false);
+            mc.player.setXRot(90.0f);
+            Utils.setPressed(mc.options.keyUp, false);
             if (mc.player.getY() >= autoShaftDryPlacePos.getY() + 1.0) {
-                Utils.setPressed(mc.options.jumpKey, false);
+                Utils.setPressed(mc.options.keyJump, false);
                 if (placeShaftRecoveryBlock(autoShaftDryPlacePos, "under")) {
                     autoShaftDryBridgePos = autoShaftDryPlacePos;
                     verifyShaftRecoveryBlock(autoShaftDryPlacePos, "under", ShaftDryPhase.SHAFT_MOVE);
@@ -11084,20 +11083,20 @@ public class SpawnerDetector extends Module {
                     finishShaftFlyRerouteAttempt();
                 }
             } else if (stateTicks - autoShaftDryStartTick >= 20) {
-                Utils.setPressed(mc.options.jumpKey, false);
+                Utils.setPressed(mc.options.keyJump, false);
                 if (!startShaftFlyBridgeRecovery(autoShaftDryPlacePos)) {
                     clearActiveShaftDryRecovery();
                     finishShaftFlyRerouteAttempt();
                 }
             } else {
-                Utils.setPressed(mc.options.jumpKey, true);
+                Utils.setPressed(mc.options.keyJump, true);
             }
             return;
         }
 
         if (autoShaftDryPhase == ShaftDryPhase.SIDE_PLACE) {
-            Utils.setPressed(mc.options.forwardKey, false);
-            Utils.setPressed(mc.options.jumpKey, false);
+            Utils.setPressed(mc.options.keyUp, false);
+            Utils.setPressed(mc.options.keyJump, false);
             if (placeShaftRecoveryBlock(autoShaftDrySidePos, "side")) {
                 verifyShaftRecoveryBlock(autoShaftDrySidePos, "side", ShaftDryPhase.SIDE_MOVE);
             } else if (autoShaftDryPlaceHardFail) {
@@ -11109,8 +11108,8 @@ public class SpawnerDetector extends Module {
 
         if (autoShaftDryPhase == ShaftDryPhase.SIDE_MOVE) {
             boolean centered = recenterDig(autoShaftDrySidePos.getX(), autoShaftDrySidePos.getZ(), 0.25);
-            Utils.setPressed(mc.options.jumpKey, mc.player.horizontalCollision || mc.player.isTouchingWater());
-            BlockPos feet = mc.player.getBlockPos();
+            Utils.setPressed(mc.options.keyJump, mc.player.horizontalCollision || mc.player.isInWater());
+            BlockPos feet = mc.player.blockPosition();
             if (centered && feet.getX() == autoShaftDrySidePos.getX() && feet.getZ() == autoShaftDrySidePos.getZ()
                 && feet.getY() >= autoShaftDrySidePos.getY() + 1) {
                 releaseAllAutoKeys();
@@ -11135,7 +11134,7 @@ public class SpawnerDetector extends Module {
 
         if (autoShaftDryPhase == ShaftDryPhase.SHAFT_MOVE) {
             boolean centered = recenterDig(autoExitShaft.x(), autoExitShaft.z(), 0.12);
-            Utils.setPressed(mc.options.jumpKey, mc.player.horizontalCollision || mc.player.isTouchingWater());
+            Utils.setPressed(mc.options.keyJump, mc.player.horizontalCollision || mc.player.isInWater());
             if (centered && dryAboveShaft()) {
                 releaseAllAutoKeys();
                 autoLog("SHAFT_FLY", autoSite.center, "dry above the shaft, retry");
@@ -11146,22 +11145,22 @@ public class SpawnerDetector extends Module {
     }
 
     private int shaftBlockedY(ExitShaft shaft) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
-        int scanFromY = mc.player.getBlockPos().getY() + 1;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        int scanFromY = mc.player.blockPosition().getY() + 1;
         if (Math.hypot((shaft.x() + 0.5) - mc.player.getX(), (shaft.z() + 0.5) - mc.player.getZ()) > 1.0) scanFromY = Math.max(scanFromY, shaft.bottomY());
         boolean topWaterOnly = shaftWaterOnlyAtTop(shaft);
         for (int y = scanFromY; y <= shaft.exitY(); y++) {
             cursor.set(shaft.x(), y, shaft.z());
-            BlockState state = mc.world.getBlockState(cursor);
-            if (!isOpenState(state, cursor) || (!topWaterOnly && state.getFluidState().isIn(FluidTags.WATER))) return y;
+            BlockState state = mc.level.getBlockState(cursor);
+            if (!isOpenState(state, cursor) || (!topWaterOnly && state.getFluidState().is(FluidTags.WATER))) return y;
         }
         return -1;
     }
 
     private boolean shaftWaterOnlyAtTop(ExitShaft shaft) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int y = shaft.bottomY(); y <= shaft.bottomY() + 1; y++) {
-            if (!mc.world.getFluidState(cursor.set(shaft.x(), y, shaft.z())).isEmpty()) return false;
+            if (!mc.level.getFluidState(cursor.set(shaft.x(), y, shaft.z())).isEmpty()) return false;
         }
         return dryOpenToWaterAbove(shaft.x(), shaft.z(), shaft.bottomY(), shaft.exitY());
     }
@@ -11204,8 +11203,8 @@ public class SpawnerDetector extends Module {
 
         double alignDist = Math.hypot((autoExitShaft.x() + 0.5) - mc.player.getX(), (autoExitShaft.z() + 0.5) - mc.player.getZ());
         BlockPos shaftBottom = new BlockPos(autoExitShaft.x(), autoExitShaft.bottomY(), autoExitShaft.z());
-        Goal shaftReturnGoal = new GoalComposite(new GoalNear(shaftBottom, 1), new GoalNear(shaftBottom.down(1), 1),
-            new GoalNear(shaftBottom.down(2), 1), new GoalNear(shaftBottom.down(3), 1), new GoalNear(shaftBottom.down(4), 1));
+        Goal shaftReturnGoal = new GoalComposite(new GoalNear(shaftBottom, 1), new GoalNear(shaftBottom.below(1), 1),
+            new GoalNear(shaftBottom.below(2), 1), new GoalNear(shaftBottom.below(3), 1), new GoalNear(shaftBottom.below(4), 1));
         IBaritone alignBt = primaryBaritone();
 
         if (!autoShaftReturning && autoShaftReturnRelaunches < 3 && alignBt != null
@@ -11245,28 +11244,28 @@ public class SpawnerDetector extends Module {
             }
         }
 
-        BlockPos alignFloor = new BlockPos(autoExitShaft.x(), mc.player.getBlockPos().getY() - 1, autoExitShaft.z());
-        Utils.setPressed(mc.options.sneakKey, alignDist > 0.12 && alignDist < 0.6 && mc.player.isOnGround() && !mc.player.isTouchingWater()
-            && mc.player.getBlockPos().getY() <= autoExitShaft.bottomY() && !isOpenState(mc.world.getBlockState(alignFloor), alignFloor));
+        BlockPos alignFloor = new BlockPos(autoExitShaft.x(), mc.player.blockPosition().getY() - 1, autoExitShaft.z());
+        Utils.setPressed(mc.options.keyShift, alignDist > 0.12 && alignDist < 0.6 && mc.player.onGround() && !mc.player.isInWater()
+            && mc.player.blockPosition().getY() <= autoExitShaft.bottomY() && !isOpenState(mc.level.getBlockState(alignFloor), alignFloor));
         boolean centered = recenterDig(autoExitShaft.x(), autoExitShaft.z(), 0.12);
-        Utils.setPressed(mc.options.jumpKey, !centered && mc.player.horizontalCollision && !mc.player.isTouchingWater());
+        Utils.setPressed(mc.options.keyJump, !centered && mc.player.horizontalCollision && !mc.player.isInWater());
         if (stateTicks % 40 == 0) {
             autoLog("SHAFT_ALIGN", autoSite.center, String.format("align x=%.2f z=%.2f alignDist=%.2f feetY=%.1f bottomY=%d",
                 mc.player.getX(), mc.player.getZ(), alignDist, mc.player.getY(), autoExitShaft.bottomY()));
         }
-        double speedH = Math.hypot(mc.player.getVelocity().x, mc.player.getVelocity().z);
+        double speedH = Math.hypot(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().z);
         autoShaftAlignCenteredTicks = (centered && speedH < 0.02) ? autoShaftAlignCenteredTicks + 1 : 0;
 
         int blockedY = shaftBlockedY(autoExitShaft);
-        if (blockedY != -1 && !mc.player.isSubmergedInWater() && blockedY <= mc.player.getBlockPos().getY() + 1
-            && mc.world.getFluidState(new BlockPos(autoExitShaft.x(), blockedY, autoExitShaft.z())).isIn(FluidTags.WATER)
+        if (blockedY != -1 && !mc.player.isUnderWater() && blockedY <= mc.player.blockPosition().getY() + 1
+            && mc.level.getFluidState(new BlockPos(autoExitShaft.x(), blockedY, autoExitShaft.z())).is(FluidTags.WATER)
             && dryOpenColumn(autoExitShaft.x(), autoExitShaft.z(), blockedY + 1, autoExitShaft.exitY())) {
             blockedY = -1;
         }
         if (blockedY != -1) {
             BlockPos blockedPos = new BlockPos(autoExitShaft.x(), blockedY, autoExitShaft.z());
-            BlockState blockedState = mc.world.getBlockState(blockedPos);
-            boolean blockedByWater = blockedState.getFluidState().isIn(FluidTags.WATER);
+            BlockState blockedState = mc.level.getBlockState(blockedPos);
+            boolean blockedByWater = blockedState.getFluidState().is(FluidTags.WATER);
             autoLog("SHAFT_ALIGN", autoSite.center, "shaft blocked at y=" + blockedY);
             releaseAllAutoKeys();
             if (!blockedByWater && shaftRoomBlockedClearable(blockedPos, blockedState)) {
@@ -11315,7 +11314,7 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        if (autoShaftAlignCenteredTicks < 5 && !(centered && !mc.player.isSubmergedInWater() && shaftFlyWaterAtBottom())) return;
+        if (autoShaftAlignCenteredTicks < 5 && !(centered && !mc.player.isUnderWater() && shaftFlyWaterAtBottom())) return;
 
         boolean eating = autoEatSyncModule() != null && autoEatSyncModule().isEating();
         if (eating) return;
@@ -11335,12 +11334,12 @@ public class SpawnerDetector extends Module {
         if (autoExitShaft == null) return false;
         if (pos.getY() < autoExitShaft.bottomY() || pos.getY() > autoExitShaft.bottomY() + 5) return false;
         if (pos.getX() != autoExitShaft.x() || pos.getZ() != autoExitShaft.z()) return false;
-        if (mc.player.getEyePos().distanceTo(Vec3d.ofCenter(pos)) > 4.2) return false;
+        if (mc.player.getEyePosition().distanceTo(Vec3.atCenterOf(pos)) > 4.2) return false;
         return roomColumnClearable(pos, state);
     }
 
     private boolean ownRocketBoosting() {
-        for (Entity entity : mc.world.getEntities()) {
+        for (Entity entity : mc.level.entitiesForRendering()) {
             if (entity instanceof FireworkRocketEntity firework
                 && firework.isAlive()
                 && ((FireworkRocketEntityAccessor) firework).getShooter() == mc.player) {
@@ -11370,8 +11369,8 @@ public class SpawnerDetector extends Module {
         int slot = ensureRocketInHotbar();
         if (slot < 0) return false;
         ((PlayerInventoryAccessor) mc.player.getInventory()).setSelectedSlot(slot);
-        mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
-        mc.player.swingHand(Hand.MAIN_HAND);
+        mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+        mc.player.swing(InteractionHand.MAIN_HAND);
         autoOwnRocketFiredAtMs = System.currentTimeMillis();
         autoOwnRocketSeenAlive = false;
         return true;
@@ -11380,21 +11379,21 @@ public class SpawnerDetector extends Module {
     private boolean shaftPivotPathOpen(int x0, int z0, int x1, int z1, int y0, int y1) {
         int steps = Math.max(Math.abs(x1 - x0), Math.abs(z1 - z0));
         if (steps <= 0) return true;
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int i = 1; i <= steps; i++) {
             int x = x0 + Math.round((x1 - x0) * (float) i / steps);
             int z = z0 + Math.round((z1 - z0) * (float) i / steps);
-            if (!mc.world.getChunkManager().isChunkLoaded(x >> 4, z >> 4)) return false;
+            if (!mc.level.getChunkSource().hasChunk(x >> 4, z >> 4)) return false;
             for (int y = y0; y <= y1; y++) {
                 cursor.set(x, y, z);
-                if (!isOpenState(mc.world.getBlockState(cursor), cursor)) return false;
+                if (!isOpenState(mc.level.getBlockState(cursor), cursor)) return false;
             }
         }
         return true;
     }
 
     private BlockPos findShaftPivotEscape(int px, int feetY, int pz) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         BlockPos best = null;
         int bestDistSq = Integer.MAX_VALUE;
 
@@ -11403,14 +11402,14 @@ public class SpawnerDetector extends Module {
                 int distSq = dx * dx + dz * dz;
                 if (distSq < 1 || distSq > 25 || distSq >= bestDistSq) continue;
                 int x = px + dx, z = pz + dz;
-                if (!mc.world.getChunkManager().isChunkLoaded(x >> 4, z >> 4)) continue;
+                if (!mc.level.getChunkSource().hasChunk(x >> 4, z >> 4)) continue;
 
                 cursor.set(x, feetY, z);
-                if (!isOpenState(mc.world.getBlockState(cursor), cursor)) continue;
+                if (!isOpenState(mc.level.getBlockState(cursor), cursor)) continue;
                 cursor.set(x, feetY + 1, z);
-                if (!isOpenState(mc.world.getBlockState(cursor), cursor)) continue;
+                if (!isOpenState(mc.level.getBlockState(cursor), cursor)) continue;
 
-                int top = mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z);
+                int top = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
                 if (top > feetY) continue;
 
                 if (!shaftPivotPathOpen(px, pz, x, z, feetY, feetY + 1)) continue;
@@ -11424,11 +11423,11 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean shaftExitHasPivotEscape(ExitShaft s) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int obstacleY = Integer.MIN_VALUE;
         for (int y = s.exitY() + 1; y <= s.exitY() + SKY_CHECK_HEIGHT; y++) {
             cursor.set(s.x(), y, s.z());
-            if (!isOpenState(mc.world.getBlockState(cursor), cursor)) {
+            if (!isOpenState(mc.level.getBlockState(cursor), cursor)) {
                 obstacleY = y;
                 break;
             }
@@ -11478,7 +11477,7 @@ public class SpawnerDetector extends Module {
                 enterState(AutoState.SHAFT_ALIGN, String.format("realign before takeoff dist=%.2f", centerDist));
                 return;
             }
-            autoShaftFlyYaw = mc.player.getYaw();
+            autoShaftFlyYaw = mc.player.getYRot();
             autoShaftFlyOutcome = 0;
             autoShaftFlyRocketCount = 0;
             autoShaftFlyLastRocketTick = -100;
@@ -11518,17 +11517,17 @@ public class SpawnerDetector extends Module {
                 @Override
                 public void onTakeoffDebug(String message) {
                     autoLog("SHAFT_FLY", autoSite.center, "slot=" + slot + " " + message);
-                    if (message.startsWith("Retry in ") && !mc.player.isGliding()) {
+                    if (message.startsWith("Retry in ") && !mc.player.isFallFlying()) {
                         autoShaftFlyReroute = true;
                     }
                 }
             });
         }
 
-        mc.player.setYaw(autoShaftFlyYaw);
-        mc.player.setPitch(-90.0f);
+        mc.player.setYRot(autoShaftFlyYaw);
+        mc.player.setXRot(-90.0f);
 
-        if (autoHitThisTick && !mc.player.isGliding() && autoShaftFlyOutcome != 1) {
+        if (autoHitThisTick && !mc.player.isFallFlying() && autoShaftFlyOutcome != 1) {
             if (takeoff.isActive()) takeoff.cancel();
             releaseAllAutoKeys();
             enterState(AutoState.SHAFT_ALIGN, "hit during takeoff");
@@ -11560,16 +11559,16 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        boolean gliding = mc.player.isGliding();
+        boolean gliding = mc.player.isFallFlying();
         boolean deployedOrSuccess = autoShaftFlyOutcome == 1 || gliding;
 
         if (deployedOrSuccess) {
             double y = mc.player.getY();
-            double vy = mc.player.getVelocity().y;
-            boolean onGround = mc.player.isOnGround();
+            double vy = mc.player.getDeltaMovement().y;
+            boolean onGround = mc.player.onGround();
 
             if (!autoShaftFlyPivot && y >= autoExitShaft.exitY() + 4) {
-                mc.player.setPitch(-90.0f);
+                mc.player.setXRot(-90.0f);
                 autoLog("SHAFT_FLY", autoSite.center, "out of shaft");
                 if (takeoff.isActive()) takeoff.cancel();
                 releaseAllAutoKeys();
@@ -11578,7 +11577,7 @@ public class SpawnerDetector extends Module {
                 return;
             }
 
-            if (!onGround && !gliding && mc.player.isTouchingWater() && y > autoExitShaft.bottomY() + 2) {
+            if (!onGround && !gliding && mc.player.isInWater() && y > autoExitShaft.bottomY() + 2) {
                 if (takeoff.isActive()) takeoff.cancel();
                 releaseAllAutoKeys();
                 autoLog("SHAFT_FLY", autoSite.center, String.format("lost flight in the water above y=%.1f, swimming up", y));
@@ -11594,7 +11593,7 @@ public class SpawnerDetector extends Module {
                 return;
             }
 
-            if (onGround || (!gliding && mc.player.isTouchingWater())) {
+            if (onGround || (!gliding && mc.player.isInWater())) {
                 if (takeoff.isActive()) takeoff.cancel();
                 releaseAllAutoKeys();
                 autoShaftFlyAttempts++;
@@ -11617,12 +11616,12 @@ public class SpawnerDetector extends Module {
                 if (!autoShaftFlyStuck) autoShaftFlyStuckSinceTick = 0;
             }
 
-            int feetY = mc.player.getBlockPos().getY();
-            int px = mc.player.getBlockPos().getX();
-            int pz = mc.player.getBlockPos().getZ();
+            int feetY = mc.player.blockPosition().getY();
+            int px = mc.player.blockPosition().getX();
+            int pz = mc.player.blockPosition().getZ();
 
             if (autoShaftFlyPivot) {
-                int topAbove = mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING, px, pz);
+                int topAbove = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, px, pz);
                 if (topAbove <= feetY) {
                     autoShaftFlyPivot = false;
                     autoLog("SHAFT_FLY", autoSite.center, "pivot done");
@@ -11639,11 +11638,11 @@ public class SpawnerDetector extends Module {
                 boolean blockedAboveColumn = false;
                 int escapeFeetY = feetY;
                 if (gliding && y >= autoExitShaft.exitY()) {
-                    BlockPos.Mutable aboveCursor = new BlockPos.Mutable();
+                    BlockPos.MutableBlockPos aboveCursor = new BlockPos.MutableBlockPos();
                     boolean columnBlocked = false;
                     for (int dy = 1; dy <= 4; dy++) {
                         aboveCursor.set(px, feetY + dy, pz);
-                        if (!isOpenState(mc.world.getBlockState(aboveCursor), aboveCursor)) {
+                        if (!isOpenState(mc.level.getBlockState(aboveCursor), aboveCursor)) {
                             columnBlocked = true;
                             escapeFeetY = Math.min(feetY, feetY + dy - 2);
                             break;
@@ -11660,7 +11659,7 @@ public class SpawnerDetector extends Module {
                             autoShaftFlyPivotCollisionTicks = 0;
                             autoShaftFlyPivotX = escape.getX();
                             autoShaftFlyPivotZ = escape.getZ();
-                            double dist = Math.sqrt((double) escape.getSquaredDistance(new BlockPos(px, feetY, pz)));
+                            double dist = Math.sqrt((double) escape.distSqr(new BlockPos(px, feetY, pz)));
                             autoLog("SHAFT_FLY", autoSite.center, String.format("blocked above at y=%.1f pivot toward %d,%d dist=%.1f",
                                 y, escape.getX(), escape.getZ(), dist));
                         } else {
@@ -11689,10 +11688,10 @@ public class SpawnerDetector extends Module {
                     enterState(AutoState.ASCEND, "pivot blocked by a wall");
                     return;
                 }
-                mc.player.setYaw((float) Math.toDegrees(Math.atan2(-pdx, pdz)));
-                mc.player.setPitch(-10.0f);
+                mc.player.setYRot((float) Math.toDegrees(Math.atan2(-pdx, pdz)));
+                mc.player.setXRot(-10.0f);
 
-                double horizSpeed = Math.hypot(mc.player.getVelocity().x, mc.player.getVelocity().z);
+                double horizSpeed = Math.hypot(mc.player.getDeltaMovement().x, mc.player.getDeltaMovement().z);
                 if (gliding && horizSpeed < 0.3 && stateTicks - autoShaftFlyLastRocketTick >= 20 && !takeoff.isActive()) {
                     if (fireShaftRocket()) {
                         autoShaftFlyRocketCount++;
@@ -11702,10 +11701,10 @@ public class SpawnerDetector extends Module {
                 }
             } else {
                 if (autoShaftFlyStuck) {
-                    mc.player.setPitch(-80.0f);
+                    mc.player.setXRot(-80.0f);
                     double dx = (autoExitShaft.x() + 0.5) - mc.player.getX();
                     double dz = (autoExitShaft.z() + 0.5) - mc.player.getZ();
-                    mc.player.setYaw((float) Math.toDegrees(Math.atan2(-dx, dz)));
+                    mc.player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
 
                     if (stateTicks - autoShaftFlyStuckSinceTick >= 60) {
                         autoLog("SHAFT_FLY", autoSite.center, "stuck under ceiling, falling back");
@@ -11723,7 +11722,7 @@ public class SpawnerDetector extends Module {
                         return;
                     }
                 } else {
-                    mc.player.setPitch(-90.0f);
+                    mc.player.setXRot(-90.0f);
                 }
 
                 int rocketInterval = autoShaftFlyStuck ? 20 : 12;
@@ -11753,10 +11752,10 @@ public class SpawnerDetector extends Module {
 
         if (!takeoff.isActive()) {
             if (autoShaftFlyJumpTapTicks > 0) {
-                Utils.setPressed(mc.options.jumpKey, true);
+                Utils.setPressed(mc.options.keyJump, true);
                 autoShaftFlyJumpTapTicks--;
             } else {
-                Utils.setPressed(mc.options.jumpKey, false);
+                Utils.setPressed(mc.options.keyJump, false);
             }
         }
     }
@@ -11769,7 +11768,7 @@ public class SpawnerDetector extends Module {
 
         if (stateTicks == 1) {
             autoSwimUpLastY = mc.player.getY();
-            autoSwimUpProgressPos = mc.player.getEntityPos();
+            autoSwimUpProgressPos = mc.player.position();
             autoSwimUpOnColumn = false;
             autoSwimUpProgressTick = 0;
             autoSwimUpOutOfWaterTicks = 0;
@@ -11806,46 +11805,46 @@ public class SpawnerDetector extends Module {
         if (autoSwimUpMouthY == Integer.MIN_VALUE) {
             autoSwimUpMouthY = shaftMouthY(swimUpX, swimUpZ, autoExitShaft != null ? autoExitShaft.bottomY() : autoColumn.startY(), swimUpExitY);
         }
-        boolean swimUpOpenWater = !isShipwreck() && mc.player.isSubmergedInWater()
-            && mc.player.getBlockY() >= autoSwimUpMouthY && waterAllAround(mc.player.getBlockPos());
+        boolean swimUpOpenWater = !isShipwreck() && mc.player.isUnderWater()
+            && mc.player.getBlockY() >= autoSwimUpMouthY && waterAllAround(mc.player.blockPosition());
 
         if (!swimUpOpenWater) navigateExitColumn(swimUpX, swimUpZ, 0.2, swimUpEntry, true);
-        boolean fastSwimUp = (onSwimUpColumn || swimUpOpenWater) && mc.player.isSubmergedInWater()
+        boolean fastSwimUp = (onSwimUpColumn || swimUpOpenWater) && mc.player.isUnderWater()
             && autoSwimUpBreakPos == null && autoExitBreakPos == null
             && autoExitTrailBreakPos == null && !autoExitStuckBreaking
-            && mc.player.getHungerManager().getFoodLevel() > 6;
+            && mc.player.getFoodData().getFoodLevel() > 6;
         if (fastSwimUp) {
-            BlockPos feet = mc.player.getBlockPos();
-            for (Direction dir : Direction.Type.HORIZONTAL) {
-                BlockPos neighbor = feet.offset(dir);
-                BlockState neighborState = mc.world.getBlockState(neighbor);
-                if (isOpenState(neighborState, neighbor) && !neighborState.getFluidState().isIn(FluidTags.WATER)) {
+            BlockPos feet = mc.player.blockPosition();
+            for (Direction dir : Direction.Plane.HORIZONTAL) {
+                BlockPos neighbor = feet.relative(dir);
+                BlockState neighborState = mc.level.getBlockState(neighbor);
+                if (isOpenState(neighborState, neighbor) && !neighborState.getFluidState().is(FluidTags.WATER)) {
                     fastSwimUp = false;
                     break;
                 }
             }
         }
         if (fastSwimUp) {
-            mc.player.setPitch(-90.0f);
-            Utils.setPressed(mc.options.forwardKey, true);
-            Utils.setPressed(mc.options.sprintKey, true);
-            Utils.setPressed(mc.options.sneakKey, false);
-            Utils.setPressed(mc.options.jumpKey, true);
+            mc.player.setXRot(-90.0f);
+            Utils.setPressed(mc.options.keyUp, true);
+            Utils.setPressed(mc.options.keySprint, true);
+            Utils.setPressed(mc.options.keyShift, false);
+            Utils.setPressed(mc.options.keyJump, true);
         } else {
-            Utils.setPressed(mc.options.sprintKey, false);
+            Utils.setPressed(mc.options.keySprint, false);
         }
-        if (!fastSwimUp && autoSwimUpBreakPos == null && !isShipwreck() && mc.player.isTouchingWater()) {
+        if (!fastSwimUp && autoSwimUpBreakPos == null && !isShipwreck() && mc.player.isInWater()) {
             if (onSwimUpColumn) {
-                mc.player.setPitch(-90.0f);
+                mc.player.setXRot(-90.0f);
             } else {
                 int entryY = autoExitShaft != null ? shaftOpenEntryY(autoExitShaft) : swimUpExitY - 1;
                 double entryDy = Math.max(0.0, (entryY + 0.5) - mc.player.getEyeY());
-                mc.player.setPitch(MathHelper.clamp((float) -Math.toDegrees(Math.atan2(entryDy, swimUpColumnDist)), -90.0f, 90.0f));
+                mc.player.setXRot(Mth.clamp((float) -Math.toDegrees(Math.atan2(entryDy, swimUpColumnDist)), -90.0f, 90.0f));
             }
         }
 
         double swimUpY = mc.player.getY();
-        Vec3d swimUpPos = mc.player.getEntityPos();
+        Vec3 swimUpPos = mc.player.position();
         boolean walkingProgress = !onSwimUpColumn && !swimUpOpenWater && Math.hypot(swimUpPos.x - autoSwimUpProgressPos.x,
             swimUpPos.z - autoSwimUpProgressPos.z) >= 0.5;
         if (swimUpY >= autoSwimUpLastY + 0.5 || walkingProgress || (onSwimUpColumn && !autoSwimUpOnColumn)) {
@@ -11855,17 +11854,17 @@ public class SpawnerDetector extends Module {
         }
         autoSwimUpOnColumn = onSwimUpColumn;
 
-        boolean swimUpAboveCheck = (mc.player.isSubmergedInWater() || onSwimUpColumn) && stateTicks - autoSwimUpProgressTick >= 10;
+        boolean swimUpAboveCheck = (mc.player.isUnderWater() || onSwimUpColumn) && stateTicks - autoSwimUpProgressTick >= 10;
         boolean swimUpSideCheck = !onSwimUpColumn && mc.player.horizontalCollision && stateTicks - autoSwimUpProgressTick >= 40;
         if (swimUpAboveCheck || swimUpSideCheck) {
             BlockPos target = null;
             if (swimUpAboveCheck) {
-                BlockPos swimUpFeet = mc.player.getBlockPos();
+                BlockPos swimUpFeet = mc.player.blockPosition();
                 for (int up = 2; up >= 1; up--) {
                     BlockPos p = new BlockPos(swimUpFeet.getX(), swimUpFeet.getY() + up, swimUpFeet.getZ());
-                    BlockState pState = mc.world.getBlockState(p);
-                    boolean solid = !(isShipwreck() ? isShipwreckPassable(pState, p) : isOpenState(pState, p)) && !pState.getFluidState().isIn(FluidTags.LAVA);
-                    if (solid && !isLavaNearShaft(p, p.up())) {
+                    BlockState pState = mc.level.getBlockState(p);
+                    boolean solid = !(isShipwreck() ? isShipwreckPassable(pState, p) : isOpenState(pState, p)) && !pState.getFluidState().is(FluidTags.LAVA);
+                    if (solid && !isLavaNearShaft(p, p.above())) {
                         target = p;
                         break;
                     }
@@ -11880,13 +11879,13 @@ public class SpawnerDetector extends Module {
             }
             if (target != null && (autoSwimUpBreakPos == null || !autoSwimUpBreakPos.equals(target))) {
                 autoSwimUpBreakPos = target;
-                autoSwimUpBreakLabel = Registries.BLOCK.getId(mc.world.getBlockState(target).getBlock()).getPath();
+                autoSwimUpBreakLabel = BuiltInRegistries.BLOCK.getKey(mc.level.getBlockState(target).getBlock()).getPath();
             } else if (target == null) {
                 autoSwimUpBreakPos = null;
                 autoSwimUpBreakLabel = null;
             }
             if (autoSwimUpBreakPos != null) {
-                if (sideTarget) Utils.setPressed(mc.options.jumpKey, false);
+                if (sideTarget) Utils.setPressed(mc.options.keyJump, false);
                 if (autoMineTick("SWIM_UP", autoSwimUpBreakPos, false)) {
                     autoLog("SWIM_UP", autoSite.center, String.format("%s %d,%d,%d block=%s", sideTarget ? "path broken" : "broken",
                         autoSwimUpBreakPos.getX(), autoSwimUpBreakPos.getY(), autoSwimUpBreakPos.getZ(), autoSwimUpBreakLabel));
@@ -11900,19 +11899,19 @@ public class SpawnerDetector extends Module {
             autoSwimUpBreakLabel = null;
         }
 
-        if (mc.player.getAir() < 40 && stateTicks % 20 == 0) {
+        if (mc.player.getAirSupply() < 40 && stateTicks % 20 == 0) {
             autoLog("SWIM_UP", autoSite.center,
-                String.format("low air y=%.1f air=%d", mc.player.getY(), mc.player.getAir()));
+                String.format("low air y=%.1f air=%d", mc.player.getY(), mc.player.getAirSupply()));
         }
 
         if (stateTicks % 20 == 0) {
             autoLog("SWIM_UP", autoSite.center, String.format("x=%.1f y=%.1f z=%.1f submerged=%b touchingWater=%b sprint=%b swimming=%b fast=%b pitch=%.0f vy=%.3f",
                 mc.player.getX(), mc.player.getY(), mc.player.getZ(),
-                mc.player.isSubmergedInWater(), mc.player.isTouchingWater(),
-                mc.player.isSprinting(), mc.player.isSwimming(), fastSwimUp, mc.player.getPitch(), mc.player.getVelocity().y));
+                mc.player.isUnderWater(), mc.player.isInWater(),
+                mc.player.isSprinting(), mc.player.isSwimming(), fastSwimUp, mc.player.getXRot(), mc.player.getDeltaMovement().y));
         }
 
-        boolean surfaced = !mc.player.isSubmergedInWater() && mc.player.getY() >= swimUpExitY - 1;
+        boolean surfaced = !mc.player.isUnderWater() && mc.player.getY() >= swimUpExitY - 1;
         if (surfaced) {
             releaseAllAutoKeys();
             autoLog("SWIM_UP", autoSite.center, String.format("surfaced x=%.1f z=%.1f", mc.player.getX(), mc.player.getZ()));
@@ -11932,11 +11931,11 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        boolean dryBelowWater = onSwimUpColumn && !mc.player.isSubmergedInWater()
-            && (!mc.player.isTouchingWater() || swimUpColumnDist <= 0.2)
-            && mc.world.getFluidState(mc.player.getBlockPos().up()).isEmpty()
+        boolean dryBelowWater = onSwimUpColumn && !mc.player.isUnderWater()
+            && (!mc.player.isInWater() || swimUpColumnDist <= 0.2)
+            && mc.level.getFluidState(mc.player.blockPosition().above()).isEmpty()
             && swimUpY < swimUpExitY - 1
-            && dryOpenToWaterAbove(swimUpX, swimUpZ, mc.player.getBlockPos().getY() + 1, swimUpExitY);
+            && dryOpenToWaterAbove(swimUpX, swimUpZ, mc.player.blockPosition().getY() + 1, swimUpExitY);
         if (dryBelowWater && (autoAreaLoaderWasOn || autoSoloMode) && autoShaftFly.get() && autoExitShaft != null
             && shaftWaterOnlyAtTop(autoExitShaft) && countRockets() >= 4 && !isShipwreck()
             && !waterTakeoffColumnFailed(swimUpX, swimUpZ)
@@ -11961,10 +11960,10 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        boolean poolUnderDryShaft = (autoAreaLoaderWasOn || autoSoloMode) && stateTicks > 20 && !mc.player.isSubmergedInWater()
+        boolean poolUnderDryShaft = (autoAreaLoaderWasOn || autoSoloMode) && stateTicks > 20 && !mc.player.isUnderWater()
             && mc.player.getY() < swimUpExitY - 3
             && mc.player.getBlockX() == swimUpX && mc.player.getBlockZ() == swimUpZ
-            && dryOpenColumn(swimUpX, swimUpZ, mc.player.getBlockPos().getY() + 1, swimUpExitY);
+            && dryOpenColumn(swimUpX, swimUpZ, mc.player.blockPosition().getY() + 1, swimUpExitY);
         if (poolUnderDryShaft) {
             releaseAllAutoKeys();
             if (waterTakeoffColumnFailed(swimUpX, swimUpZ)) {
@@ -11973,8 +11972,8 @@ public class SpawnerDetector extends Module {
             }
             boolean shaftFlyEligible = autoShaftFly.get()
                 && autoExitShaft != null
-                && mc.player.getBlockPos().getY() <= autoExitShaft.bottomY() + 1
-                && (!mc.player.isTouchingWater() || autoExitShaft.skyBlocked())
+                && mc.player.blockPosition().getY() <= autoExitShaft.bottomY() + 1
+                && (!mc.player.isInWater() || autoExitShaft.skyBlocked())
                 && (!autoExitShaft.skyBlocked() || shaftExitHasPivotEscape(autoExitShaft))
                 && countRockets() >= 4;
             if (shaftFlyEligible) {
@@ -11988,7 +11987,7 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        if (!waitForFallingWater && onSwimUpColumn && !mc.player.isSubmergedInWater() && mc.player.getY() < swimUpExitY - 1
+        if (!waitForFallingWater && onSwimUpColumn && !mc.player.isUnderWater() && mc.player.getY() < swimUpExitY - 1
             && stateTicks - autoSwimUpProgressTick >= 60) {
             releaseAllAutoKeys();
             autoLog("SWIM_UP", autoSite.center, "surface stall, ascend");
@@ -11996,7 +11995,7 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        if (!mc.player.isTouchingWater() && !mc.player.isSubmergedInWater() && mc.player.getY() < swimUpExitY - 3
+        if (!mc.player.isInWater() && !mc.player.isUnderWater() && mc.player.getY() < swimUpExitY - 3
             && swimUpColumnDist > 1.5 && stateTicks - autoSwimUpProgressTick >= 40) {
             autoSwimUpOutOfWaterTicks++;
         } else {
@@ -12018,14 +12017,14 @@ public class SpawnerDetector extends Module {
         boolean allLoaded = true;
         for (int dx = -3; dx <= 3; dx++) {
             for (int dz = -3; dz <= 3; dz++) {
-                WorldChunk chunk = mc.world.getChunkManager().getWorldChunk(ccx + dx, ccz + dz);
+                LevelChunk chunk = mc.level.getChunkSource().getChunkNow(ccx + dx, ccz + dz);
                 if (chunk == null) {
                     allLoaded = false;
                     continue;
                 }
-                for (ChunkSection section : chunk.getSectionArray()) {
-                    if (section == null || section.isEmpty()) continue;
-                    if (section.hasAny(st -> st.isOf(Blocks.DARK_PRISMARINE) || st.isOf(Blocks.PRISMARINE_BRICKS))) {
+                for (LevelChunkSection section : chunk.getSections()) {
+                    if (section == null || section.hasOnlyAir()) continue;
+                    if (section.maybeHas(st -> st.is(Blocks.DARK_PRISMARINE) || st.is(Blocks.PRISMARINE_BRICKS))) {
                         monumentCache.put(center, true);
                         return true;
                     }
@@ -12043,7 +12042,7 @@ public class SpawnerDetector extends Module {
         int ccx = center.getX() >> 4, ccz = center.getZ() >> 4;
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
-                if (!mc.world.getChunkManager().isChunkLoaded(ccx + dx, ccz + dz)) return false;
+                if (!mc.level.getChunkSource().hasChunk(ccx + dx, ccz + dz)) return false;
             }
         }
         return true;
@@ -12059,17 +12058,17 @@ public class SpawnerDetector extends Module {
 
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
-                WorldChunk chunk = mc.world.getChunkManager().getWorldChunk(ccx + dx, ccz + dz);
+                LevelChunk chunk = mc.level.getChunkSource().getChunkNow(ccx + dx, ccz + dz);
                 if (chunk == null) {
                     allLoaded = false;
                     continue;
                 }
-                ChunkSection[] sections = chunk.getSectionArray();
-                int bottomY = chunk.getBottomY();
+                LevelChunkSection[] sections = chunk.getSections();
+                int bottomY = chunk.getMinY();
                 for (int si = 0; si < sections.length; si++) {
-                    ChunkSection section = sections[si];
-                    if (section == null || section.isEmpty()) continue;
-                    if (!section.hasAny(st -> st.isOf(Blocks.STICKY_PISTON) || st.isOf(Blocks.TRIPWIRE_HOOK))) continue;
+                    LevelChunkSection section = sections[si];
+                    if (section == null || section.hasOnlyAir()) continue;
+                    if (!section.maybeHas(st -> st.is(Blocks.STICKY_PISTON) || st.is(Blocks.TRIPWIRE_HOOK))) continue;
 
                     int sectionBaseY = bottomY + si * 16;
                     for (int ly = 0; ly < 16 && sectionBaseY + ly < lowest; ly++) {
@@ -12098,18 +12097,18 @@ public class SpawnerDetector extends Module {
     }
 
     private int shaftOpenEntryY(ExitShaft s) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int y = s.exitY() - 1;
-        if (!isOpenState(mc.world.getBlockState(cursor.set(s.x(), y, s.z())), cursor)) return s.bottomY();
-        while (y - 1 >= s.bottomY() && isOpenState(mc.world.getBlockState(cursor.set(s.x(), y - 1, s.z())), cursor)) y--;
+        if (!isOpenState(mc.level.getBlockState(cursor.set(s.x(), y, s.z())), cursor)) return s.bottomY();
+        while (y - 1 >= s.bottomY() && isOpenState(mc.level.getBlockState(cursor.set(s.x(), y - 1, s.z())), cursor)) y--;
         return y;
     }
 
     private boolean dryOpenColumn(int x, int z, int fromY, int toY) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int y = fromY; y <= toY && y <= fromY + 320; y++) {
             cursor.set(x, y, z);
-            BlockState state = mc.world.getBlockState(cursor);
+            BlockState state = mc.level.getBlockState(cursor);
             if (!isOpenState(state, cursor) || !state.getFluidState().isEmpty()) return false;
         }
         return true;
@@ -12117,14 +12116,14 @@ public class SpawnerDetector extends Module {
 
     private int shaftMouthY(int x, int z, int bottomY, int exitY) {
         int highestFloorY = Integer.MIN_VALUE;
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
-        for (Direction dir : Direction.Type.HORIZONTAL) {
-            int nx = x + dir.getOffsetX();
-            int nz = z + dir.getOffsetZ();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            int nx = x + dir.getStepX();
+            int nz = z + dir.getStepZ();
             for (int y = exitY - 1; y >= bottomY; y--) {
                 cursor.set(nx, y, nz);
-                BlockState state = mc.world.getBlockState(cursor);
-                if (state.getFluidState().isIn(FluidTags.WATER) || isOpenState(state, cursor)) continue;
+                BlockState state = mc.level.getBlockState(cursor);
+                if (state.getFluidState().is(FluidTags.WATER) || isOpenState(state, cursor)) continue;
                 if (state.getFluidState().isEmpty()) highestFloorY = Math.max(highestFloorY, y);
                 break;
             }
@@ -12133,21 +12132,21 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean waterAllAround(BlockPos feet) {
-        for (Direction dir : Direction.Type.HORIZONTAL) {
-            if (!mc.world.getFluidState(feet.offset(dir)).isIn(FluidTags.WATER)) return false;
-            if (!mc.world.getFluidState(feet.up().offset(dir)).isIn(FluidTags.WATER)) return false;
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            if (!mc.level.getFluidState(feet.relative(dir)).is(FluidTags.WATER)) return false;
+            if (!mc.level.getFluidState(feet.above().relative(dir)).is(FluidTags.WATER)) return false;
         }
         return true;
     }
 
     private boolean dryOpenToWaterAbove(int x, int z, int fromY, int toY) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         boolean foundWater = false;
         for (int y = fromY; y <= toY && y <= fromY + 320; y++) {
             cursor.set(x, y, z);
-            BlockState state = mc.world.getBlockState(cursor);
-            if (state.getFluidState().isIn(FluidTags.LAVA)) return false;
-            if (state.getFluidState().isIn(FluidTags.WATER)) {
+            BlockState state = mc.level.getBlockState(cursor);
+            if (state.getFluidState().is(FluidTags.LAVA)) return false;
+            if (state.getFluidState().is(FluidTags.WATER)) {
                 foundWater = true;
                 break;
             }
@@ -12157,25 +12156,25 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean takeoffHasClimbable() {
-        if (mc.player.isClimbing()) return true;
+        if (mc.player.onClimbable()) return true;
         for (int dy = 0; dy <= 3; dy++) {
-            if (mc.world.getBlockState(mc.player.getBlockPos().up(dy)).isIn(BlockTags.CLIMBABLE)) return true;
+            if (mc.level.getBlockState(mc.player.blockPosition().above(dy)).is(BlockTags.CLIMBABLE)) return true;
         }
         return false;
     }
 
     private void faceTakeoffClimbableWall() {
         for (int dy = 0; dy <= 3; dy++) {
-            BlockState block = mc.world.getBlockState(mc.player.getBlockPos().up(dy));
-            if (block.isOf(Blocks.VINE)) {
-                for (Direction dir : Direction.Type.HORIZONTAL) {
-                    if (block.get(net.minecraft.block.VineBlock.getFacingProperty(dir))) {
-                        mc.player.setYaw(dir.getPositiveHorizontalDegrees());
+            BlockState block = mc.level.getBlockState(mc.player.blockPosition().above(dy));
+            if (block.is(Blocks.VINE)) {
+                for (Direction dir : Direction.Plane.HORIZONTAL) {
+                    if (block.getValue(net.minecraft.world.level.block.VineBlock.getPropertyForFace(dir))) {
+                        mc.player.setYRot(dir.toYRot());
                         return;
                     }
                 }
-            } else if (block.isOf(Blocks.LADDER)) {
-                mc.player.setYaw(block.get(net.minecraft.block.LadderBlock.FACING).getOpposite().getPositiveHorizontalDegrees());
+            } else if (block.is(Blocks.LADDER)) {
+                mc.player.setYRot(block.getValue(net.minecraft.world.level.block.LadderBlock.FACING).getOpposite().toYRot());
                 return;
             }
         }
@@ -12188,20 +12187,20 @@ public class SpawnerDetector extends Module {
                 enterState(AutoState.ASCEND, "water takeoff column already failed");
                 return;
             }
-            if (autoAscendFailedPoints.contains(mc.player.getBlockPos())) {
+            if (autoAscendFailedPoints.contains(mc.player.blockPosition())) {
                 releaseAllAutoKeys();
                 enterState(AutoState.TAKEOFF_SPOT, "water jump point already failed");
                 return;
             }
-            autoWaterJumpClimbPos = takeoffHasClimbable() ? mc.player.getBlockPos().toImmutable() : null;
+            autoWaterJumpClimbPos = takeoffHasClimbable() ? mc.player.blockPosition().immutable() : null;
             autoWaterJumpClimbStartMs = System.currentTimeMillis();
         }
         if (autoWaterJumpClimbPos != null) {
-            boolean grounded = mc.player.isOnGround() && !mc.player.isTouchingWater();
+            boolean grounded = mc.player.onGround() && !mc.player.isInWater();
             if (grounded || System.currentTimeMillis() - autoWaterJumpClimbStartMs >= 5_000L) {
                 if (!grounded || takeoffHasClimbable()) {
                     autoAscendFailedPoints.add(autoWaterJumpClimbPos);
-                    autoAscendFailedPoints.add(mc.player.getBlockPos().toImmutable());
+                    autoAscendFailedPoints.add(mc.player.blockPosition().immutable());
                 }
                 autoWaterJumpClimbPos = null;
                 releaseAllAutoKeys();
@@ -12209,11 +12208,11 @@ public class SpawnerDetector extends Module {
             } else {
                 stateTicks++;
                 faceTakeoffClimbableWall();
-                mc.player.setPitch(0.0f);
-                Utils.setPressed(mc.options.sneakKey, false);
-                Utils.setPressed(mc.options.sprintKey, false);
-                Utils.setPressed(mc.options.forwardKey, true);
-                Utils.setPressed(mc.options.jumpKey, true);
+                mc.player.setXRot(0.0f);
+                Utils.setPressed(mc.options.keyShift, false);
+                Utils.setPressed(mc.options.keySprint, false);
+                Utils.setPressed(mc.options.keyUp, true);
+                Utils.setPressed(mc.options.keyJump, true);
             }
             return;
         }
@@ -12224,9 +12223,9 @@ public class SpawnerDetector extends Module {
             autoWaterJumpTapPhase = 0;
         }
 
-        mc.player.setPitch(autoWaterJumpVertical ? -90.0f : -60.0f);
+        mc.player.setXRot(autoWaterJumpVertical ? -90.0f : -60.0f);
 
-        if (mc.player.isGliding()) {
+        if (mc.player.isFallFlying()) {
             fireShaftRocket();
             releaseAllAutoKeys();
             autoLog("WATER_JUMP", autoSite.center,
@@ -12249,22 +12248,22 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        boolean airborne = !mc.player.isTouchingWater() && !mc.player.isOnGround();
+        boolean airborne = !mc.player.isInWater() && !mc.player.onGround();
 
         if (autoWaterJumpTapPhase == 0) {
             if (autoWaterJumpVertical && autoExitShaft != null
                 && !recenterDig(autoExitShaft.x(), autoExitShaft.z(), 0.12)) {
-                Utils.setPressed(mc.options.jumpKey, true);
+                Utils.setPressed(mc.options.keyJump, true);
                 return;
             }
             if (airborne) {
-                Utils.setPressed(mc.options.jumpKey, false);
+                Utils.setPressed(mc.options.keyJump, false);
                 autoWaterJumpTapPhase = 1;
             } else {
-                Utils.setPressed(mc.options.jumpKey, true);
+                Utils.setPressed(mc.options.keyJump, true);
             }
         } else if (autoWaterJumpTapPhase == 1) {
-            Utils.setPressed(mc.options.jumpKey, true);
+            Utils.setPressed(mc.options.keyJump, true);
             autoWaterJumpTapPhase = 2;
         }
     }
@@ -12284,16 +12283,16 @@ public class SpawnerDetector extends Module {
         }
 
         if (autoClimbStuck) {
-            if (!mc.player.isGliding() && mc.player.isTouchingWater()) {
+            if (!mc.player.isFallFlying() && mc.player.isInWater()) {
                 recordWaterTakeoffFailure(mc.player.getBlockX(), mc.player.getBlockZ());
             }
-            mc.player.setPitch(20.0f);
+            mc.player.setXRot(20.0f);
             if (stateTicks - autoClimbStuckStartTick >= 20 * 10) {
                 releaseAllAutoKeys();
                 enterState(AutoState.ASCEND, "climb stuck");
-            } else if (!mc.player.isGliding()) {
+            } else if (!mc.player.isFallFlying()) {
                 releaseAllAutoKeys();
-                if (mc.player.isTouchingWater() && autoClimbStuckWaterReturns < 3
+                if (mc.player.isInWater() && autoClimbStuckWaterReturns < 3
                     && !waterTakeoffColumnFailed(mc.player.getBlockX(), mc.player.getBlockZ())) {
                     autoClimbStuckWaterReturns++;
                     int shaftX = autoExitShaft != null ? autoExitShaft.x() : autoColumn.x();
@@ -12314,36 +12313,36 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        mc.player.setPitch(-90.0f);
+        mc.player.setXRot(-90.0f);
 
-        if (!mc.player.isGliding()) {
-            if (!(mc.player.isOnGround() || mc.player.isTouchingWater())) {
+        if (!mc.player.isFallFlying()) {
+            if (!(mc.player.onGround() || mc.player.isInWater())) {
                 if (autoClimbRedeployTries == 0 && autoClimbRedeployTick == 0) {
                     autoClimbRedeployTick = -1000;
                     autoLog("CLIMB", autoSite.center, "glide lost in air y=" + String.format("%.1f", mc.player.getY())
-                        + " vy=" + String.format("%.2f", mc.player.getVelocity().y)
-                        + " climbing=" + mc.player.isClimbing()
-                        + " feet=" + mc.world.getBlockState(mc.player.getBlockPos()).getBlock()
-                        + " chest=" + mc.player.getEquippedStack(EquipmentSlot.CHEST).getItem()
+                        + " vy=" + String.format("%.2f", mc.player.getDeltaMovement().y)
+                        + " climbing=" + mc.player.onClimbable()
+                        + " feet=" + mc.level.getBlockState(mc.player.blockPosition()).getBlock()
+                        + " chest=" + mc.player.getItemBySlot(EquipmentSlot.CHEST).getItem()
                         + " hurtTime=" + mc.player.hurtTime);
                 }
-                if (mc.player.isClimbing() && stateTicks <= 20 * 3) {
-                    Utils.setPressed(mc.options.jumpKey, true);
+                if (mc.player.onClimbable() && stateTicks <= 20 * 3) {
+                    Utils.setPressed(mc.options.keyJump, true);
                     return;
                 }
                 boolean redeploy = autoClimbRedeployTries < 8 && stateTicks - autoClimbRedeployTick >= 4
-                    && mc.player.getEquippedStack(EquipmentSlot.CHEST).getItem() == Items.ELYTRA;
-                Utils.setPressed(mc.options.jumpKey, redeploy);
+                    && mc.player.getItemBySlot(EquipmentSlot.CHEST).getItem() == Items.ELYTRA;
+                Utils.setPressed(mc.options.keyJump, redeploy);
                 if (redeploy) {
                     autoClimbRedeployTries++;
                     autoClimbRedeployTick = stateTicks;
                 }
                 return;
             }
-            Utils.setPressed(mc.options.jumpKey, false);
+            Utils.setPressed(mc.options.keyJump, false);
             if (autoSoloMode) {
                 autoLog("CLIMB", autoSite.center, "solo lost glide");
-                if (mc.player.isTouchingWater() && autoClimbLostGlideRetries < 4) {
+                if (mc.player.isInWater() && autoClimbLostGlideRetries < 4) {
                     autoClimbLostGlideRetries++;
                     autoWaterJumpAttempts = 0;
                     autoWaterJumpVertical = false;
@@ -12354,13 +12353,13 @@ public class SpawnerDetector extends Module {
                 return;
             }
             if (autoAreaLoaderWasOn) {
-                if (!(mc.player.isOnGround() || mc.player.isTouchingWater())) return;
+                if (!(mc.player.onGround() || mc.player.isInWater())) return;
                 autoClimbLostGlideRetries++;
                 boolean dryShaftFly = autoClimbLostGlideRetries < 2 && autoExitShaft != null && !autoExitShaft.skyBlocked()
-                    && !mc.player.isTouchingWater()
+                    && !mc.player.isInWater()
                     && mc.player.getBlockX() == autoExitShaft.x() && mc.player.getBlockZ() == autoExitShaft.z()
                     && (!autoExitShaft.skyBlocked() || shaftExitHasPivotEscape(autoExitShaft)) && autoShaftFly.get() && countRockets() >= 4;
-                boolean water = autoClimbLostGlideRetries < 4 && mc.player.isTouchingWater();
+                boolean water = autoClimbLostGlideRetries < 4 && mc.player.isInWater();
                 AutoState next = dryShaftFly ? AutoState.SHAFT_ALIGN : water ? AutoState.SWIM_UP : AutoState.ASCEND;
                 if (next == AutoState.ASCEND && autoAscendArrivedAt != null && autoClimbLostGlideRetries >= 4) {
                     autoAscendFailedPoints.add(autoAscendArrivedAt);
@@ -12374,7 +12373,7 @@ public class SpawnerDetector extends Module {
                 enterState(next, "");
                 return;
             }
-            if (mc.player.isTouchingWater() && autoClimbLostGlideRetries < 4) {
+            if (mc.player.isInWater() && autoClimbLostGlideRetries < 4) {
                 autoClimbLostGlideRetries++;
                 autoWaterJumpAttempts = 0;
                 autoWaterJumpVertical = false;
@@ -12387,13 +12386,13 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        if (autoClimbRedeployTries > 0) Utils.setPressed(mc.options.jumpKey, false);
+        if (autoClimbRedeployTries > 0) Utils.setPressed(mc.options.keyJump, false);
 
         double y = mc.player.getY();
-        double vy = mc.player.getVelocity().y;
+        double vy = mc.player.getDeltaMovement().y;
 
         if (y >= autoClimbTargetY) {
-            mc.player.setPitch(-35.0f);
+            mc.player.setXRot(-35.0f);
             autoLog("CLIMB", autoSite.center, "climb done y=" + String.format("%.1f", y));
             if (autoSoloMode && !autoWalkReapproach) {
                 beginSoloCruise("climb done");
@@ -12438,39 +12437,39 @@ public class SpawnerDetector extends Module {
                 "[SpawnerDetector/auto] CLIMB site={},{},{} x={} z={} y={} vy={} gliding={}",
                 autoSite.center.getX(), autoSite.center.getY(), autoSite.center.getZ(),
                 String.format("%.1f", mc.player.getX()), String.format("%.1f", mc.player.getZ()),
-                String.format("%.1f", y), String.format("%.2f", vy), mc.player.isGliding());
+                String.format("%.1f", y), String.format("%.2f", vy), mc.player.isFallFlying());
         }
     }
 
     private int surfaceWaterY(int x, int z) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
-        int topY = mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z) - 1;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        int topY = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
         cursor.set(x, topY, z);
-        return mc.world.getFluidState(cursor).isIn(FluidTags.WATER) ? topY : Integer.MIN_VALUE;
+        return mc.level.getFluidState(cursor).is(FluidTags.WATER) ? topY : Integer.MIN_VALUE;
     }
 
     private BlockPos findObsidianPlatformTarget(BlockPos feet, int w, Set<BlockPos> exclude) {
-        float yaw = mc.player.getYaw();
+        float yaw = mc.player.getYRot();
         double lookX = -Math.sin(Math.toRadians(yaw));
         double lookZ = Math.cos(Math.toRadians(yaw));
 
         int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
         BlockPos best = null;
         double bestDot = -Double.MAX_VALUE;
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
         for (int[] d : dirs) {
             BlockPos p = new BlockPos(feet.getX() + d[0], w, feet.getZ() + d[1]);
             if (exclude.contains(p)) continue;
 
-            BlockState state = mc.world.getBlockState(p);
-            boolean waterOrAir = state.getFluidState().isIn(FluidTags.WATER) || state.isAir();
+            BlockState state = mc.level.getBlockState(p);
+            boolean waterOrAir = state.getFluidState().is(FluidTags.WATER) || state.isAir();
             if (!waterOrAir) continue;
 
             cursor.set(p.getX(), p.getY() + 1, p.getZ());
-            if (!mc.world.getBlockState(cursor).isAir()) continue;
+            if (!mc.level.getBlockState(cursor).isAir()) continue;
             cursor.set(p.getX(), p.getY() + 2, p.getZ());
-            if (!mc.world.getBlockState(cursor).isAir()) continue;
+            if (!mc.level.getBlockState(cursor).isAir()) continue;
 
             double dot = d[0] * lookX + d[1] * lookZ;
             if (dot > bestDot) {
@@ -12491,12 +12490,12 @@ public class SpawnerDetector extends Module {
 
         int target = -1;
         for (int i = 0; i < 9; i++) {
-            if (mc.player.getInventory().getStack(i).isEmpty()) { target = i; break; }
+            if (mc.player.getInventory().getItem(i).isEmpty()) { target = i; break; }
         }
         if (target < 0) {
             for (int i = 0; i < 9; i++) {
-                ItemStack s = mc.player.getInventory().getStack(i);
-                if (!s.isIn(ItemTags.PICKAXES) && s.getItem() != Items.FIREWORK_ROCKET) {
+                ItemStack s = mc.player.getInventory().getItem(i);
+                if (!s.is(ItemTags.PICKAXES) && s.getItem() != Items.FIREWORK_ROCKET) {
                     target = i;
                     break;
                 }
@@ -12542,7 +12541,7 @@ public class SpawnerDetector extends Module {
             }
             ((PlayerInventoryAccessor) mc.player.getInventory()).setSelectedSlot(slot);
 
-            BlockPos feet = mc.player.getBlockPos();
+            BlockPos feet = mc.player.blockPosition();
             int w = surfaceWaterY(feet.getX(), feet.getZ());
             if (w == Integer.MIN_VALUE) {
                 releaseAllAutoKeys();
@@ -12564,10 +12563,10 @@ public class SpawnerDetector extends Module {
         }
 
         if (autoObsidianPhase == 1) {
-            Vec3d center = Vec3d.ofCenter(autoObsidianTarget);
+            Vec3 center = Vec3.atCenterOf(autoObsidianTarget);
             if (alignedTowards(center)) {
                 PlacementUtils.grimPlace(new BlockHitResult(center, Direction.UP, autoObsidianTarget, false));
-                mc.player.swingHand(Hand.MAIN_HAND);
+                mc.player.swing(InteractionHand.MAIN_HAND);
                 autoObsidianWaitTicks = 0;
                 autoObsidianPhase = 2;
             }
@@ -12575,7 +12574,7 @@ public class SpawnerDetector extends Module {
         }
 
         if (autoObsidianPhase == 2) {
-            if (mc.world.getBlockState(autoObsidianTarget).isOf(Blocks.OBSIDIAN)) {
+            if (mc.level.getBlockState(autoObsidianTarget).is(Blocks.OBSIDIAN)) {
                 autoLog("OBSIDIAN_PLATFORM", autoSite.center, "placed " + autoObsidianTarget.getX() + ","
                     + autoObsidianTarget.getY() + "," + autoObsidianTarget.getZ());
                 autoObsidianClimbStartMs = System.currentTimeMillis();
@@ -12603,13 +12602,13 @@ public class SpawnerDetector extends Module {
             BlockPos target = autoObsidianTarget;
             float yaw = (float) Math.toDegrees(Math.atan2(
                 -((target.getX() + 0.5) - mc.player.getX()), (target.getZ() + 0.5) - mc.player.getZ()));
-            mc.player.setYaw(yaw);
-            Utils.setPressed(mc.options.forwardKey, true);
-            Utils.setPressed(mc.options.jumpKey, true);
+            mc.player.setYRot(yaw);
+            Utils.setPressed(mc.options.keyUp, true);
+            Utils.setPressed(mc.options.keyJump, true);
 
-            boolean onTarget = mc.player.isOnGround()
-                && mc.player.getBlockPos().getY() == target.getY() + 1
-                && !mc.player.isTouchingWater();
+            boolean onTarget = mc.player.onGround()
+                && mc.player.blockPosition().getY() == target.getY() + 1
+                && !mc.player.isInWater();
 
             if (onTarget) {
                 releaseAllAutoKeys();
@@ -12633,17 +12632,17 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean isClearTakeoffGround(int x, int z, int groundY) {
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 int nx = x + dx, nz = z + dz;
-                if (!mc.world.getChunkManager().isChunkLoaded(nx >> 4, nz >> 4)) return false;
-                int ng = mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING, nx, nz) - 1;
+                if (!mc.level.getChunkSource().hasChunk(nx >> 4, nz >> 4)) return false;
+                int ng = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, nx, nz) - 1;
                 ng = descendPastFloatingBlocks(autoSite != null ? autoSite.center : null, nx, nz, ng, groundY - 1, false, cursor) + 1;
                 if (ng > groundY + 1) return false;
                 for (int dy = 1; dy <= 8; dy++) {
                     cursor.set(nx, groundY + dy, nz);
-                    if (!isOpenState(mc.world.getBlockState(cursor), cursor)) return false;
+                    if (!isOpenState(mc.level.getBlockState(cursor), cursor)) return false;
                 }
             }
         }
@@ -12652,9 +12651,9 @@ public class SpawnerDetector extends Module {
 
     private List<BlockPos> findAscendTakeoffPoints(int cx, int cz, int radius) {
         List<BlockPos> candidates = new ArrayList<>();
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int radiusSq = radius * radius;
-        int maxTakeoffY = Math.min(mc.player.getBlockPos().getY() + 80, mc.world.getTopYInclusive() - 32);
+        int maxTakeoffY = Math.min(mc.player.blockPosition().getY() + 80, mc.level.getMaxY() - 32);
 
         for (int dx = -radius; dx <= radius; dx++) {
             for (int dz = -radius; dz <= radius; dz++) {
@@ -12665,18 +12664,18 @@ public class SpawnerDetector extends Module {
                 int groundY = topY;
 
                 cursor.set(x, groundY - 1, z);
-                BlockState belowState = mc.world.getBlockState(cursor);
-                if (belowState.getCollisionShape(mc.world, cursor).isEmpty()) continue;
+                BlockState belowState = mc.level.getBlockState(cursor);
+                if (belowState.getCollisionShape(mc.level, cursor).isEmpty()) continue;
                 if (!belowState.getFluidState().isEmpty()) continue;
 
                 cursor.set(x, groundY, z);
-                if (mc.world.getFluidState(cursor).isIn(FluidTags.WATER)) continue;
+                if (mc.level.getFluidState(cursor).is(FluidTags.WATER)) continue;
 
                 boolean open = true;
                 for (int dy = 0; dy < 12 && open; dy++) {
                     cursor.set(x, groundY + dy, z);
-                    BlockState state = mc.world.getBlockState(cursor);
-                    if (!isOpenState(state, cursor) || state.isIn(BlockTags.CLIMBABLE)) open = false;
+                    BlockState state = mc.level.getBlockState(cursor);
+                    if (!isOpenState(state, cursor) || state.is(BlockTags.CLIMBABLE)) open = false;
                 }
                 if (open && isClearTakeoffGround(x, z, groundY)) {
                     BlockPos candidate = new BlockPos(x, groundY, z);
@@ -12685,7 +12684,7 @@ public class SpawnerDetector extends Module {
             }
         }
 
-        candidates.sort(Comparator.comparingDouble(p -> p.getSquaredDistance(mc.player.getBlockPos())));
+        candidates.sort(Comparator.comparingDouble(p -> p.distSqr(mc.player.blockPosition())));
         List<BlockPos> points = new ArrayList<>();
         for (BlockPos p : candidates) {
             if (points.size() >= 12) break;
@@ -12712,7 +12711,7 @@ public class SpawnerDetector extends Module {
     private void tickAscend() {
         if (isShipwreck() && autoShipwreckRun != null && autoShipwreckRun.returning()) {
             if (resumeShipwreckAtSurface()) return;
-            if (mc.player.isTouchingWater()) {
+            if (mc.player.isInWater()) {
                 enterState(AutoState.SWIM_UP, "shipwreck return to surface");
                 return;
             }
@@ -12748,8 +12747,8 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        if ((autoAreaLoaderWasOn || autoSoloMode) && mc.player.isTouchingWater() && !mc.player.isSubmergedInWater() && isClearSkyHere()
-            && !autoAscendFailedPoints.contains(mc.player.getBlockPos()) && autoAscendSurfacedCount < 2
+        if ((autoAreaLoaderWasOn || autoSoloMode) && mc.player.isInWater() && !mc.player.isUnderWater() && isClearSkyHere()
+            && !autoAscendFailedPoints.contains(mc.player.blockPosition()) && autoAscendSurfacedCount < 2
             && !waterTakeoffColumnFailed(mc.player.getBlockX(), mc.player.getBlockZ())) {
             autoAscendSurfacedCount++;
             BaritoneAPI.getSettings().allowPlace.value = autoSavedAllowPlace;
@@ -12783,7 +12782,7 @@ public class SpawnerDetector extends Module {
                 double dxz = Math.hypot((p.getX() + 0.5) - mc.player.getX(), (p.getZ() + 0.5) - mc.player.getZ());
                 double dy = Math.abs(mc.player.getY() - p.getY());
                 if (dxz <= 1.0 && dy <= 1.0) {
-                    arrived = mc.player.isOnGround() && !mc.player.isClimbing() && isTrueSkyHere();
+                    arrived = mc.player.onGround() && !mc.player.onClimbable() && isTrueSkyHere();
                     arrivedAt = p;
                     break;
                 }
@@ -12791,7 +12790,7 @@ public class SpawnerDetector extends Module {
         } else {
             double dxz = Math.hypot((autoColumn.x() + 0.5) - mc.player.getX(), (autoColumn.z() + 0.5) - mc.player.getZ());
             double dy = Math.abs(mc.player.getY() - autoColumn.exitY());
-            arrived = dxz <= 1.0 && dy <= 1.0 && mc.player.isOnGround() && isTrueSkyHere();
+            arrived = dxz <= 1.0 && dy <= 1.0 && mc.player.onGround() && isTrueSkyHere();
             arrivedAt = new BlockPos(autoColumn.x(), autoColumn.exitY(), autoColumn.z());
         }
 
@@ -12800,7 +12799,7 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        if (arrived && !autoAscendFailedPoints.contains(mc.player.getBlockPos())) {
+        if (arrived && !autoAscendFailedPoints.contains(mc.player.blockPosition())) {
             BaritoneAPI.getSettings().allowPlace.value = autoSavedAllowPlace;
             autoLog("ASCEND", autoSite.center, "reached " + arrivedAt.getX() + "," + arrivedAt.getY() + "," + arrivedAt.getZ());
 
@@ -12828,9 +12827,9 @@ public class SpawnerDetector extends Module {
 
         IBaritone bt = primaryBaritone();
         boolean pathing = bt != null && bt.getPathingBehavior().isPathing();
-        boolean grounded = mc.player.isOnGround() || mc.player.isTouchingWater() || mc.player.isClimbing();
+        boolean grounded = mc.player.onGround() || mc.player.isInWater() || mc.player.onClimbable();
         boolean baritoneGaveUp = bt == null || (!bt.getCustomGoalProcess().isActive() && bt.getPathingBehavior().getInProgress().isEmpty());
-        if (!pathing && baritoneGaveUp && mc.player.isTouchingWater()) {
+        if (!pathing && baritoneGaveUp && mc.player.isInWater()) {
             if (bt != null) bt.getPathingBehavior().cancelEverything();
             releaseAllAutoKeys();
             autoLog("ASCEND", autoSite.center, "baritone stuck, self ascend");
@@ -12841,7 +12840,7 @@ public class SpawnerDetector extends Module {
             autoBaritoneRetries++;
             if (bt != null) bt.getCustomGoalProcess().setGoalAndPath(buildAscendGoal());
         }
-        BlockPos stuckFeet = mc.player.getBlockPos();
+        BlockPos stuckFeet = mc.player.blockPosition();
         if (autoAscendStuckPos != null
             && Math.abs(stuckFeet.getX() - autoAscendStuckPos.getX()) <= 2
             && Math.abs(stuckFeet.getY() - autoAscendStuckPos.getY()) <= 2
@@ -12870,7 +12869,7 @@ public class SpawnerDetector extends Module {
                 return;
             }
             if (!isShipwreck()) {
-            if (mc.player.getBlockPos().getY() <= autoSite.room.cy() + 4 && autoAscendRadius < 96) {
+            if (mc.player.blockPosition().getY() <= autoSite.room.cy() + 4 && autoAscendRadius < 96) {
                 ascendRetryBiggerRadius();
                 autoLog("ASCEND", autoSite.center, "baritone no progress at room level, wider takeoff search");
                 return;
@@ -12923,7 +12922,7 @@ public class SpawnerDetector extends Module {
             IBaritone bt = primaryBaritone();
             if (bt != null) bt.getPathingBehavior().cancelEverything();
             resetSelfAscendState(false);
-            autoSelfAscendBestY = mc.player.getBlockPos().getY();
+            autoSelfAscendBestY = mc.player.blockPosition().getY();
             autoSelfAscendBestYTick = stateTicks;
             autoSelfAscendLastY = mc.player.getY();
             autoSelfAscendProgressTick = stateTicks;
@@ -12936,9 +12935,9 @@ public class SpawnerDetector extends Module {
             }
         }
 
-        if (isTrueSkyHere() && !autoAscendFailedPoints.contains(mc.player.getBlockPos())
+        if (isTrueSkyHere() && !autoAscendFailedPoints.contains(mc.player.blockPosition())
             && !waterTakeoffColumnFailed(mc.player.getBlockX(), mc.player.getBlockZ())) {
-            if (climbable || mc.player.isTouchingWater() || mc.world.getFluidState(mc.player.getBlockPos()).isIn(FluidTags.WATER)) {
+            if (climbable || mc.player.isInWater() || mc.level.getFluidState(mc.player.blockPosition()).is(FluidTags.WATER)) {
                 releaseAllAutoKeys();
                 autoLog("SELF_ASCEND", autoSite.center, "self ascend sky");
                 autoAscendArrivedAt = null;
@@ -12957,7 +12956,7 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        BlockPos feet = mc.player.getBlockPos();
+        BlockPos feet = mc.player.blockPosition();
         if (feet.getY() >= autoSelfAscendBestY + 1) {
             autoSelfAscendBestY = feet.getY();
             autoSelfAscendBestYTick = stateTicks;
@@ -12972,7 +12971,7 @@ public class SpawnerDetector extends Module {
                 autoLog("SELF_ASCEND", autoSite.center, "self ascend pillar stuck");
                 if (!autoColumn.water() && autoAscendRadius >= 96) {
                     resetSelfAscendState(true);
-                    autoAscendFailedPoints.retainAll(Set.of(mc.player.getBlockPos()));
+                    autoAscendFailedPoints.retainAll(Set.of(mc.player.blockPosition()));
                     autoAscendRadius = 16;
                     autoAscendTargets = List.of();
                     autoTakeoffSpot = null;
@@ -12989,10 +12988,10 @@ public class SpawnerDetector extends Module {
         if (stateTicks % 40 == 0) {
             autoLog("SELF_ASCEND", autoSite.center, String.format("pos=%.1f,%.1f,%.1f dir=%s water=%b ground=%b",
                 mc.player.getX(), mc.player.getY(), mc.player.getZ(), selfAscendDirName(autoSelfAscendDirIndex),
-                mc.player.isTouchingWater(), mc.player.isOnGround()));
+                mc.player.isInWater(), mc.player.onGround()));
         }
 
-        if ((mc.player.isSubmergedInWater() || mc.player.isTouchingWater()) && !mc.player.isOnGround()
+        if ((mc.player.isUnderWater() || mc.player.isInWater()) && !mc.player.onGround()
             && tickSelfAscendWater()) {
             return;
         }
@@ -13001,17 +13000,17 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean tickSelfAscendWater() {
-        Utils.setPressed(mc.options.forwardKey, false);
-        Utils.setPressed(mc.options.sprintKey, false);
-        Utils.setPressed(mc.options.sneakKey, false);
-        Utils.setPressed(mc.options.jumpKey, true);
+        Utils.setPressed(mc.options.keyUp, false);
+        Utils.setPressed(mc.options.keySprint, false);
+        Utils.setPressed(mc.options.keyShift, false);
+        Utils.setPressed(mc.options.keyJump, true);
         double y = mc.player.getY();
         if (y > autoSelfAscendLastY + 0.02) {
             autoSelfAscendLastY = y;
             autoSelfAscendProgressTick = stateTicks;
         }
         if (stateTicks - autoSelfAscendProgressTick < 10) return true;
-        BlockPos target = firstSelfAscendVerticalBreak(mc.player.getBlockPos());
+        BlockPos target = firstSelfAscendVerticalBreak(mc.player.blockPosition());
         if (target == null) return false;
         if (!setSelfAscendBreakTarget(target)) {
             failSelfAscendDirection("water break failed");
@@ -13031,10 +13030,10 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        BlockPos feet = mc.player.getBlockPos();
+        BlockPos feet = mc.player.blockPosition();
         int[] dir = SELF_ASCEND_DIRS[autoSelfAscendDirIndex];
         BlockPos step = new BlockPos(feet.getX() + dir[0], feet.getY(), feet.getZ() + dir[1]);
-        BlockState stepState = mc.world.getBlockState(step);
+        BlockState stepState = mc.level.getBlockState(step);
         boolean stepOpen = isOpenState(stepState, step) && stepState.getFluidState().isEmpty();
 
         if (autoSelfAscendStepTarget != null && feet.getX() == autoSelfAscendStepTarget.getX()
@@ -13046,7 +13045,7 @@ public class SpawnerDetector extends Module {
         }
 
         if (stepOpen) {
-            BlockPos belowStep = step.down();
+            BlockPos belowStep = step.below();
             if (selfAscendSolidStep(belowStep)) {
                 autoSelfAscendStepFrom = feet;
                 autoSelfAscendStepTarget = null;
@@ -13087,23 +13086,23 @@ public class SpawnerDetector extends Module {
     private void walkSelfAscendTo(BlockPos target, boolean jump) {
         double dx = (target.getX() + 0.5) - mc.player.getX();
         double dz = (target.getZ() + 0.5) - mc.player.getZ();
-        mc.player.setYaw((float) Math.toDegrees(Math.atan2(-dx, dz)));
-        Utils.setPressed(mc.options.forwardKey, true);
-        Utils.setPressed(mc.options.sprintKey, false);
-        Utils.setPressed(mc.options.sneakKey, false);
-        Utils.setPressed(mc.options.jumpKey, jump);
+        mc.player.setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
+        Utils.setPressed(mc.options.keyUp, true);
+        Utils.setPressed(mc.options.keySprint, false);
+        Utils.setPressed(mc.options.keyShift, false);
+        Utils.setPressed(mc.options.keyJump, jump);
     }
 
     private void tickSelfAscendPillar() {
-        BlockPos feet = mc.player.getBlockPos();
-        BlockPos breakPos = feet.up(2);
-        BlockState breakState = mc.world.getBlockState(breakPos);
+        BlockPos feet = mc.player.blockPosition();
+        BlockPos breakPos = feet.above(2);
+        BlockState breakState = mc.level.getBlockState(breakPos);
         if (!isOpenState(breakState, breakPos) && breakState.getFluidState().isEmpty()) {
             if (!setSelfAscendBreakTarget(breakPos)) {
                 releaseAllAutoKeys();
                 if (!autoColumn.water() && autoAscendRadius >= 96) {
                     resetSelfAscendState(true);
-                    autoAscendFailedPoints.retainAll(Set.of(mc.player.getBlockPos()));
+                    autoAscendFailedPoints.retainAll(Set.of(mc.player.blockPosition()));
                     autoAscendRadius = 16;
                     autoAscendTargets = List.of();
                     autoTakeoffSpot = null;
@@ -13122,22 +13121,22 @@ public class SpawnerDetector extends Module {
 
         autoSelfAscendBreakPos = null;
         autoSelfAscendBreakLabel = null;
-        Utils.setPressed(mc.options.forwardKey, false);
-        Utils.setPressed(mc.options.sprintKey, false);
-        Utils.setPressed(mc.options.sneakKey, false);
-        Utils.setPressed(mc.options.jumpKey, true);
-        mc.player.setPitch(90.0f);
+        Utils.setPressed(mc.options.keyUp, false);
+        Utils.setPressed(mc.options.keySprint, false);
+        Utils.setPressed(mc.options.keyShift, false);
+        Utils.setPressed(mc.options.keyJump, true);
+        mc.player.setXRot(90.0f);
 
-        if (!mc.player.isOnGround() && mc.player.getVelocity().y <= 0.05) {
-            BlockPos placePos = mc.player.getBlockPos().down();
-            BlockState placeState = mc.world.getBlockState(placePos);
+        if (!mc.player.onGround() && mc.player.getDeltaMovement().y <= 0.05) {
+            BlockPos placePos = mc.player.blockPosition().below();
+            BlockState placeState = mc.level.getBlockState(placePos);
             if (isOpenState(placeState, placePos)
-                && (placeState.getFluidState().isEmpty() || placeState.getFluidState().isIn(FluidTags.WATER))) {
+                && (placeState.getFluidState().isEmpty() || placeState.getFluidState().is(FluidTags.WATER))) {
                 if (ensureObsidianInHotbar() < 0) {
                     releaseAllAutoKeys();
                     if (!autoColumn.water() && autoAscendRadius >= 96) {
                         resetSelfAscendState(true);
-                        autoAscendFailedPoints.retainAll(Set.of(mc.player.getBlockPos()));
+                        autoAscendFailedPoints.retainAll(Set.of(mc.player.blockPosition()));
                         autoAscendRadius = 16;
                         autoAscendTargets = List.of();
                         autoTakeoffSpot = null;
@@ -13170,7 +13169,7 @@ public class SpawnerDetector extends Module {
             new BlockPos(f.getX() + dir[0], f.getY() + 2, f.getZ() + dir[1])
         };
         for (BlockPos pos : checks) {
-            BlockState state = mc.world.getBlockState(pos);
+            BlockState state = mc.level.getBlockState(pos);
             if (isOpenState(state, pos)) continue;
             if (!selfAscendCanBreak(pos, state)) return pos;
             return pos;
@@ -13213,12 +13212,12 @@ public class SpawnerDetector extends Module {
             failSelfAscendDirection("place support lost");
             return true;
         }
-        BlockPos supportPos = pos.offset(side.getOpposite());
-        Vec3d lookTarget = Vec3d.ofCenter(supportPos).add(side.getOffsetX() * 0.5, side.getOffsetY() * 0.5, side.getOffsetZ() * 0.5);
+        BlockPos supportPos = pos.relative(side.getOpposite());
+        Vec3 lookTarget = Vec3.atCenterOf(supportPos).add(side.getStepX() * 0.5, side.getStepY() * 0.5, side.getStepZ() * 0.5);
         BlockHitResult hit = new BlockHitResult(lookTarget, side, supportPos, false);
         releaseAllAutoKeys();
         if (!interactWhenAligned(lookTarget, hit)) return true;
-        mc.player.swingHand(Hand.MAIN_HAND);
+        mc.player.swing(InteractionHand.MAIN_HAND);
         autoSelfAscendPlaceAttempts++;
         autoSelfAscendPlaceTick = stateTicks;
         autoLog("SELF_ASCEND", autoSite.center, String.format("self ascend placed %s at %d,%d,%d",
@@ -13234,30 +13233,30 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean selfAscendCanPlaceStep(BlockPos pos) {
-        BlockState state = mc.world.getBlockState(pos);
+        BlockState state = mc.level.getBlockState(pos);
         if (!isOpenState(state, pos)
-            || (!state.getFluidState().isEmpty() && !(autoSelfAscendPillarMode && state.getFluidState().isIn(FluidTags.WATER)))) return false;
-        if (isLavaNearShaft(pos, pos.up())) return false;
+            || (!state.getFluidState().isEmpty() && !(autoSelfAscendPillarMode && state.getFluidState().is(FluidTags.WATER)))) return false;
+        if (isLavaNearShaft(pos, pos.above())) return false;
         return selfAscendPlaceSide(pos) != null;
     }
 
     private Direction selfAscendPlaceSide(BlockPos pos) {
         Direction[] sides = {Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
         for (Direction side : sides) {
-            BlockPos supportPos = pos.offset(side.getOpposite());
-            BlockState support = mc.world.getBlockState(supportPos);
+            BlockPos supportPos = pos.relative(side.getOpposite());
+            BlockState support = mc.level.getBlockState(supportPos);
             if (!isOpenState(support, supportPos) && support.getFluidState().isEmpty()) return side;
         }
         return null;
     }
 
     private boolean selfAscendSolidStep(BlockPos pos) {
-        BlockState state = mc.world.getBlockState(pos);
+        BlockState state = mc.level.getBlockState(pos);
         return !isOpenState(state, pos) && state.getFluidState().isEmpty();
     }
 
     private boolean setSelfAscendBreakTarget(BlockPos pos) {
-        BlockState state = mc.world.getBlockState(pos);
+        BlockState state = mc.level.getBlockState(pos);
         if (isOpenState(state, pos)) {
             if (pos.equals(autoSelfAscendBreakPos)) logSelfAscendBroken();
             autoSelfAscendBreakPos = null;
@@ -13269,7 +13268,7 @@ public class SpawnerDetector extends Module {
         if (count > 16) return false;
         if (!pos.equals(autoSelfAscendBreakPos)) {
             autoSelfAscendBreakPos = pos;
-            autoSelfAscendBreakLabel = Registries.BLOCK.getId(state.getBlock()).getPath();
+            autoSelfAscendBreakLabel = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
         }
         releaseAllAutoKeys();
         return true;
@@ -13285,33 +13284,33 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean selfAscendBreakable(BlockPos pos) {
-        BlockState state = mc.world.getBlockState(pos);
+        BlockState state = mc.level.getBlockState(pos);
         return !isOpenState(state, pos) && selfAscendCanBreak(pos, state);
     }
 
     private boolean selfAscendCanBreak(BlockPos pos, BlockState state) {
         if (state.getBlock() == Blocks.SPAWNER || isContainerPresent(pos)) return false;
-        if (isLava(state) || isLavaNearShaft(pos, pos.up())) return false;
+        if (isLava(state) || isLavaNearShaft(pos, pos.above())) return false;
         return true;
     }
 
     private int surfaceTopY(int x, int z) {
-        int top = mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z);
-        int ceiling = mc.world.getTopYInclusive() - 32;
+        int top = mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+        int ceiling = mc.level.getMaxY() - 32;
         if (top <= ceiling) return top;
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int y = ceiling;
-        while (y > mc.world.getBottomY()) {
+        while (y > mc.level.getMinY()) {
             cursor.set(x, y, z);
-            BlockState state = mc.world.getBlockState(cursor);
-            if (!state.getFluidState().isEmpty() || !state.getCollisionShape(mc.world, cursor).isEmpty()) break;
+            BlockState state = mc.level.getBlockState(cursor);
+            if (!state.getFluidState().isEmpty() || !state.getCollisionShape(mc.level, cursor).isEmpty()) break;
             y--;
         }
         return y + 1;
     }
 
     private boolean isTrueSkyHere() {
-        BlockPos feet = mc.player.getBlockPos();
+        BlockPos feet = mc.player.blockPosition();
         return surfaceTopY(feet.getX(), feet.getZ()) <= feet.getY() + 1;
     }
 
@@ -13379,7 +13378,7 @@ public class SpawnerDetector extends Module {
 
     private int[] scoreSelfAscendDirection(int dirIndex) {
         int[] dir = SELF_ASCEND_DIRS[dirIndex];
-        BlockPos feet = mc.player.getBlockPos();
+        BlockPos feet = mc.player.blockPosition();
         int forbidden = 0;
         int wall = 99;
         int liquid = 0;
@@ -13388,28 +13387,28 @@ public class SpawnerDetector extends Module {
             BlockPos stair = new BlockPos(feet.getX() + dir[0] * step, feet.getY(), feet.getZ() + dir[1] * step);
             BlockPos[] checks = {
                 stair,
-                stair.up(),
-                stair.up(2)
+                stair.above(),
+                stair.above(2)
             };
             for (BlockPos pos : checks) {
-                BlockState state = mc.world.getBlockState(pos);
+                BlockState state = mc.level.getBlockState(pos);
                 if (!state.getFluidState().isEmpty()) {
                     liquid++;
                     forbidden = 1;
                 }
-                if (state.getFluidState().isIn(FluidTags.LAVA)) forbidden = 1;
+                if (state.getFluidState().is(FluidTags.LAVA)) forbidden = 1;
             }
-            BlockState stairState = mc.world.getBlockState(stair);
+            BlockState stairState = mc.level.getBlockState(stair);
             if (!isOpenState(stairState, stair)) {
                 wall = step;
                 if (!selfAscendCanBreak(stair, stairState)) forbidden = 1;
                 BlockPos[] cuts = {
-                    feet.up(2),
-                    stair.up(),
-                    stair.up(2)
+                    feet.above(2),
+                    stair.above(),
+                    stair.above(2)
                 };
                 for (BlockPos pos : cuts) {
-                    BlockState state = mc.world.getBlockState(pos);
+                    BlockState state = mc.level.getBlockState(pos);
                     if (!isOpenState(state, pos)) {
                         blocks++;
                         if (!selfAscendCanBreak(pos, state)) forbidden = 1;
@@ -13434,8 +13433,8 @@ public class SpawnerDetector extends Module {
         if (isShipwreck() && autoShipwreckRun != null && autoShipwreckRun.returning()) {
             return resumeShipwreckAtSurface();
         }
-        BlockPos feet = mc.player.getBlockPos();
-        if (autoAscendFailedPoints.contains(feet) || !mc.player.isOnGround() || mc.player.isTouchingWater() || mc.player.isClimbing()
+        BlockPos feet = mc.player.blockPosition();
+        if (autoAscendFailedPoints.contains(feet) || !mc.player.onGround() || mc.player.isInWater() || mc.player.onClimbable()
             || !isTrueSkyHere() || !isClearSkyHere() || !isClearTakeoffGround(feet.getX(), feet.getZ(), feet.getY())) return false;
         IBaritone bt = primaryBaritone();
         if (bt != null) bt.getPathingBehavior().cancelEverything();
@@ -13456,8 +13455,8 @@ public class SpawnerDetector extends Module {
         int cx = mc.player.getBlockX(), cz = mc.player.getBlockZ();
         BlockPos best = null;
         double bestDistSq = Double.MAX_VALUE;
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
-        int maxTakeoffY = Math.min(mc.player.getBlockPos().getY() + 80, mc.world.getTopYInclusive() - 32);
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        int maxTakeoffY = Math.min(mc.player.blockPosition().getY() + 80, mc.level.getMaxY() - 32);
 
         for (int dx = -16; dx <= 16; dx++) {
             for (int dz = -16; dz <= 16; dz++) {
@@ -13472,8 +13471,8 @@ public class SpawnerDetector extends Module {
                 boolean open = true;
                 for (int dy = 0; dy < 12 && open; dy++) {
                     cursor.set(x, groundY + dy, z);
-                    BlockState state = mc.world.getBlockState(cursor);
-                    if (!isOpenState(state, cursor) || state.isIn(BlockTags.CLIMBABLE)) open = false;
+                    BlockState state = mc.level.getBlockState(cursor);
+                    if (!isOpenState(state, cursor) || state.is(BlockTags.CLIMBABLE)) open = false;
                 }
                 if (!open) continue;
                 if (!isClearTakeoffGround(x, z, groundY)) continue;
@@ -13531,8 +13530,8 @@ public class SpawnerDetector extends Module {
         if (autoTakeoffSpot == null) return;
 
         double dist = Math.hypot((autoTakeoffSpot.getX() + 0.5) - mc.player.getX(), (autoTakeoffSpot.getZ() + 0.5) - mc.player.getZ());
-        if (dist <= 1.0 && Math.abs(mc.player.getY() - autoTakeoffSpot.getY()) <= 1.5 && mc.player.isOnGround()
-            && !autoAscendFailedPoints.contains(autoTakeoffSpot) && !autoAscendFailedPoints.contains(mc.player.getBlockPos())) {
+        if (dist <= 1.0 && Math.abs(mc.player.getY() - autoTakeoffSpot.getY()) <= 1.5 && mc.player.onGround()
+            && !autoAscendFailedPoints.contains(autoTakeoffSpot) && !autoAscendFailedPoints.contains(mc.player.blockPosition())) {
             IBaritone bt = primaryBaritone();
             if (bt != null) bt.getPathingBehavior().cancelEverything();
             autoAscendArrivedAt = autoTakeoffSpot;
@@ -13552,13 +13551,13 @@ public class SpawnerDetector extends Module {
 
         int target = -1;
         for (int i = 0; i < 9; i++) {
-            if (mc.player.getInventory().getStack(i).isEmpty()) { target = i; break; }
+            if (mc.player.getInventory().getItem(i).isEmpty()) { target = i; break; }
         }
         if (target < 0) {
             for (int i = 0; i < 9; i++) {
-                ItemStack s = mc.player.getInventory().getStack(i);
-                if (!s.isIn(ItemTags.PICKAXES) && !s.isIn(ItemTags.SWORDS)
-                    && s.get(DataComponentTypes.FOOD) == null) {
+                ItemStack s = mc.player.getInventory().getItem(i);
+                if (!s.is(ItemTags.PICKAXES) && !s.is(ItemTags.SWORDS)
+                    && s.get(DataComponents.FOOD) == null) {
                     target = i;
                     break;
                 }
@@ -13571,15 +13570,15 @@ public class SpawnerDetector extends Module {
     }
 
     private void tickTakeoff() {
-        boolean takeoffPending = !takeoff.isActive() && autoTakeoffOutcome == 0 && mc.player.isOnGround();
+        boolean takeoffPending = !takeoff.isActive() && autoTakeoffOutcome == 0 && mc.player.onGround();
         if (takeoffPending) {
-            DamageSource recentSource = mc.player.getRecentDamageSource();
-            Entity attacker = recentSource != null ? recentSource.getAttacker() : null;
+            DamageSource recentSource = mc.player.getLastDamageSource();
+            Entity attacker = recentSource != null ? recentSource.getEntity() : null;
             boolean fighting = autoLastHitMs != 0 && (System.currentTimeMillis() - autoLastHitMs) < 3000L
-                && (attacker instanceof AbstractSkeletonEntity || attacker instanceof WitchEntity) && attacker.isAlive();
+                && (attacker instanceof AbstractSkeleton || attacker instanceof Witch) && attacker.isAlive();
 
             if (fighting) {
-                double dist = Math.sqrt(attacker.squaredDistanceTo(mc.player));
+                double dist = Math.sqrt(attacker.distanceToSqr(mc.player));
                 if (attacker != autoShaftChaseTarget) {
                     cancelShaftChaseBaritone();
                     autoShaftChaseTarget = attacker;
@@ -13593,7 +13592,7 @@ public class SpawnerDetector extends Module {
                     autoShaftChaseStuckTicks++;
                 }
 
-                BlockPos targetPos = attacker.getBlockPos();
+                BlockPos targetPos = attacker.blockPosition();
                 if (!autoShaftChaseBaritoneActive && autoShaftChaseStuckTicks >= 40) {
                     IBaritone bt = primaryBaritone();
                     if (bt != null) bt.getCustomGoalProcess().setGoalAndPath(new GoalNear(targetPos, 2));
@@ -13603,7 +13602,7 @@ public class SpawnerDetector extends Module {
                 }
 
                 if (autoShaftChaseBaritoneActive) {
-                    if (autoShaftChaseBaritoneGoalPos == null || targetPos.getSquaredDistance(autoShaftChaseBaritoneGoalPos) > 4.0) {
+                    if (autoShaftChaseBaritoneGoalPos == null || targetPos.distSqr(autoShaftChaseBaritoneGoalPos) > 4.0) {
                         IBaritone bt = primaryBaritone();
                         if (bt != null) bt.getCustomGoalProcess().setGoalAndPath(new GoalNear(targetPos, 2));
                         autoShaftChaseBaritoneGoalPos = targetPos;
@@ -13629,7 +13628,7 @@ public class SpawnerDetector extends Module {
         stateTicks++;
 
         if (stateTicks == 1) {
-            autoTakeoffYaw = mc.player.getYaw();
+            autoTakeoffYaw = mc.player.getYRot();
             int slot = ensureRocketInHotbar();
             if (slot < 0) {
                 if (autoSoloMode) {
@@ -13662,8 +13661,8 @@ public class SpawnerDetector extends Module {
             });
         }
 
-        mc.player.setYaw(autoTakeoffYaw);
-        mc.player.setPitch(-90.0f);
+        mc.player.setYRot(autoTakeoffYaw);
+        mc.player.setXRot(-90.0f);
 
         if (stateTicks > 40 * 20) {
             if (takeoff.isActive()) takeoff.cancel();
@@ -13684,8 +13683,8 @@ public class SpawnerDetector extends Module {
     }
 
     private void takeoffFailedRetryOrAscend(String reason) {
-        autoAscendFailedPoints.add(mc.player.getBlockPos());
-        if (mc.player.isClimbing()) autoTakeoffRetries = 3;
+        autoAscendFailedPoints.add(mc.player.blockPosition());
+        if (mc.player.onClimbable()) autoTakeoffRetries = 3;
         autoTakeoffRetries++;
         if (autoTakeoffRetries <= 1) {
             autoLog("TAKEOFF", autoSite.center, "retry " + autoTakeoffRetries + " reason=" + reason);
@@ -13704,14 +13703,14 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean isClearSkyHere() {
-        BlockPos feet = mc.player.getBlockPos();
-        BlockPos.Mutable cursor = new BlockPos.Mutable();
+        BlockPos feet = mc.player.blockPosition();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
-                if (!mc.world.getChunkManager().isChunkLoaded((feet.getX() + dx) >> 4, (feet.getZ() + dz) >> 4)) return false;
+                if (!mc.level.getChunkSource().hasChunk((feet.getX() + dx) >> 4, (feet.getZ() + dz) >> 4)) return false;
                 for (int dy = 2; dy <= 8; dy++) {
                     cursor.set(feet.getX() + dx, feet.getY() + dy, feet.getZ() + dz);
-                    if (!isOpenState(mc.world.getBlockState(cursor), cursor)) return false;
+                    if (!isOpenState(mc.level.getBlockState(cursor), cursor)) return false;
                 }
             }
         }
@@ -13751,7 +13750,7 @@ public class SpawnerDetector extends Module {
         completeRunBeforeSoloCruise();
         Site target = findSoloMemoryTarget();
         if (target == null) {
-            autoLog("SOLO", autoSite != null ? autoSite.center : mc.player.getBlockPos(), "no targets, staying with flight-module None behavior");
+            autoLog("SOLO", autoSite != null ? autoSite.center : mc.player.blockPosition(), "no targets, staying with flight-module None behavior");
             autoRunAbandoned = true;
             enterState(AutoState.RESUME, "solo no targets");
             return;
@@ -13764,7 +13763,7 @@ public class SpawnerDetector extends Module {
         if (autoSoloTarget == null || !soloMemoryCandidate(autoSoloTarget)) {
             Site target = findSoloMemoryTarget();
             if (target == null) {
-                autoLog("SOLO", autoSite != null ? autoSite.center : mc.player.getBlockPos(), "no targets, staying with flight-module None behavior");
+                autoLog("SOLO", autoSite != null ? autoSite.center : mc.player.blockPosition(), "no targets, staying with flight-module None behavior");
                 autoRunAbandoned = true;
                 enterState(AutoState.RESUME, "solo no targets");
                 return;
@@ -13778,9 +13777,9 @@ public class SpawnerDetector extends Module {
                 target.center.getX(), target.center.getY(), target.center.getZ(), soloMemoryTargetCount()));
         }
 
-        if (!mc.player.isGliding()) {
+        if (!mc.player.isFallFlying()) {
             releaseAllAutoKeys();
-            if (mc.player.isTouchingWater()) {
+            if (mc.player.isInWater()) {
                 autoWaterJumpAttempts = 0;
                 autoWaterJumpVertical = false;
                 enterState(AutoState.WATER_JUMP, "solo cruise lost glide in water");
@@ -13809,7 +13808,7 @@ public class SpawnerDetector extends Module {
                 target.center.getX(), target.center.getY(), target.center.getZ(), soloMemoryTargetCount(), dist, autoSoloCruiseAltitude));
         }
 
-        if (mc.world.getChunkManager().isChunkLoaded(target.center.getX() >> 4, target.center.getZ() >> 4)) {
+        if (mc.level.getChunkSource().hasChunk(target.center.getX() >> 4, target.center.getZ() >> 4)) {
             autoLog("SOLO", target.center, String.format("target loaded, requalifying %d,%d,%d",
                 target.center.getX(), target.center.getY(), target.center.getZ()));
             QualResult qr = evaluateQualification(target);
@@ -13848,7 +13847,7 @@ public class SpawnerDetector extends Module {
             return;
         }
 
-        Vec3d vel = mc.player.getVelocity();
+        Vec3 vel = mc.player.getDeltaMovement();
         double speedH = Math.hypot(vel.x, vel.z);
         double y = mc.player.getY();
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
@@ -13888,7 +13887,7 @@ public class SpawnerDetector extends Module {
     }
 
     private void tickResume() {
-        if (isShipwreck() && mc.player.isTouchingWater()) {
+        if (isShipwreck() && mc.player.isInWater()) {
             if (autoShipwreckRun == null) {
                 autoShipwreckRun = new ShipwreckRun(System.currentTimeMillis());
                 autoShipwreckRun.depart(System.currentTimeMillis());
@@ -13912,7 +13911,7 @@ public class SpawnerDetector extends Module {
 
         if (stateTicks == 1 && autoAreaLoaderWasOn && !isClearSkyHere()) {
             releaseAllAutoKeys();
-            if (mc.player.isGliding() && autoResumeClimbTries < 3) {
+            if (mc.player.isFallFlying() && autoResumeClimbTries < 3) {
                 autoResumeClimbTries++;
                 autoClimbTargetY = mc.player.getY() + climbHeight.get();
                 enterState(AutoState.CLIMB, "not clear here, climbing before AreaLoader");
@@ -13927,11 +13926,11 @@ public class SpawnerDetector extends Module {
                 Module fm = selectedFlightModule();
                 if (fm != null && !fm.isActive()) {
                     if (autoTrailYawSaved && fm instanceof TrailFollower) {
-                        mc.player.setYaw(autoTrailYaw);
-                        mc.player.setPitch(0.0f);
+                        mc.player.setYRot(autoTrailYaw);
+                        mc.player.setXRot(0.0f);
                         autoLog("RESUME", autoSite.center, "yaw restored for TrailFollower");
                     } else if (autoWaypointYawSaved && fm instanceof WaypointFollower) {
-                        mc.player.setYaw(autoWaypointYaw);
+                        mc.player.setYRot(autoWaypointYaw);
                         autoLog("RESUME", autoSite.center, "yaw restored for WaypointFollower=" + autoWaypointYaw);
                     }
                     fm.toggle();
@@ -13959,8 +13958,8 @@ public class SpawnerDetector extends Module {
             }
             Module fm = selectedFlightModule();
             if (autoTrailYawSaved && fm instanceof TrailFollower && fm.isActive()) {
-                mc.player.setYaw(autoTrailYaw);
-                mc.player.setPitch(0.0f);
+                mc.player.setYRot(autoTrailYaw);
+                mc.player.setXRot(0.0f);
             }
         }
 
@@ -14009,11 +14008,11 @@ public class SpawnerDetector extends Module {
         if (!"dig block timeout".equals(reason) && !autoSite.center.equals(autoWatchdogAbandonedSite)) markVisited(autoSite.center, "aborted:" + reason);
         autoRunAbandoned = true;
 
-        boolean gliding = mc.player.isGliding();
-        int feetY = mc.player.getBlockPos().getY();
+        boolean gliding = mc.player.isFallFlying();
+        int feetY = mc.player.blockPosition().getY();
 
-        if (!gliding && (mc.player.isTouchingWater() || autoColumn.water())) {
-            if (mc.player.isSubmergedInWater() || feetY < autoColumn.exitY() - 1) {
+        if (!gliding && (mc.player.isInWater() || autoColumn.water())) {
+            if (mc.player.isUnderWater() || feetY < autoColumn.exitY() - 1) {
                 autoAscendFromAbort = true;
                 enterAscendOrSwimUp("from ABORT (" + reason + ")");
             } else {
@@ -14048,7 +14047,7 @@ public class SpawnerDetector extends Module {
                 enterState(AutoState.RESUME, "staying on foot");
             } else {
                 boolean blocked = autoColumn.skyBlocked()
-                    || hasBlockAbove(mc.player.getBlockPos().getX(), feetY, mc.player.getBlockPos().getZ(), SKY_CHECK_HEIGHT);
+                    || hasBlockAbove(mc.player.blockPosition().getX(), feetY, mc.player.blockPosition().getZ(), SKY_CHECK_HEIGHT);
                 if (blocked) enterState(AutoState.TAKEOFF_SPOT, "from ABORT (" + reason + ")");
                 else {
                     autoAscendArrivedAt = null;
@@ -14107,7 +14106,7 @@ public class SpawnerDetector extends Module {
             autoFailRecoveries++;
             autoRunAbandoned = true;
             autoLog("FAILED", autoSite.center, "FAILED recovering, climbing out before handing over (try " + autoFailRecoveries + ")");
-            if (mc.player.isGliding()) {
+            if (mc.player.isFallFlying()) {
                 autoClimbTargetY = mc.player.getY() + climbHeight.get();
                 enterState(AutoState.CLIMB, "after failure");
             } else {
@@ -14207,7 +14206,7 @@ public class SpawnerDetector extends Module {
         }
 
         Site(ShipwreckSite shipwreck, BlockPos chest) {
-            this.center = chest.toImmutable();
+            this.center = chest.immutable();
             this.shipwreck = shipwreck;
             this.pot = false;
             this.room = null;

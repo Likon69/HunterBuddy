@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public final class HunterAtlasStatus {
     private static final int PUBLISH_TICKS = 20;
@@ -80,9 +80,9 @@ public final class HunterAtlasStatus {
     }
 
     private void publishEnd(HunterAtlas map) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
-        map.closedEnd(route.trailObservation().nativeEndConfirmed(), HunterCell.key(client.player.getChunkPos().x, client.player.getChunkPos().z));
+        map.closedEnd(route.trailObservation().nativeEndConfirmed(), HunterCell.key(client.player.chunkPosition().x, client.player.chunkPosition().z));
     }
 
     private HunterAtlasData.Fates fates(HunterGrid grid, HunterDimension dimension) {

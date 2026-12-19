@@ -1,7 +1,7 @@
 package com.hunterbuddy.modules.mine;
 
 import java.util.function.Predicate;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public interface MiningSource {
     boolean ready();

@@ -1,15 +1,14 @@
 package com.hunterbuddy.modules.stash;
 
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.decoration.ItemFrameEntity;
-import net.minecraft.util.math.ChunkPos;
-
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.level.ChunkPos;
 
 public final class PendingEntities {
     private static final int PEARL_WAIT_TICKS = 40;
@@ -46,19 +45,19 @@ public final class PendingEntities {
         waiting.add(new Waiting(pearl.getId(), tick, pearl.getX(), pearl.getY(), pearl.getZ(), Kind.PEARL));
     }
 
-    public void queueFrame(ItemFrameEntity frame) {
+    public void queueFrame(ItemFrame frame) {
         if (isWaiting(frame.getId())) return;
         waiting.add(new Waiting(frame.getId(), tick, frame.getX(), frame.getY(), frame.getZ(), Kind.FRAME));
     }
 
-    public List<Detection> advance(ClientWorld world) {
+    public List<Detection> advance(ClientLevel world) {
         tick++;
         List<Waiting> resolvedPearls = new ArrayList<>();
-        List<ItemFrameEntity> resolvedFrames = new ArrayList<>();
+        List<ItemFrame> resolvedFrames = new ArrayList<>();
         Iterator<Waiting> iterator = waiting.iterator();
         while (iterator.hasNext()) {
             Waiting item = iterator.next();
-            Entity entity = world.getEntityById(item.id());
+            Entity entity = world.getEntity(item.id());
             if (entity == null || entity.isRemoved()) {
                 iterator.remove();
             } else if (resolve(item, entity, resolvedPearls, resolvedFrames)) {
@@ -72,9 +71,9 @@ public final class PendingEntities {
         return waiting.stream().anyMatch(item -> item.id() == id);
     }
 
-    private boolean resolve(Waiting item, Entity entity, List<Waiting> pearls, List<ItemFrameEntity> frameList) {
+    private boolean resolve(Waiting item, Entity entity, List<Waiting> pearls, List<ItemFrame> frameList) {
         if (item.kind() == Kind.PEARL) return resolvePearl(item, entity, pearls);
-        return resolveFrame(item, (ItemFrameEntity) entity, frameList);
+        return resolveFrame(item, (ItemFrame) entity, frameList);
     }
 
     private boolean resolvePearl(Waiting item, Entity pearl, List<Waiting> pearls) {
@@ -89,26 +88,26 @@ public final class PendingEntities {
         return true;
     }
 
-    private boolean resolveFrame(Waiting item, ItemFrameEntity frame, List<ItemFrameEntity> frameList) {
-        if (!frame.getHeldItemStack().isEmpty()) {
+    private boolean resolveFrame(Waiting item, ItemFrame frame, List<ItemFrame> frameList) {
+        if (!frame.getItem().isEmpty()) {
             frameList.add(frame);
             return true;
         }
         return tick - item.queuedAt() > FRAME_WAIT_TICKS;
     }
 
-    private List<Detection> countDetections(ClientWorld world, List<Waiting> pearls, List<ItemFrameEntity> frameList) {
+    private List<Detection> countDetections(ClientLevel world, List<Waiting> pearls, List<ItemFrame> frameList) {
         List<Detection> detections = new ArrayList<>();
         for (Waiting pearl : pearls) {
-            Entity entity = world.getEntityById(pearl.id());
-            ChunkPos chunk = entity.getChunkPos();
+            Entity entity = world.getEntity(pearl.id());
+            ChunkPos chunk = entity.chunkPosition();
             detections.add(new Detection(
                 StashType.ENDER_PEARL, chunk, EntityCensus.settledPearlsInChunk(world, chunk, settledPearls)));
         }
-        for (ItemFrameEntity frame : frameList) {
+        for (ItemFrame frame : frameList) {
             StashType type = frames.classify(frame);
             if (type == null) continue;
-            ChunkPos chunk = frame.getChunkPos();
+            ChunkPos chunk = frame.chunkPosition();
             int count = EntityCensus.framesInChunk(world, chunk, other -> frames.classify(other) == type);
             detections.add(new Detection(type, chunk, count));
         }

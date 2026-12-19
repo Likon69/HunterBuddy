@@ -6,7 +6,7 @@ import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.result.NodeResult;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class MineSiteScope extends Decorator {
     private final MineSiteContext mine;
@@ -43,7 +43,7 @@ public final class MineSiteScope extends Decorator {
         mine.outputs().inventory().observePlayer();
         if (mine.facts() == null || mine.facts().pending() == null) return;
         mine.facts().noteReceiptVersion(mine.outputs().inventory().playerVersion() - 1);
-        BlockPos point = BlockPos.fromLong(mine.facts().pending());
+        BlockPos point = BlockPos.of(mine.facts().pending());
         if (!mine.facts().broken() && mine.world().loaded(point) && mine.world().cleared(point) && !mine.outputs().mining().confirmed(point)) {
             mine.work().removeBlock(point);
             mine.closeBlock(ctx, "resumed empty mining cell skipped without a server receipt at " + point.toShortString());

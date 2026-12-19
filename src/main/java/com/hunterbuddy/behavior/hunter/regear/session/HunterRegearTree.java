@@ -46,7 +46,8 @@ import com.hunterbuddy.behavior.resource.Resource;
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
 import com.hunterbuddy.behavior.trees.inventory.EquipmentTree;
 import java.util.Set;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.guard;
 
 public final class HunterRegearTree {
@@ -135,7 +136,7 @@ public final class HunterRegearTree {
         return new Deferred("open-service-in-box", () -> {
             BlockPos chest = route.regear().service().pos();
             return new Timeout(route.settings().integer("regear-seconds") * 20, new Sequence("break-above-walk-and-open-service-chest",
-                openDelay(route), HunterBoxTree.breakAbove(route, chest.up()), HunterBoxTree.walkTo(route, chest.west()), openServiceChest(route)));
+                openDelay(route), HunterBoxTree.breakAbove(route, chest.above()), HunterBoxTree.walkTo(route, chest.west()), openServiceChest(route)));
         });
     }
 

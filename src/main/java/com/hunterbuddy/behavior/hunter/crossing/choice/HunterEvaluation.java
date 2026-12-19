@@ -20,11 +20,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 
 public final class HunterEvaluation {
-    private final MinecraftClient client;
+    private final Minecraft client;
     private final HunterSettings settings;
     private final Consumer<String> log;
     private final Consumer<String> announce;
@@ -39,7 +39,7 @@ public final class HunterEvaluation {
     private String latest = "OBSERVE: waiting for topology";
     private List<HunterRadiusEstimate.Estimate> radiusEstimates = List.of();
 
-    public HunterEvaluation(MinecraftClient client, HunterSettings settings, Consumer<String> log, Consumer<String> announce,
+    public HunterEvaluation(Minecraft client, HunterSettings settings, Consumer<String> log, Consumer<String> announce,
                             HunterWorldSession world, HunterRegionMemory regions) {
         this.client = client;
         this.settings = settings;
@@ -75,8 +75,8 @@ public final class HunterEvaluation {
                 route == null ? null : route.ownPortals().userPortals()).refresh(grid);
             Set<String> selected = new LinkedHashSet<>(grid.changedNodes());
             if (entry.getKey() == world.dimension()) {
-                int x = client.player.getChunkPos().x;
-                int z = client.player.getChunkPos().z;
+                int x = client.player.chunkPosition().x;
+                int z = client.player.chunkPosition().z;
                 grid.nodeIndex().query(x - 16, z - 16, x + 16, z + 16).stream()
                     .sorted(java.util.Comparator.comparingLong(node -> node.evaluation().evaluatedAt())).forEach(node -> selected.add(node.id()));
             }

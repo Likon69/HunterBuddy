@@ -12,10 +12,10 @@ import com.hunterbuddy.behavior.core.runtime.TargetPoint;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import net.minecraft.block.Blocks;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 public final class HunterPortalPlatformTakeoff {
     static final int PLATFORM_REACH = 6;
@@ -39,7 +39,7 @@ public final class HunterPortalPlatformTakeoff {
         BlockPos feet = plan.world().feet();
         boolean inPortal = inPortal(feet);
         Optional<BlockPos> support = platforms.nearest(dimension.get(), feet, PLATFORM_REACH);
-        BlockPos candidate = support.map(BlockPos::up).orElse(null);
+        BlockPos candidate = support.map(BlockPos::above).orElse(null);
         String access = candidate == null || !inPortal ? null : HunterPlatformAccess.refusal(terrain(), feet, candidate);
         boolean launchFromPlatform = candidate != null && launchFrom(sensors, candidate).isPresent();
         HunterPortalTakeoff.Verdict verdict = HunterPortalTakeoff.verdict(inPortal, false, support.isPresent(), access == null, launchFromPlatform);
@@ -57,12 +57,12 @@ public final class HunterPortalPlatformTakeoff {
     }
 
     static Optional<BlockPos> launchCellOf(Optional<BlockPos> support, java.util.function.Function<BlockPos, Optional<Float>> launch) {
-        return support.map(BlockPos::up).filter(cell -> launch.apply(cell).isPresent());
+        return support.map(BlockPos::above).filter(cell -> launch.apply(cell).isPresent());
     }
 
     public Optional<BlockPos> launchCell() {
         if (!plan.world().available()) return Optional.empty();
-        float yaw = plan.world().client().player.getYaw();
+        float yaw = plan.world().client().player.getYRot();
         return launchCellOf(platforms.nearest(dimension.get(), plan.world().feet(), PLATFORM_REACH), cell -> launchFrom(yaw, cell));
     }
 
@@ -89,7 +89,7 @@ public final class HunterPortalPlatformTakeoff {
     public boolean standingOnLaunchCell() {
         if (!plan.world().available()) return false;
         BlockPos feet = plan.world().feet();
-        return platforms.nearest(dimension.get(), feet, PLATFORM_REACH).map(BlockPos::up).filter(feet::equals).isPresent() && launchCell().isPresent();
+        return platforms.nearest(dimension.get(), feet, PLATFORM_REACH).map(BlockPos::above).filter(feet::equals).isPresent() && launchCell().isPresent();
     }
 
     public String handoffFacts(Sensors sensors) {
@@ -98,7 +98,7 @@ public final class HunterPortalPlatformTakeoff {
         Optional<BlockPos> support = platforms.nearest(dimension.get(), feet, PLATFORM_REACH);
         return " onGround=" + sensors.onGround() + " inPortal=" + inPortal(feet) + " ownPortalPlatform=" + support.isPresent()
             + " launchYawHere=" + yawText(launchFrom(sensors, feet))
-            + " launchYawPlatform=" + (support.isEmpty() ? "none" : yawText(launchFrom(sensors, support.get().up())))
+            + " launchYawPlatform=" + (support.isEmpty() ? "none" : yawText(launchFrom(sensors, support.get().above())))
             + " freeAbove=" + HunterCavity.freeAbove(plan.world(), feet, HunterCavity.MAX_HEIGHT) + " freeBelow=" + free(feet, -1)
             + " openSkyDistance=" + HunterCavity.openSkyDistance(plan.world(), feet);
     }
@@ -115,25 +115,25 @@ public final class HunterPortalPlatformTakeoff {
         var world = plan.world();
         return new HunterPlatformAccess.Terrain() {
             @Override public boolean passable(BlockPos cell) {
-                return world.inBounds(cell) && world.loaded(cell) && world.state(cell).getCollisionShape(world.client().world, cell).isEmpty()
+                return world.inBounds(cell) && world.loaded(cell) && world.state(cell).getCollisionShape(world.client().level, cell).isEmpty()
                     && world.state(cell).getFluidState().isEmpty();
             }
             @Override public boolean solid(BlockPos cell) {
-                return world.inBounds(cell) && world.loaded(cell) && world.state(cell).isSolidBlock(world.client().world, cell) && world.state(cell).getFluidState().isEmpty();
+                return world.inBounds(cell) && world.loaded(cell) && world.state(cell).isRedstoneConductor(world.client().level, cell) && world.state(cell).getFluidState().isEmpty();
             }
-            @Override public boolean portal(BlockPos cell) { return world.state(cell).isOf(Blocks.NETHER_PORTAL); }
+            @Override public boolean portal(BlockPos cell) { return world.state(cell).is(Blocks.NETHER_PORTAL); }
             @Override public boolean harmful(BlockPos cell) {
                 var state = world.state(cell);
-                return state.getFluidState().isIn(FluidTags.LAVA) || state.isOf(Blocks.FIRE) || state.isOf(Blocks.SOUL_FIRE) || state.isOf(Blocks.MAGMA_BLOCK)
-                    || state.isOf(Blocks.CACTUS) || state.isOf(Blocks.CAMPFIRE) || state.isOf(Blocks.SOUL_CAMPFIRE) || state.isOf(Blocks.SWEET_BERRY_BUSH)
-                    || state.isOf(Blocks.WITHER_ROSE);
+                return state.getFluidState().is(FluidTags.LAVA) || state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE) || state.is(Blocks.MAGMA_BLOCK)
+                    || state.is(Blocks.CACTUS) || state.is(Blocks.CAMPFIRE) || state.is(Blocks.SOUL_CAMPFIRE) || state.is(Blocks.SWEET_BERRY_BUSH)
+                    || state.is(Blocks.WITHER_ROSE);
             }
         };
     }
 
     public boolean inPortal(BlockPos feet) {
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
-            if (plan.world().state(feet.add(dx, 0, dz)).isOf(Blocks.NETHER_PORTAL) || plan.world().state(feet.add(dx, 1, dz)).isOf(Blocks.NETHER_PORTAL)) return true;
+            if (plan.world().state(feet.offset(dx, 0, dz)).is(Blocks.NETHER_PORTAL) || plan.world().state(feet.offset(dx, 1, dz)).is(Blocks.NETHER_PORTAL)) return true;
         }
         return false;
     }
@@ -141,16 +141,16 @@ public final class HunterPortalPlatformTakeoff {
     private Optional<Float> launchFrom(Sensors sensors, BlockPos cell) { return launchFrom(sensors.yaw(), cell); }
 
     private Optional<Float> launchFrom(float lookYaw, BlockPos cell) {
-        Vec3d at = new Vec3d(cell.getX() + 0.5, cell.getY(), cell.getZ() + 0.5);
+        Vec3 at = new Vec3(cell.getX() + 0.5, cell.getY(), cell.getZ() + 0.5);
         return FlightTerrain.launchYaw(at, plan.world(), plan.course().destination(), lookYaw).map(yaw -> yaw);
     }
 
     private int free(BlockPos feet, int direction) {
         int count = 0;
         for (int i = 1; i <= 8; i++) {
-            BlockPos cell = feet.up(direction * i);
+            BlockPos cell = feet.above(direction * i);
             if (!plan.world().inBounds(cell) || !plan.world().loaded(cell)
-                || !plan.world().state(cell).getCollisionShape(plan.world().client().world, cell).isEmpty()) break;
+                || !plan.world().state(cell).getCollisionShape(plan.world().client().level, cell).isEmpty()) break;
             count++;
         }
         return count;

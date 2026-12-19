@@ -6,8 +6,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
-import net.minecraft.client.gl.RenderPipelines;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
 
 public final class HunterAtlasTerrainTexture implements AutoCloseable {
     private static final long REBUILD_NANOS = 2_000_000_000L;
@@ -26,11 +26,11 @@ public final class HunterAtlasTerrainTexture implements AutoCloseable {
 
     record Layer(Object owner, long revision, HunterTerrainTileBuilder.Source source) {}
 
-    public void draw(DrawContext context, HunterAtlasCanvas.View view, HunterAtlasTerrain terrain) {
+    public void draw(GuiGraphics context, HunterAtlasCanvas.View view, HunterAtlasTerrain terrain) {
         draw(context, view, new Layer(terrain, terrain.revision(), HunterTerrainTileBuilder.terrain(terrain.tiles())));
     }
 
-    public void drawOverlays(DrawContext context, HunterAtlasCanvas.View view, HunterAtlasOverlayLayers layers) {
+    public void drawOverlays(GuiGraphics context, HunterAtlasCanvas.View view, HunterAtlasOverlayLayers layers) {
         if (overlays.isEmpty()) {
             overlays = new ArrayList<>();
             for (int index = 0; index < HunterAtlasOverlayLayers.Layer.values().length; index++) overlays.add(new HunterAtlasTerrainTexture(true));
@@ -41,7 +41,7 @@ public final class HunterAtlasTerrainTexture implements AutoCloseable {
         }
     }
 
-    private void draw(DrawContext context, HunterAtlasCanvas.View view, Layer layer) {
+    private void draw(GuiGraphics context, HunterAtlasCanvas.View view, Layer layer) {
         adopt();
         int level = HunterTerrainTileGrid.levelFor(view.scale());
         double reachX = view.screen().maxX() - view.screen().minX(), reachZ = view.screen().maxZ() - view.screen().minZ();
@@ -91,7 +91,7 @@ public final class HunterAtlasTerrainTexture implements AutoCloseable {
             builder.release(next.key());
         }
     }
-    private void drawNeighbour(DrawContext context, HunterAtlasCanvas.View view, HunterTerrainTileGrid.Key key) {
+    private void drawNeighbour(GuiGraphics context, HunterAtlasCanvas.View view, HunterTerrainTileGrid.Key key) {
         HunterTerrainTileCache.Tile parent = cache.peek(key.parent());
         if (parent != null && parent.blank()) return;
         if (parent != null) {
@@ -107,23 +107,23 @@ public final class HunterAtlasTerrainTexture implements AutoCloseable {
         }
     }
 
-    private void drawTile(DrawContext context, HunterAtlasCanvas.View view, HunterTerrainTileGrid.Key key, HunterTerrainTileCache.Tile tile, int u, int v, int regionWidth, int regionHeight) {
-        var matrices = context.getMatrices();
+    private void drawTile(GuiGraphics context, HunterAtlasCanvas.View view, HunterTerrainTileGrid.Key key, HunterTerrainTileCache.Tile tile, int u, int v, int regionWidth, int regionHeight) {
+        var matrices = context.pose();
         matrices.pushMatrix();
         try {
             place(matrices, view, key);
-            context.drawTexture(RenderPipelines.GUI_TEXTURED, tile.id(), 0, 0, (float) u, (float) v, HunterTerrainTileGrid.TEXELS, HunterTerrainTileGrid.TEXELS,
+            context.blit(RenderPipelines.GUI_TEXTURED, tile.id(), 0, 0, (float) u, (float) v, HunterTerrainTileGrid.TEXELS, HunterTerrainTileGrid.TEXELS,
                 regionWidth, regionHeight, HunterTerrainTileGrid.TEXELS, HunterTerrainTileGrid.TEXELS);
         } finally { matrices.popMatrix(); }
     }
 
-    private void drawChild(DrawContext context, HunterAtlasCanvas.View view, HunterTerrainTileGrid.Key key, HunterTerrainTileGrid.Key child, HunterTerrainTileCache.Tile tile, int half) {
-        var matrices = context.getMatrices();
+    private void drawChild(GuiGraphics context, HunterAtlasCanvas.View view, HunterTerrainTileGrid.Key key, HunterTerrainTileGrid.Key child, HunterTerrainTileCache.Tile tile, int half) {
+        var matrices = context.pose();
         matrices.pushMatrix();
         try {
             place(matrices, view, key);
             int x = (child.x() - key.x() * 2) * half, z = (child.z() - key.z() * 2) * half;
-            context.drawTexture(RenderPipelines.GUI_TEXTURED, tile.id(), x, z, 0f, 0f, half, half, HunterTerrainTileGrid.TEXELS, HunterTerrainTileGrid.TEXELS,
+            context.blit(RenderPipelines.GUI_TEXTURED, tile.id(), x, z, 0f, 0f, half, half, HunterTerrainTileGrid.TEXELS, HunterTerrainTileGrid.TEXELS,
                 HunterTerrainTileGrid.TEXELS, HunterTerrainTileGrid.TEXELS);
         } finally { matrices.popMatrix(); }
     }

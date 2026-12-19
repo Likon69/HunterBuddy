@@ -9,10 +9,9 @@ import com.hunterbuddy.behavior.farmer.logistics.ShulkerCycleFacts;
 import com.hunterbuddy.behavior.farmer.logistics.TransferFacts;
 import com.hunterbuddy.behavior.farmer.logistics.TransferPurposes;
 import java.util.List;
-import net.minecraft.block.ChestBlock;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.ChestBlock;
 import com.hunterbuddy.behavior.mc.inventory.InventoryBridge;
 import com.hunterbuddy.behavior.mc.inventory.InventoryTransaction;
 import com.hunterbuddy.behavior.farmer.logistics.LogisticsInventory;
@@ -101,7 +100,7 @@ public final class BaseTransferReceipt {
     }
 
     private static int count(List<ItemStack> stacks, ItemStack expected) {
-        return stacks.stream().filter(stack -> ItemStack.areItemsAndComponentsEqual(stack, expected))
+        return stacks.stream().filter(stack -> ItemStack.isSameItemSameComponents(stack, expected))
             .mapToInt(ItemStack::getCount).sum();
     }
 
@@ -139,7 +138,7 @@ public final class BaseTransferReceipt {
             ItemStack cargo = LogisticsInventory.decode(visit.facts().cargo(), 1, visit.logistics().world()).getFirst();
             int remaining = count(LogisticsInventory.player(visit.logistics().world()), cargo);
             boolean partial = visit.facts().cargoRole().equals(LogisticsRoles.MISCELLANEOUS_CONTENTS);
-            if (!ItemStack.areItemsAndComponentsEqual(expected, cargo)
+            if (!ItemStack.isSameItemSameComponents(expected, cargo)
                 || remaining < visit.facts().cargoBaseline() || !partial && remaining != visit.facts().cargoBaseline()) {
                 throw new OperationFailure(FailureCode.MISSION_STOP, "cargo receipt cannot be reconciled with the actual chest");
             }

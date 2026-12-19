@@ -8,7 +8,7 @@ import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.mc.inventory.ShulkerSignature;
 import java.util.List;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 
 public final class ReconcileLogisticsTransfer extends Node {
     private final LogisticsContext logistics;

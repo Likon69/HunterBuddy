@@ -5,10 +5,10 @@ import com.hunterbuddy.util.QuietClicks;
 import com.hunterbuddy.util.Rockets;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket;
-import net.minecraft.util.Hand;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Items;
 
 final class FireworkUse {
     private static final int FAILED = -1;
@@ -20,10 +20,10 @@ final class FireworkUse {
     private FireworkUse() {
     }
 
-    static int use(MinecraftClient mc, boolean elytraRequired) {
-        if (mc.player == null || mc.interactionManager == null) return FAILED;
+    static int use(Minecraft mc, boolean elytraRequired) {
+        if (mc.player == null || mc.gameMode == null) return FAILED;
         int elytraSlot = NO_ELYTRA;
-        if (elytraRequired && !mc.player.getInventory().getStack(CHEST_ARMOR_SLOT).isOf(Items.ELYTRA)) {
+        if (elytraRequired && !mc.player.getInventory().getItem(CHEST_ARMOR_SLOT).is(Items.ELYTRA)) {
             elytraSlot = equipElytra(mc);
             if (elytraSlot == NO_ELYTRA) return FAILED;
         }
@@ -31,17 +31,17 @@ final class FireworkUse {
         return elytraSlot == NO_ELYTRA ? NO_SWAP : elytraSlot;
     }
 
-    private static int equipElytra(MinecraftClient mc) {
+    private static int equipElytra(Minecraft mc) {
         FindItemResult elytra = InvUtils.findInHotbar(Items.ELYTRA);
         if (!elytra.found()) return NO_ELYTRA;
         InvUtils.swap(elytra.slot(), true);
-        mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+        mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
         InvUtils.swapBack();
-        mc.player.networkHandler.sendPacket(new ClientCommandC2SPacket(mc.player, ClientCommandC2SPacket.Mode.START_FALL_FLYING));
+        mc.player.connection.send(new ServerboundPlayerCommandPacket(mc.player, ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
         return elytra.slot();
     }
 
-    private static boolean useRocket(MinecraftClient mc) {
+    private static boolean useRocket(Minecraft mc) {
         FindItemResult rocket = InvUtils.findInHotbar(Rockets::isPlain);
         if (rocket.found()) {
             useHotbarRocket(mc, rocket);
@@ -50,17 +50,17 @@ final class FireworkUse {
         return useStoredRocket(mc);
     }
 
-    private static void useHotbarRocket(MinecraftClient mc, FindItemResult rocket) {
+    private static void useHotbarRocket(Minecraft mc, FindItemResult rocket) {
         if (rocket.isOffhand()) {
-            interact(mc, Hand.OFF_HAND);
+            interact(mc, InteractionHand.OFF_HAND);
             return;
         }
         InvUtils.swap(rocket.slot(), true);
-        interact(mc, Hand.MAIN_HAND);
+        interact(mc, InteractionHand.MAIN_HAND);
         InvUtils.swapBack();
     }
 
-    private static boolean useStoredRocket(MinecraftClient mc) {
+    private static boolean useStoredRocket(Minecraft mc) {
         PlayerInventoryAccessor accessor = (PlayerInventoryAccessor) mc.player.getInventory();
         for (int slot = FIRST_STORAGE_SLOT; slot < accessor.getMain().size(); slot++) {
             if (!Rockets.isPlain(accessor.getMain().get(slot))) continue;
@@ -71,14 +71,14 @@ final class FireworkUse {
         return false;
     }
 
-    private static void fireThroughSelectedSlot(MinecraftClient mc, int from, int selected) {
+    private static void fireThroughSelectedSlot(Minecraft mc, int from, int selected) {
         InvUtils.move().from(from).to(selected);
-        interact(mc, Hand.MAIN_HAND);
+        interact(mc, InteractionHand.MAIN_HAND);
         InvUtils.move().from(selected).to(from);
     }
 
-    private static void interact(MinecraftClient mc, Hand hand) {
-        mc.interactionManager.interactItem(mc.player, hand);
-        mc.player.swingHand(hand);
+    private static void interact(Minecraft mc, InteractionHand hand) {
+        mc.gameMode.useItem(mc.player, hand);
+        mc.player.swing(hand);
     }
 }

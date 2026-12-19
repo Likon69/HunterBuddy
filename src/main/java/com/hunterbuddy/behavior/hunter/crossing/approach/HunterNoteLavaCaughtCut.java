@@ -6,7 +6,7 @@ import com.hunterbuddy.behavior.core.runtime.Action;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
-import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.world.entity.EquipmentSlot;
 
 public final class HunterNoteLavaCaughtCut extends Action {
     private final HunterRoute route;
@@ -26,6 +26,6 @@ public final class HunterNoteLavaCaughtCut extends Action {
     }
 
     private boolean chestplateConfirmed() {
-        return route.outputs().inventory().confirmedChest(route.world().client().player.getEquippedStack(EquipmentSlot.CHEST)) && !route.world().elytraEquipped();
+        return route.outputs().inventory().confirmedChest(route.world().client().player.getItemBySlot(EquipmentSlot.CHEST)) && !route.world().elytraEquipped();
     }
 }

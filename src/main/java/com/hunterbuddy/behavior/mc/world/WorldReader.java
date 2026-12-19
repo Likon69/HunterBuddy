@@ -26,17 +26,17 @@ import java.util.function.Predicate;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.movement.elytrafly.ElytraFly;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.FluidBlock;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.WorldSavePath;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.Heightmap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.Vec3;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneSnapshot;
 import com.hunterbuddy.behavior.mc.runtime.WorldIdentity;
 
@@ -45,14 +45,14 @@ public final class WorldReader {
         TrailFollower.class, AreaLoader.class, RocketFly.class, Pitch40.class, Pitch40Classic.class, ElytraRecast.class,
         ElytraBounce.class, ElytraSwap.class, AutoPortal.class, GrimScaffold.class, GrimAirPlace.class, PearlButler.class, ShulkerSorter.class,
         ExperienceTraderModule.class, ExperienceTraderStarterModule.class, ElytraFly.class);
-    private final MinecraftClient client;
+    private final Minecraft client;
 
-    public WorldReader(MinecraftClient client) {
+    public WorldReader(Minecraft client) {
         this.client = Objects.requireNonNull(client);
     }
 
     public boolean available() {
-        return client.world != null && client.player != null && client.interactionManager != null;
+        return client.level != null && client.player != null && client.gameMode != null;
     }
 
     public WorldIdentity identity() {
@@ -61,8 +61,8 @@ public final class WorldReader {
 
     public String storageKey() {
         if (!available()) throw new IllegalStateException("Minecraft world is unavailable");
-        String server = client.getCurrentServerEntry() != null ? client.getCurrentServerEntry().address
-            : client.getServer() != null ? "sp:" + client.getServer().getSavePath(WorldSavePath.ROOT).toAbsolutePath().normalize() : null;
+        String server = client.getCurrentServer() != null ? client.getCurrentServer().ip
+            : client.getSingleplayerServer() != null ? "sp:" + client.getSingleplayerServer().getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize() : null;
         if (server == null) throw new IllegalStateException("server identity is unavailable");
         return server + "/" + identity().dimensionKey();
     }
@@ -71,79 +71,79 @@ public final class WorldReader {
         if (!available() || !client.player.isAlive()) return false;
         BlockPos feet = feet();
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
-            if (!client.world.getChunkManager().isChunkLoaded((feet.getX() >> 4) + dx, (feet.getZ() >> 4) + dz)) return false;
+            if (!client.level.getChunkSource().hasChunk((feet.getX() >> 4) + dx, (feet.getZ() >> 4) + dz)) return false;
         }
         return true;
     }
 
     public boolean elytraEquipped() {
-        return available() && LivingEntity.canGlideWith(client.player.getEquippedStack(EquipmentSlot.CHEST), EquipmentSlot.CHEST);
+        return available() && LivingEntity.canGlideUsing(client.player.getItemBySlot(EquipmentSlot.CHEST), EquipmentSlot.CHEST);
     }
 
-    public MinecraftClient client() {
+    public Minecraft client() {
         return client;
     }
 
     public BlockPos feet() {
         if (!available()) throw new IllegalStateException("Minecraft world is unavailable");
-        return client.player.getBlockPos();
+        return client.player.blockPosition();
     }
 
     public boolean loaded(BlockPos pos) {
-        return available() && client.world.getChunkManager().isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4);
+        return available() && client.level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4);
     }
 
     public boolean inBounds(BlockPos pos) {
-        return available() && pos.getY() >= client.world.getBottomY() && pos.getY() <= client.world.getTopYInclusive()
-            && client.world.getWorldBorder().contains(pos);
+        return available() && pos.getY() >= client.level.getMinY() && pos.getY() <= client.level.getMaxY()
+            && client.level.getWorldBorder().isWithinBounds(pos);
     }
 
     public int bottomY() {
         if (!available()) throw new IllegalStateException("Minecraft world is unavailable");
-        return client.world.getBottomY();
+        return client.level.getMinY();
     }
 
     public int topY() {
         if (!available()) throw new IllegalStateException("Minecraft world is unavailable");
-        return client.world.getTopYInclusive();
+        return client.level.getMaxY();
     }
 
     public double elytraDurabilityFraction() {
         if (!available()) return 0;
-        ItemStack chest = client.player.getEquippedStack(EquipmentSlot.CHEST);
-        if (!chest.isOf(net.minecraft.item.Items.ELYTRA) || chest.getMaxDamage() <= 0) return 0;
-        return 1.0 - (double) chest.getDamage() / chest.getMaxDamage();
+        ItemStack chest = client.player.getItemBySlot(EquipmentSlot.CHEST);
+        if (!chest.is(net.minecraft.world.item.Items.ELYTRA) || chest.getMaxDamage() <= 0) return 0;
+        return 1.0 - (double) chest.getDamageValue() / chest.getMaxDamage();
     }
 
     public BlockState state(BlockPos pos) {
         if (!loaded(pos)) throw new IllegalStateException("Block chunk is not loaded: " + pos);
-        return client.world.getBlockState(pos);
+        return client.level.getBlockState(pos);
     }
 
     public boolean cleared(BlockPos pos) {
         BlockState state = state(pos);
-        return state.isAir() || state.getBlock() instanceof FluidBlock;
+        return state.isAir() || state.getBlock() instanceof LiquidBlock;
     }
 
     public float hardness(BlockPos pos) {
-        return state(pos).getHardness(client.world, pos);
+        return state(pos).getDestroySpeed(client.level, pos);
     }
 
     public boolean openDryNeighbor(BlockPos column) {
-        for (var direction : net.minecraft.util.math.Direction.Type.HORIZONTAL) {
-            BlockPos neighbor = column.offset(direction);
-            if (loaded(neighbor) && state(neighbor).isAir() && state(neighbor.up()).isAir()) return true;
+        for (var direction : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            BlockPos neighbor = column.relative(direction);
+            if (loaded(neighbor) && state(neighbor).isAir() && state(neighbor.above()).isAir()) return true;
         }
         return false;
     }
 
     public boolean loaded(TargetPoint point) {
-        return available() && client.world.getChunkManager().isChunkLoaded((int) Math.floor(point.x()) >> 4, (int) Math.floor(point.z()) >> 4);
+        return available() && client.level.getChunkSource().hasChunk((int) Math.floor(point.x()) >> 4, (int) Math.floor(point.z()) >> 4);
     }
 
     public TargetPoint eyes() {
         if (!available()) throw new IllegalStateException("Minecraft world is unavailable");
-        Vec3d eyes = client.player.getEyePos();
+        Vec3 eyes = client.player.getEyePosition();
         return new TargetPoint(eyes.x, eyes.y, eyes.z);
     }
 
@@ -151,7 +151,7 @@ public final class WorldReader {
         Objects.requireNonNull(filter);
         if (!available()) return -1;
         for (int slot = 0; slot < 9; slot++) {
-            if (filter.test(client.player.getInventory().getStack(slot))) return slot;
+            if (filter.test(client.player.getInventory().getItem(slot))) return slot;
         }
         return -1;
     }
@@ -159,9 +159,9 @@ public final class WorldReader {
     public int count(Item item) {
         if (!available()) return 0;
         int count = 0;
-        for (int slot = 0; slot < client.player.getInventory().size(); slot++) {
-            ItemStack stack = client.player.getInventory().getStack(slot);
-            if (stack.isOf(item)) count += stack.getCount();
+        for (int slot = 0; slot < client.player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = client.player.getInventory().getItem(slot);
+            if (stack.is(item)) count += stack.getCount();
         }
         return count;
     }
@@ -169,8 +169,8 @@ public final class WorldReader {
     public int countMatching(Predicate<ItemStack> filter) {
         if (!available()) return 0;
         int count = 0;
-        for (int slot = 0; slot < client.player.getInventory().size(); slot++) {
-            ItemStack stack = client.player.getInventory().getStack(slot);
+        for (int slot = 0; slot < client.player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = client.player.getInventory().getItem(slot);
             if (filter.test(stack)) count += stack.getCount();
         }
         return count;
@@ -180,16 +180,16 @@ public final class WorldReader {
         BlockPos column = new BlockPos(x, feet().getY(), z);
         if (!loaded(column)) return null;
         BlockPos point = new BlockPos(x, terrainTopY(column), z);
-        if (!inBounds(point.up(2)) || !state(point).isAir() || !state(point.up()).isAir() || !state(point.up(2)).isAir()) return null;
-        return state(point.down()).getFluidState().isEmpty() && !cleared(point.down()) ? point : null;
+        if (!inBounds(point.above(2)) || !state(point).isAir() || !state(point.above()).isAir() || !state(point.above(2)).isAir()) return null;
+        return state(point.below()).getFluidState().isEmpty() && !cleared(point.below()) ? point : null;
     }
 
     public int terrainTopY(BlockPos column) {
-        return loaded(column) ? client.world.getTopY(Heightmap.Type.MOTION_BLOCKING, column.getX(), column.getZ()) : bottomY();
+        return loaded(column) ? client.level.getHeight(Heightmap.Types.MOTION_BLOCKING, column.getX(), column.getZ()) : bottomY();
     }
 
     public boolean matchesSlot(int slot, Predicate<ItemStack> filter) {
-        return available() && slot >= 0 && slot < 9 && filter.test(client.player.getInventory().getStack(slot));
+        return available() && slot >= 0 && slot < 9 && filter.test(client.player.getInventory().getItem(slot));
     }
 
     public String refusal(Set<Resource> resources, BaritoneSnapshot baritone, boolean ownBaritone) {

@@ -30,9 +30,8 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.text.Text;
-
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
 import java.time.LocalTime;
 
 public class VisualRangeNotifier extends Module {
@@ -64,13 +63,13 @@ public class VisualRangeNotifier extends Module {
         );
     }
 
-    public static void notifyDeath(Text message) {
+    public static void notifyDeath(Component message) {
         com.hunterbuddy.pet.PetEvents.publish(com.hunterbuddy.pet.PetEvent.PLAYER_DEATH);
         VisualRangeNotifier module = activeModule();
         if (module != null) module.reportDeath(message);
     }
 
-    public static void notifyDisconnect(Text reason) {
+    public static void notifyDisconnect(Component reason) {
         com.hunterbuddy.pet.PetEvents.publish(com.hunterbuddy.pet.PetEvent.DISCONNECT);
         DisconnectMemory.remember(reason);
     }
@@ -85,7 +84,7 @@ public class VisualRangeNotifier extends Module {
         clearWatches();
     }
 
-    void onDisconnect(Text reason) {
+    void onDisconnect(Component reason) {
         HunterBuddyAddon.LOG.info("[HB] VisualRange disconnect: {}", reason.getString());
         if (!reporter.ready(activitySettings.disconnect)) return;
         reporter.send("Disconnected", "Reason: " + reason.getString() + "\nTime: " + LocalTime.now().withNano(0));
@@ -98,7 +97,7 @@ public class VisualRangeNotifier extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         if (playerSettings.playerEnter.get() || playerSettings.playerLeave.get()) {
             guard.run("players", playerWatch::tick);
         }
@@ -108,13 +107,13 @@ public class VisualRangeNotifier extends Module {
 
     @EventHandler
     private void onRender3D(Render3DEvent event) {
-        if (mc.player == null || mc.world == null || !itemSettings.itemBeam.get()) return;
+        if (mc.player == null || mc.level == null || !itemSettings.itemBeam.get()) return;
         guard.run("item-beams", () -> itemBeam.render(event));
     }
 
     @EventHandler
     private void onRender2D(Render2DEvent event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         if (!itemSettings.itemBeam.get() || !itemSettings.beamLabels.get()) return;
         guard.run("item-labels", () -> itemLabels.render(event));
     }
@@ -130,7 +129,7 @@ public class VisualRangeNotifier extends Module {
         pvpWatch.clear();
     }
 
-    private void reportDeath(Text message) {
+    private void reportDeath(Component message) {
         HunterBuddyAddon.LOG.info(
             "[HB] VisualRange death: master={} death={} url={}",
             discordSettings.enabled.get(),
@@ -142,7 +141,7 @@ public class VisualRangeNotifier extends Module {
     }
 
     private static String deathPosition() {
-        ClientPlayerEntity player = MeteorClient.mc.player;
+        LocalPlayer player = MeteorClient.mc.player;
         if (player == null) return UNKNOWN_POSITION;
         return String.format("%.0f, %.0f, %.0f", player.getX(), player.getY(), player.getZ());
     }
@@ -157,7 +156,7 @@ public class VisualRangeNotifier extends Module {
         return activeModule() != null;
     }
 
-    private static void reportDisconnect(Text reason) {
+    private static void reportDisconnect(Component reason) {
         VisualRangeNotifier module = activeModule();
         if (module != null) module.onDisconnect(reason);
     }

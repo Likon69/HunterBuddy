@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.mc.flight;
 
 import com.hunterbuddy.behavior.core.runtime.TickContext;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public interface FlightKnowledge {
     String OWNER = "bot:world-knowledge";

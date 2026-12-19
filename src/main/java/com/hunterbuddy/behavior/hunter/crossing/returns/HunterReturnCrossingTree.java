@@ -22,7 +22,8 @@ import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.flow.Selector;
 import com.hunterbuddy.behavior.nodes.lifecycle.InventoryMilestone;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.checkFallback;
 import static com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit.guard;
 

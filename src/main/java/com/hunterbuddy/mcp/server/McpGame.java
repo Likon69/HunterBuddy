@@ -2,8 +2,6 @@ package com.hunterbuddy.mcp.server;
 
 import com.google.gson.JsonObject;
 import com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge;
-import net.minecraft.client.MinecraftClient;
-
 import com.hunterbuddy.mcp.actions.McpBaritone;
 import com.hunterbuddy.mcp.game.McpChat;
 import com.hunterbuddy.mcp.hunter.McpHunterSettings;
@@ -11,6 +9,7 @@ import com.hunterbuddy.mcp.actions.McpInteractions;
 import com.hunterbuddy.mcp.inventory.McpInventory;
 import com.hunterbuddy.mcp.actions.McpMovement;
 import com.hunterbuddy.mcp.world.McpWorld;
+import net.minecraft.client.Minecraft;
 import com.hunterbuddy.mcp.control.McpControl;
 import com.hunterbuddy.mcp.game.McpCoords;
 import com.hunterbuddy.mcp.game.McpPositions;
@@ -33,8 +32,8 @@ public final class McpGame implements AutoCloseable {
     private java.util.concurrent.CompletableFuture<JsonObject> releasing;
     public McpGame(McpCoords coords, McpTests tests, java.util.function.UnaryOperator<String> secretFilter, McpConnectPolicy connectPolicy,
         java.util.function.Supplier<String> allowedServers) {
-        actionLog = new McpActionLog(coords, () -> MinecraftClient.getInstance().world == null ? "unknown"
-            : MinecraftClient.getInstance().world.getRegistryKey().getValue().toString(), secretFilter, HunterMcpBridge::testMark);
+        actionLog = new McpActionLog(coords, () -> Minecraft.getInstance().level == null ? "unknown"
+            : Minecraft.getInstance().level.dimension().identifier().toString(), secretFilter, HunterMcpBridge::testMark);
         McpPositions positions = new McpPositions(coords);
         movement = new McpMovement(positions); interactions = new McpInteractions(positions); baritone = new McpBaritone(positions);
         inventory = new McpInventory(positions, coords);
@@ -44,7 +43,7 @@ public final class McpGame implements AutoCloseable {
             public void clear() {
                 movement.clear();
                 interactions.cancel();
-                inventory.release(MinecraftClient.getInstance().world == null);
+                inventory.release(Minecraft.getInstance().level == null);
                 if (control.taken()) baritone.stop(); else baritone.take();
             }
             public void resume() {
@@ -61,7 +60,7 @@ public final class McpGame implements AutoCloseable {
     public java.util.concurrent.CompletableFuture<JsonObject> take(JsonObject args) {
         McpInputs.only(args);
         if (releasing != null && !releasing.isDone()) throw new IllegalArgumentException("control release pending");
-        if (!MinecraftClient.getInstance().player.isAlive()) throw new IllegalArgumentException("player is dead");
+        if (!Minecraft.getInstance().player.isAlive()) throw new IllegalArgumentException("player is dead");
         control.take();
         if (taking != null) return taking;
         if (HunterMcpBridge.controlReady()) return java.util.concurrent.CompletableFuture.completedFuture(controlState());
@@ -69,7 +68,7 @@ public final class McpGame implements AutoCloseable {
         taking = new java.util.concurrent.CompletableFuture<>(); return taking;
     }
     public void requireReady() {
-        if (!MinecraftClient.getInstance().player.isAlive()) throw new IllegalArgumentException("player is dead");
+        if (!Minecraft.getInstance().player.isAlive()) throw new IllegalArgumentException("player is dead");
         if (releasing != null && !releasing.isDone()) throw new IllegalArgumentException("control release pending");
         if (taking != null || !HunterMcpBridge.controlReady()) throw new IllegalArgumentException("control settling: USER_PAUSE or inventory authority not ready");
     }
@@ -93,8 +92,8 @@ public final class McpGame implements AutoCloseable {
     }
     public void tick() {
         tick++;
-        var mc = MinecraftClient.getInstance();
-        control.tick(mc.world != null && mc.player != null, mc.player != null && mc.player.isAlive());
+        var mc = Minecraft.getInstance();
+        control.tick(mc.level != null && mc.player != null, mc.player != null && mc.player.isAlive());
         if (taking != null && !control.taken()) cancelTake();
         if (taking != null && HunterMcpBridge.controlReady()) { var response = taking; taking = null; response.complete(controlState()); }
         else if (taking != null && System.nanoTime() >= takeDeadline) {
@@ -102,7 +101,7 @@ public final class McpGame implements AutoCloseable {
             try { control.release("take timeout"); response.completeExceptionally(new IllegalArgumentException("USER_PAUSE or inventory authority confirmation timeout")); }
             catch (RuntimeException error) { response.completeExceptionally(error); }
         }
-        if (mc.world != null && mc.player != null) { movement.tick(); interactions.tick(() -> control.taken() && HunterMcpBridge.controlReady());
+        if (mc.level != null && mc.player != null) { movement.tick(); interactions.tick(() -> control.taken() && HunterMcpBridge.controlReady());
             inventory.tick(); baritone.tick(); world.tick(); }
     }
     public void disconnected() {

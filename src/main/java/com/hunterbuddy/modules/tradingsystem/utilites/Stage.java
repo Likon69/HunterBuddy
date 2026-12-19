@@ -2,19 +2,19 @@ package com.hunterbuddy.modules.tradingsystem.utilites;
 
 import baritone.api.BaritoneAPI;
 import baritone.api.process.ICustomGoalProcess;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
 import org.jetbrains.annotations.NotNull;
 import com.hunterbuddy.modules.tradingsystem.ExperienceTraderModule;
 
 import java.util.Objects;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 
 public abstract class Stage {
     protected ExperienceTraderModule mainModule;
 
-    protected static MinecraftClient client = MinecraftClient.getInstance();
+    protected static Minecraft client = Minecraft.getInstance();
 
-    protected static ClientPlayerEntity getPlayer() {
+    protected static LocalPlayer getPlayer() {
         return client.player;
     }
 

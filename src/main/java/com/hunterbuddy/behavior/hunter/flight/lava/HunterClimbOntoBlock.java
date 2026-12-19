@@ -12,7 +12,7 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterManualWalk;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.resource.MovementIntent;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterClimbOntoBlock extends Action {
     private static final int CLIMB_TICKS = 100;
@@ -36,9 +36,9 @@ public final class HunterClimbOntoBlock extends Action {
         try {
             BlockPos cell = ctx.bb().get(ctx.owner(), block).orElse(null);
             if (cell == null) return fail(FailureCode.NO_OPTION, "climb block is missing");
-            if (!route.world().loaded(cell) || route.world().state(cell).isReplaceable()) return fail(FailureCode.NOT_CONFIRMED, "no block to climb at " + cell.toShortString());
+            if (!route.world().loaded(cell) || route.world().state(cell).canBeReplaced()) return fail(FailureCode.NOT_CONFIRMED, "no block to climb at " + cell.toShortString());
             Sensors sensors = ctx.sensors();
-            if (sensors.onGround() && !sensors.inLava() && HunterLavaTerrain.feet(sensors).equals(cell.up())) return Success.INSTANCE;
+            if (sensors.onGround() && !sensors.inLava() && HunterLavaTerrain.feet(sensors).equals(cell.above())) return Success.INSTANCE;
             if (ticks % CLIMB_LOG_TICKS == 0) route.runtime().log("LAVA_CLIMB feet=" + sensors.feetX() + "," + sensors.feetY() + "," + sensors.feetZ()
                 + " block=" + cell.toShortString() + " onGround=" + sensors.onGround() + " inLava=" + sensors.inLava() + " ticks=" + ticks);
             ticks++;

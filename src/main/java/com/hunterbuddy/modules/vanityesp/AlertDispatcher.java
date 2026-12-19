@@ -4,15 +4,15 @@ import com.hunterbuddy.modules.regear.util.MapUtil;
 import com.hunterbuddy.modules.regear.util.MsgUtil;
 import com.hunterbuddy.modules.regear.util.Utils;
 import com.hunterbuddy.modules.regear.util.XaeroWaypointManager;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.BlockPos;
+import net.minecraft.sounds.SoundEvent;
 
 final class AlertDispatcher {
     static final String CATEGORY = "VanityESP";
 
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
     private final AlertOptions options;
 
     AlertDispatcher(AlertOptions options) {
@@ -21,7 +21,7 @@ final class AlertDispatcher {
 
     void sound(SoundEvent event, float pitch) {
         if (!options.sound.get()) return;
-        mc.getSoundManager().play(PositionedSoundInstance.master(event, pitch, options.volume.get().floatValue()));
+        mc.getSoundManager().play(SimpleSoundInstance.forUI(event, pitch, options.volume.get().floatValue()));
     }
 
     void chat(String message, BlockPos pos) {

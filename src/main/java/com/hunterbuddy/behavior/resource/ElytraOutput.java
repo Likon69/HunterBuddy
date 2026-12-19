@@ -4,7 +4,7 @@ import baritone.api.Settings;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.Objects;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.HunterBuddyAddon;
 
 public final class ElytraOutput {
@@ -43,14 +43,14 @@ public final class ElytraOutput {
         this.takeoff = takeoff;
         saveSettings();
         mode = Mode.ACTIVE;
-        if (adopt) this.destination = destination.toImmutable();
+        if (adopt) this.destination = destination.immutable();
         else launch(destination);
         return null;
     }
 
     private void launch(BlockPos destination) {
         bridge.flyTo(destination);
-        this.destination = destination.toImmutable();
+        this.destination = destination.immutable();
         launched = this.destination;
         flight = Flight.STARTING;
         starting = 0;

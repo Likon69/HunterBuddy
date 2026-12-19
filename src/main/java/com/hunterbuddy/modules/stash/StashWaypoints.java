@@ -2,11 +2,10 @@ package com.hunterbuddy.modules.stash;
 
 import com.hunterbuddy.modules.StashFinder.StashChunk;
 import com.hunterbuddy.modules.regear.util.XaeroWaypointManager;
-import net.minecraft.util.math.BlockPos;
-
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.core.BlockPos;
 
 public final class StashWaypoints {
     private static final String SOURCE = "StashFinder";

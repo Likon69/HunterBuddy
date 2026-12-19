@@ -98,7 +98,7 @@ public final class ActivityTracker {
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        if (MeteorClient.mc.player == null || MeteorClient.mc.world == null) return;
+        if (MeteorClient.mc.player == null || MeteorClient.mc.level == null) return;
 
         noteInput();
 
@@ -123,8 +123,8 @@ public final class ActivityTracker {
         double x = player.getX();
         double y = player.getY();
         double z = player.getZ();
-        float yaw = player.getYaw();
-        float pitch = player.getPitch();
+        float yaw = player.getYRot();
+        float pitch = player.getXRot();
 
         if (Double.isNaN(lastX)
             || Math.abs(x - lastX) + Math.abs(y - lastY) + Math.abs(z - lastZ) > 0.05
@@ -146,7 +146,7 @@ public final class ActivityTracker {
 
         if (regear != null && regear.isActive() && regear.isBusy()) return Activity.REGEAR;
         if (mine != null && mine.isActive() && mine.isMining()) return Activity.MINE;
-        if (MeteorClient.mc.player.isGliding()) return Activity.FLY;
+        if (MeteorClient.mc.player.isFallFlying()) return Activity.FLY;
         if (System.currentTimeMillis() - lastInputAt > AFK_AFTER_MS) return Activity.AFK;
 
         return Activity.IDLE;

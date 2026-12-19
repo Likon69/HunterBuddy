@@ -107,7 +107,7 @@ public class TpsCardiogramHud extends HudElement {
 
     @Override
     public void render(HudRenderer renderer) {
-        boolean live = MeteorClient.mc.world != null;
+        boolean live = MeteorClient.mc.level != null;
 
         float[] history;
         float current;

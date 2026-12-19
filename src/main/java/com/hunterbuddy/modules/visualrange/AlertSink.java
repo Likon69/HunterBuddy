@@ -3,7 +3,7 @@ package com.hunterbuddy.modules.visualrange;
 import com.hunterbuddy.modules.regear.util.MsgUtil;
 import com.hunterbuddy.util.HuntFeed;
 import meteordevelopment.meteorclient.settings.Setting;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class AlertSink {
     private final PlayerRangeSettings players;

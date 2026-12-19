@@ -4,7 +4,7 @@ import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.util.GliderSwap;
 import com.hunterbuddy.util.Rockets;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 
 public final class FlightMeasurement {
     private final FlightPlan plan;
@@ -62,9 +62,9 @@ public final class FlightMeasurement {
 
     private int totalWear() {
         int total = 0;
-        for (int i = 0; i < plan.world().client().player.getInventory().size(); i++) {
-            ItemStack stack = plan.world().client().player.getInventory().getStack(i);
-            if (GliderSwap.isGlider(stack)) total += stack.getDamage();
+        for (int i = 0; i < plan.world().client().player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = plan.world().client().player.getInventory().getItem(i);
+            if (GliderSwap.isGlider(stack)) total += stack.getDamageValue();
         }
         return total;
     }

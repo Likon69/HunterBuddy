@@ -12,8 +12,8 @@ import com.hunterbuddy.behavior.hunter.journal.trace.HunterSecondGate;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterTreeKit;
 import java.util.Locale;
 import java.util.OptionalDouble;
-import net.minecraft.entity.effect.StatusEffects;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.effect.MobEffects;
 
 public final class HunterLavaHazard {
     private final HunterSettings settings;
@@ -46,7 +46,7 @@ public final class HunterLavaHazard {
         var player = world.client().player;
         if (gap.isEmpty() || player == null) return false;
         double damage = HunterFallCatch.landingDamage(player.fallDistance, gap.getAsDouble());
-        return HunterFallCatch.cushionWanted(player.hasStatusEffect(StatusEffects.FIRE_RESISTANCE), damage, sensors.health(),
+        return HunterFallCatch.cushionWanted(player.hasEffect(MobEffects.FIRE_RESISTANCE), damage, sensors.health(),
             settings.integer("lava-cushion-health-margin"));
     }
 
@@ -56,9 +56,9 @@ public final class HunterLavaHazard {
 
     public boolean onEscapePlatform(Sensors sensors) {
         if (escapeMethod != HunterLavaExit.SURFACE || !standingDry(sensors)) return false;
-        BlockPos under = HunterLavaTerrain.feet(sensors).down();
+        BlockPos under = HunterLavaTerrain.feet(sensors).below();
         boolean platform = HunterLavaTerrain.obsidianBesideLava(world, under);
-        if (platformGate.open()) runtime.log("LAVA_PLATFORM under=" + under.toShortString() + " block=" + world.state(under).getBlock().getTranslationKey() + " platform=" + platform);
+        if (platformGate.open()) runtime.log("LAVA_PLATFORM under=" + under.toShortString() + " block=" + world.state(under).getBlock().getDescriptionId() + " platform=" + platform);
         return platform;
     }
 
@@ -131,7 +131,7 @@ public final class HunterLavaHazard {
         this.world = world;
         this.runtime = runtime;
         this.player = player;
-        platformGate = new HunterSecondGate(() -> world.client().world == null ? 0 : world.client().world.getTime());
+        platformGate = new HunterSecondGate(() -> world.client().level == null ? 0 : world.client().level.getGameTime());
         lavaClearance = new HunterLavaClearance(player::floorBelow, player::underCeiling, () -> settings.integer("nether-lava-clearance"));
     }
 

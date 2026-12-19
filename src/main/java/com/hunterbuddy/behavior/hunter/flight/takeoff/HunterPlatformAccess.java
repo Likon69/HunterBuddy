@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.flight.takeoff;
 
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class HunterPlatformAccess {
     interface Terrain {
@@ -25,14 +25,14 @@ final class HunterPlatformAccess {
             if (Math.abs(stand.getX() - x) >= Math.abs(stand.getZ() - z)) x += Integer.signum(stand.getX() - x);
             else z += Integer.signum(stand.getZ() - z);
             BlockPos cell = new BlockPos(x, y, z);
-            if (step > 0 && (terrain.portal(cell) || terrain.portal(cell.up()))) return PORTAL_IN_PATH;
-            if (!terrain.passable(cell) || !terrain.passable(cell.up())) return NO_FREE_STEP;
-            if (!terrain.solid(cell.down())) {
-                if (!terrain.passable(cell.down()) || !terrain.solid(cell.down(2))) return NO_SOLID_FLOOR;
+            if (step > 0 && (terrain.portal(cell) || terrain.portal(cell.above()))) return PORTAL_IN_PATH;
+            if (!terrain.passable(cell) || !terrain.passable(cell.above())) return NO_FREE_STEP;
+            if (!terrain.solid(cell.below())) {
+                if (!terrain.passable(cell.below()) || !terrain.solid(cell.below(2))) return NO_SOLID_FLOOR;
                 y--;
-                cell = cell.down();
+                cell = cell.below();
             }
-            if (terrain.harmful(cell) || terrain.harmful(cell.up()) || terrain.harmful(cell.down())) return HARMFUL_BLOCK;
+            if (terrain.harmful(cell) || terrain.harmful(cell.above()) || terrain.harmful(cell.below())) return HARMFUL_BLOCK;
         }
         return x == stand.getX() && z == stand.getZ() && y == stand.getY() ? null : LEVEL_MISMATCH;
     }

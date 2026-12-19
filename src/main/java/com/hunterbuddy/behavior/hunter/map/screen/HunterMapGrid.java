@@ -4,8 +4,8 @@ import com.hunterbuddy.behavior.hunter.map.atlas.HunterScreenBox;
 import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import java.util.Optional;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
 
 final class HunterMapGrid {
     static final int COLUMNS = 8;
@@ -40,7 +40,7 @@ final class HunterMapGrid {
             width * (cell.column() + 1) / COLUMNS, top + height * (cell.row() + 1) / ROWS);
     }
 
-    void draw(DrawContext context, TextRenderer font) {
+    void draw(GuiGraphics context, Font font) {
         for (int column = 0; column < COLUMNS; column++) for (int row = 0; row < ROWS; row++) {
             Cell cell = new Cell(column, row);
             HunterScreenBox box = rectangle(cell);

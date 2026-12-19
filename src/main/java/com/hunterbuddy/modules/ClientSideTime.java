@@ -32,9 +32,9 @@ public class ClientSideTime extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        if (mc.world != null) {
+        if (mc.level != null) {
             long t = time.get();
-            mc.world.setTime(t, t, false);
+            mc.level.setTimeFromServer(t, t, false);
         }
     }
 }

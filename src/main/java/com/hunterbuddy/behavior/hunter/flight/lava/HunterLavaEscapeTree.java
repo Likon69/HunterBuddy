@@ -15,8 +15,8 @@ import com.hunterbuddy.behavior.nodes.lifecycle.WithLease;
 import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Set;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.Items;
 
 public final class HunterLavaEscapeTree {
     private static final int ESCAPE_TICKS = 600;
@@ -62,7 +62,7 @@ public final class HunterLavaEscapeTree {
                 new Condition("surface-block-already-placed", sensors -> HunterLavaTerrain.surfaceBlockStands(route.world(), sensors)),
                 new Retry(PLACE_ATTEMPTS, 0, new Timeout(PLACE_TICKS, new WithLease(Set.of(Resource.SLOT, Resource.LOOK,
                     Resource.INTERACT), LeasePolicy.WAIT,
-                    PlaceBlock.boxAgainstAir(block, stack -> stack.isOf(Items.OBSIDIAN), route.world(), route.outputs())))))),
+                    PlaceBlock.boxAgainstAir(block, stack -> stack.is(Items.OBSIDIAN), route.world(), route.outputs())))))),
             step(route, name + ":climb", new Timeout(WALK_TICKS, aimedMove(new HunterClimbOntoBlock(route, block)))));
     }
 

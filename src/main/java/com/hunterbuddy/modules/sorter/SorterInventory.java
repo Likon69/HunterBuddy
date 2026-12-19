@@ -3,8 +3,9 @@ package com.hunterbuddy.modules.sorter;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 final class SorterInventory {
@@ -28,7 +29,7 @@ final class SorterInventory {
         recoveredSlots.clear();
         reservedSlot = -1;
         for (int i = 0; i < 36; i++) {
-            if (!mc.player.getInventory().getStack(i).isEmpty()) {
+            if (!mc.player.getInventory().getItem(i).isEmpty()) {
                 protectedSlots.add(i);
             }
         }
@@ -37,7 +38,7 @@ final class SorterInventory {
 
     void reserveHotbarSlot() {
         for (int i = 0; i < 9; i++) {
-            if (mc.player.getInventory().getStack(i).isEmpty()) {
+            if (mc.player.getInventory().getItem(i).isEmpty()) {
                 reservedSlot = i;
                 break;
             }
@@ -58,7 +59,7 @@ final class SorterInventory {
         return inv < 9 ? containerSlots + 27 + inv : containerSlots + (inv - 9);
     }
 
-    static int clickLimit(ScreenHandler handler) {
+    static int clickLimit(AbstractContainerMenu handler) {
         return 2 * handler.slots.size();
     }
 
@@ -73,14 +74,14 @@ final class SorterInventory {
         openingClicks = 0;
         recoveryClicks = 0;
         closingRequested = false;
-        if (mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
+        if (mc.player.containerMenu.getCarried().isEmpty()) {
             cursorSourceSlot = -1;
         }
     }
 
     boolean isCargoSlot(int inv) {
         if (recoveredSlots.contains(inv)) {
-            if (ShulkerSorter.isShulker(mc.player.getInventory().getStack(inv))) {
+            if (ShulkerSorter.isShulker(mc.player.getInventory().getItem(inv))) {
                 return true;
             }
             recoveredSlots.remove(inv);
@@ -95,31 +96,31 @@ final class SorterInventory {
     int freeCargoSlots() {
         int free = 0;
         for (int i = 0; i < 36; i++) {
-            if (i != reservedSlot && isCargoSlot(i) && mc.player.getInventory().getStack(i).isEmpty()) {
+            if (i != reservedSlot && isCargoSlot(i) && mc.player.getInventory().getItem(i).isEmpty()) {
                 free++;
             }
         }
         return free;
     }
 
-    int firstEmptyCargoSlot(ScreenHandler handler) {
+    int firstEmptyCargoSlot(AbstractContainerMenu handler) {
         int containerSlots = handler.slots.size() - 36;
         for (int inv = 9; inv < 36; inv++) {
             int slot = handlerSlotOf(containerSlots, inv);
-            if (inv != reservedSlot && isCargoSlot(inv) && handler.getSlot(slot).getStack().isEmpty()) {
+            if (inv != reservedSlot && isCargoSlot(inv) && handler.getSlot(slot).getItem().isEmpty()) {
                 return slot;
             }
         }
         for (int inv = 0; inv < 9; inv++) {
             int slot = handlerSlotOf(containerSlots, inv);
-            if (inv != reservedSlot && isCargoSlot(inv) && handler.getSlot(slot).getStack().isEmpty()) {
+            if (inv != reservedSlot && isCargoSlot(inv) && handler.getSlot(slot).getItem().isEmpty()) {
                 return slot;
             }
         }
         return -1;
     }
 
-    boolean emptyCursor(ScreenHandler handler) {
+    boolean emptyCursor(AbstractContainerMenu handler) {
         if (recoveryClicks >= clickLimit(handler)) {
             owner.stopWithCursor();
             return false;
@@ -133,11 +134,11 @@ final class SorterInventory {
             owner.stopWithCursor();
             return false;
         }
-        mc.interactionManager.clickSlot(handler.syncId, slot, 0, SlotActionType.PICKUP, mc.player);
+        mc.gameMode.handleInventoryMouseClick(handler.containerId, slot, 0, ClickType.PICKUP, mc.player);
         openingClicks++;
         if (closingRequested) {
             recoveryClicks++;
-            if (handler.getCursorStack().isEmpty()) {
+            if (handler.getCarried().isEmpty()) {
                 if (!owner.isAtStation()) {
                     owner.closeThen();
                 }

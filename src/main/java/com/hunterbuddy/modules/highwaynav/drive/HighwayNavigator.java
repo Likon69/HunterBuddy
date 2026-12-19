@@ -2,14 +2,14 @@ package com.hunterbuddy.modules.highwaynav.drive;
 
 import com.hunterbuddy.modules.highwaynav.route.Route;
 import java.util.function.Consumer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 
 public final class HighwayNavigator {
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
     private final Route route;
-    private final RegistryKey<World> dimension;
+    private final ResourceKey<Level> dimension;
     private final NavigatorProgress progress;
     private final NavigatorCourse course;
     private final ElytraBounceDriver bounce = new ElytraBounceDriver();
@@ -22,7 +22,7 @@ public final class HighwayNavigator {
 
     public HighwayNavigator(Route route, NavigatorConfig config, Consumer<String> report) {
         this.route = route;
-        this.dimension = mc.world.getRegistryKey();
+        this.dimension = mc.level.dimension();
         this.progress = new NavigatorProgress(report);
         this.course = new NavigatorCourse(mc, route, progress, config);
         this.align = new AlignStep(course, bounce);
@@ -39,8 +39,8 @@ public final class HighwayNavigator {
     public double remaining() { return course.remaining(); }
 
     public void tick() {
-        if (mc.player == null || mc.world == null || progress.finished()) return;
-        if (mc.world.getRegistryKey() != dimension) {
+        if (mc.player == null || mc.level == null || progress.finished()) return;
+        if (mc.level.dimension() != dimension) {
             progress.fail("the dimension changed");
         } else if (route.legs().isEmpty()) {
             progress.finish();

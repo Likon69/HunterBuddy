@@ -7,7 +7,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class HunterFollowCarrot {
     private static final int CELL_BLOCKS = 16;
@@ -44,7 +44,7 @@ final class HunterFollowCarrot {
         int entered = -1;
         for (int i = 0; i <= steps; i++) {
             double t = (double) i / steps;
-            BlockPos point = BlockPos.ofFloored(from.x() + (to.x() - from.x()) * t, route.player().feet().getY(),
+            BlockPos point = BlockPos.containing(from.x() + (to.x() - from.x()) * t, route.player().feet().getY(),
                 from.z() + (to.z() - from.z()) * t);
             if (!route.world().loaded(point)) return false;
             long cell = HunterCell.key(point.getX() >> 4, point.getZ() >> 4);

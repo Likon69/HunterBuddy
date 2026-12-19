@@ -2,7 +2,7 @@ package com.hunterbuddy.hud;
 
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 
 final class MessengerButtonArt {
     enum Shape {
@@ -43,7 +43,7 @@ final class MessengerButtonArt {
         }
     }
 
-    private static final Identifier GLOW = Identifier.of("hunterbuddy", "textures/radar/glow.png");
+    private static final Identifier GLOW = Identifier.fromNamespaceAndPath("hunterbuddy", "textures/radar/glow.png");
     private final HudRenderer renderer;
     private final GlassDrop drop;
 
@@ -101,6 +101,6 @@ final class MessengerButtonArt {
     }
 
     private static Identifier texture(String name) {
-        return Identifier.of("hunterbuddy", "textures/messenger/" + name + ".png");
+        return Identifier.fromNamespaceAndPath("hunterbuddy", "textures/messenger/" + name + ".png");
     }
 }

@@ -2,9 +2,9 @@ package com.hunterbuddy.modules.mixin;
 
 import com.hunterbuddy.events.PlayerDeathEvent;
 import meteordevelopment.meteorclient.MeteorClient;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.network.packet.s2c.play.DeathMessageS2CPacket;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.protocol.game.ClientboundPlayerCombatKillPacket;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -20,11 +20,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * packet arrives exactly once, at the moment it happens, and already carries the
  * fully formatted reason.
  */
-@Mixin(ClientPlayNetworkHandler.class)
+@Mixin(ClientPacketListener.class)
 public class PlayerDeathMixin {
-    @Inject(method = "onDeathMessage", at = @At("HEAD"))
-    private void hb$onDeathMessage(DeathMessageS2CPacket packet, CallbackInfo ci) {
-        MinecraftClient client = MinecraftClient.getInstance();
+    @Inject(method = "handlePlayerCombatKill", at = @At("HEAD"))
+    private void hb$onDeathMessage(ClientboundPlayerCombatKillPacket packet, CallbackInfo ci) {
+        Minecraft client = Minecraft.getInstance();
 
         // The handler runs twice for one packet. Its first statement is
         // NetworkThreadUtils.forceMainThread, which — off the main thread — queues
@@ -32,7 +32,7 @@ public class PlayerDeathMixin {
         // thread. A HEAD injection therefore fires once on netty and once on main:
         // two webhooks per death, the first of them reading the player's position
         // from the wrong thread. Dropping the netty pass leaves exactly one.
-        if (!client.isOnThread()) return;
+        if (!client.isSameThread()) return;
 
         var player = client.player;
 

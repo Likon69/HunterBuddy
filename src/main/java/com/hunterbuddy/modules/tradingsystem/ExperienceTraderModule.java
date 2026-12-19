@@ -12,9 +12,9 @@ import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.player.AutoEat;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.passive.VillagerEntity;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.npc.villager.Villager;
 import org.jetbrains.annotations.Nullable;
 import com.hunterbuddy.modules.tradingsystem.stages.*;
 import com.hunterbuddy.modules.tradingsystem.utilites.RenderUtils;
@@ -34,13 +34,13 @@ public class ExperienceTraderModule extends Module {
 
     public final List<Integer> blocked = new ArrayList<>();
 
-    private @Nullable VillagerEntity target;
+    private @Nullable Villager target;
 
-    public @Nullable VillagerEntity getTarget() {
+    public @Nullable Villager getTarget() {
         return target;
     }
 
-    public void setTarget(@Nullable VillagerEntity target) {
+    public void setTarget(@Nullable Villager target) {
         this.target = target;
     }
 
@@ -140,7 +140,7 @@ public class ExperienceTraderModule extends Module {
         new BlockPosSetting.Builder()
             .name("forwarding-position")
             .description("AI want to go home.")
-            .defaultValue(BlockPos.ORIGIN)
+            .defaultValue(BlockPos.ZERO)
             .build()
     );
 
@@ -148,7 +148,7 @@ public class ExperienceTraderModule extends Module {
         new BlockPosSetting.Builder()
             .name("emeralds-chest-position")
             .description("The position of the chest where the AI will replenish the inventory with emeralds.")
-            .defaultValue(BlockPos.ORIGIN)
+            .defaultValue(BlockPos.ZERO)
             .build()
     );
 
@@ -156,7 +156,7 @@ public class ExperienceTraderModule extends Module {
         new BlockPosSetting.Builder()
             .name("experience-chest-position")
             .description("The position of the chest where the AI will drop experience bottles.")
-            .defaultValue(BlockPos.ORIGIN)
+            .defaultValue(BlockPos.ZERO)
             .build()
     );
 
@@ -164,7 +164,7 @@ public class ExperienceTraderModule extends Module {
         new BlockPosSetting.Builder()
             .name("look-at-offset")
             .description("Additional offset to lockAt to villagers")
-            .defaultValue(BlockPos.ORIGIN)
+            .defaultValue(BlockPos.ZERO)
             .build()
     );
 
@@ -259,7 +259,7 @@ public class ExperienceTraderModule extends Module {
     private int current_index = 0;
     @EventHandler
     public void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         if (this.autoEat != null) {
             if (this.autoEat.eating) return;
         }
@@ -289,7 +289,7 @@ public class ExperienceTraderModule extends Module {
         if (this.doRenderHandling.get()) {
             RenderUtils.renderBoundingBox(
                 event,
-                Objects.requireNonNull(mc.world),
+                Objects.requireNonNull(mc.level),
                 this.blocked
             );
         }
@@ -314,8 +314,8 @@ public class ExperienceTraderModule extends Module {
 
             setTimeToClear(false);
 
-            if (MinecraftClient.getInstance().currentScreen != null)
-                MinecraftClient.getInstance().currentScreen.close();
+            if (Minecraft.getInstance().screen != null)
+                Minecraft.getInstance().screen.onClose();
         } catch (Throwable ignored) {}
 
         stages.parallelStream().forEach(stage -> {
@@ -334,9 +334,9 @@ public class ExperienceTraderModule extends Module {
                 Color.WHITE
             );
 
-            if (MinecraftClient.getInstance().currentScreen != null)
+            if (Minecraft.getInstance().screen != null)
                 TextRenderer.get().render(
-                    MinecraftClient.getInstance().currentScreen.getClass().getSimpleName(),
+                    Minecraft.getInstance().screen.getClass().getSimpleName(),
                     10, 30,
                     Color.WHITE
                 );

@@ -6,7 +6,7 @@ import com.google.gson.JsonObject;
 import com.hunterbuddy.behavior.hunter.crossing.approach.HunterCrossingAim;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.mcp.game.McpCoords;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class McpCrossingView {
     private static final String OBSERVED = "observed";

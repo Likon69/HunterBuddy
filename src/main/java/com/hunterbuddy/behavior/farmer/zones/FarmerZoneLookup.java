@@ -4,7 +4,7 @@ import com.hunterbuddy.behavior.mc.world.XaeroWaypoints;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Supplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class FarmerZoneLookup {
     public static final double TARGET_MARGIN = 3;

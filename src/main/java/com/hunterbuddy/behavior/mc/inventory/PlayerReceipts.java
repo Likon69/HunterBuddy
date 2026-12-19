@@ -3,9 +3,9 @@ package com.hunterbuddy.behavior.mc.inventory;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.slot.Slot;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
 final class PlayerReceipts {
     private final WorldReader world;
@@ -22,7 +22,7 @@ final class PlayerReceipts {
 
     void observePlayer() {
         if (!world.available()) return;
-        for (int i = 0; i < playerReceipts.length; i++) playerReceipts[i] = world.client().player.getInventory().getStack(i).copy();
+        for (int i = 0; i < playerReceipts.length; i++) playerReceipts[i] = world.client().player.getInventory().getItem(i).copy();
     }
 
     long playerVersion() { return playerVersion; }
@@ -34,7 +34,7 @@ final class PlayerReceipts {
     }
 
     boolean confirmedChest(ItemStack stack) {
-        return playerReceipts[38] != null && ItemStack.areEqual(stack, playerReceipts[38]);
+        return playerReceipts[38] != null && ItemStack.matches(stack, playerReceipts[38]);
     }
 
     int confirmedTotal(Predicate<ItemStack> filter) {
@@ -53,10 +53,10 @@ final class PlayerReceipts {
 
     void observeSlot(int syncId, int index, ItemStack stack) {
         if (!world.available()) return;
-        ScreenHandler current = world.client().player.currentScreenHandler;
-        if (current.syncId != syncId || index < 0 || index >= current.slots.size()) return;
+        AbstractContainerMenu current = world.client().player.containerMenu;
+        if (current.containerId != syncId || index < 0 || index >= current.slots.size()) return;
         Slot slot = current.slots.get(index);
-        if (slot.inventory == world.client().player.getInventory()) observePlayer(slot.getIndex(), stack);
+        if (slot.container == world.client().player.getInventory()) observePlayer(slot.getContainerSlot(), stack);
     }
 
     void observeContents(int syncId, List<ItemStack> contents) {

@@ -1,5 +1,5 @@
 package com.hunterbuddy.render;
 
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 
-public record DronePlacement(Vec3d position, Vec3d lookTarget) {}
+public record DronePlacement(Vec3 position, Vec3 lookTarget) {}

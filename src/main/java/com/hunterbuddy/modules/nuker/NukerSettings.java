@@ -11,7 +11,7 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.settings.Settings;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
-import net.minecraft.block.Block;
+import net.minecraft.world.level.block.Block;
 
 public final class NukerSettings {
     public final Setting<Double> range;

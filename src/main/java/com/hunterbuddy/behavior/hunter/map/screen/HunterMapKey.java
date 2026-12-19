@@ -6,7 +6,7 @@ import meteordevelopment.meteorclient.events.meteor.MouseClickEvent;
 import meteordevelopment.meteorclient.utils.misc.input.KeyAction;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public final class HunterMapKey {
     private final HunterSettings settings;
@@ -24,6 +24,6 @@ public final class HunterMapKey {
     }
 
     private void open() {
-        if (MinecraftClient.getInstance().currentScreen == null) HunterMapScreen.open();
+        if (Minecraft.getInstance().screen == null) HunterMapScreen.open();
     }
 }

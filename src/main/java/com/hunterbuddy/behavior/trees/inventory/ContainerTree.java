@@ -25,8 +25,8 @@ import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
 
 public final class ContainerTree {
     private ContainerTree() {}

@@ -18,7 +18,7 @@ import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterSurfaceExit {
     private static final int RADIUS = 16;
@@ -50,9 +50,9 @@ public final class HunterSurfaceExit {
         return new Sequence("dig-to-surface",
             new Deferred("dig-to-nearest-loaded-surface", () -> {
                 BlockPos here = route.world().feet();
-                BlockPos target = surfaceGoals(route).stream().min(Comparator.comparingDouble(here::getSquaredDistance)).orElse(null);
+                BlockPos target = surfaceGoals(route).stream().min(Comparator.comparingDouble(here::distSqr)).orElse(null);
                 return target == null
-                    ? GroundTravel.vertical(here.withY(Math.min(route.world().topY() - 2, Math.max(here.getY() + 1, route.world().terrainTopY(here)))),
+                    ? GroundTravel.vertical(here.atY(Math.min(route.world().topY() - 2, Math.max(here.getY() + 1, route.world().terrainTopY(here)))),
                         route.baritone(), route.outputs())
                     : GroundTravel.build(target, 0, route.baritone(), route.outputs());
             }),
@@ -123,7 +123,7 @@ public final class HunterSurfaceExit {
         BlockPos here = route.world().feet();
         for (int dx = -RADIUS; dx <= RADIUS; dx += STEP) {
             for (int dz = -RADIUS; dz <= RADIUS; dz += STEP) {
-                if (!route.world().loaded(here.add(dx, 0, dz))) return false;
+                if (!route.world().loaded(here.offset(dx, 0, dz))) return false;
             }
         }
         return true;

@@ -1,7 +1,7 @@
 package com.hunterbuddy.modules.flowesp;
 
 import java.util.List;
-import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.level.ChunkPos;
 
 record FlowChunk(ChunkPos pos, FluidCounts counts, List<FlowColumn> columns, long firstSeenMs) {
     record FluidCounts(int sources, int flows) {

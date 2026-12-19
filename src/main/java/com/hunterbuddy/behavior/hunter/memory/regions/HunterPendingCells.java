@@ -3,7 +3,7 @@ package com.hunterbuddy.behavior.hunter.memory.regions;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.HashMap;
 import java.util.Map;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterPendingCells {
     public static final int PENDING_TICKS = 10;
@@ -16,7 +16,7 @@ public final class HunterPendingCells {
     }
 
     public void add(BlockPos cell, long tick) {
-        sentAt.put(cell.toImmutable(), tick);
+        sentAt.put(cell.immutable(), tick);
         sent++;
     }
 
@@ -39,6 +39,6 @@ public final class HunterPendingCells {
     }
 
     private boolean stillPending(BlockPos cell, long sent, long tick) {
-        return tick - sent < PENDING_TICKS && world.state(cell).isReplaceable();
+        return tick - sent < PENDING_TICKS && world.state(cell).canBeReplaced();
     }
 }

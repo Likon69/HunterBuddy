@@ -10,11 +10,11 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.settings.StringSetting;
 import meteordevelopment.meteorclient.systems.modules.Module;
-import net.minecraft.block.ShulkerBoxBlock;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
 
 public class ShulkerPeek extends Module {
     public enum IconPosition {
@@ -74,7 +74,7 @@ public class ShulkerPeek extends Module {
         super(HunterBuddyAddon.LOGISTICS_CATEGORY, "shulker-peek", "Draws the main item of each shulker box over its icon, in inventories and on the hotbar.", "shulker-overview");
     }
 
-    public void drawOverlay(DrawContext ctx, int x, int y, ItemStack stack) {
+    public void drawOverlay(GuiGraphics ctx, int x, int y, ItemStack stack) {
         if (stack.isEmpty()) return;
         if (!(stack.getItem() instanceof BlockItem blockItem) || !(blockItem.getBlock() instanceof ShulkerBoxBlock)) return;
 
@@ -93,7 +93,7 @@ public class ShulkerPeek extends Module {
 
         if (debugMode.get()) {
             String text = "Items: " + totals.size() + ", Most: " + main.getName().getString() + " x" + mainTotal;
-            ctx.drawText(mc.textRenderer, text, x, y - 10, 0xFFFFFFFF, true);
+            ctx.drawString(mc.font, text, x, y - 10, 0xFFFFFFFF, true);
         }
 
         int s = iconSize.get();
@@ -122,21 +122,21 @@ public class ShulkerPeek extends Module {
             }
         }
 
-        ctx.getMatrices().pushMatrix();
-        ctx.getMatrices().translate((float) cornerX, (float) cornerY);
-        if (s != 16) ctx.getMatrices().scale(s / 16f, s / 16f);
-        ctx.drawItemWithoutEntity(new ItemStack(main), 0, 0);
-        ctx.getMatrices().popMatrix();
+        ctx.pose().pushMatrix();
+        ctx.pose().translate((float) cornerX, (float) cornerY);
+        if (s != 16) ctx.pose().scale(s / 16f, s / 16f);
+        ctx.renderFakeItem(new ItemStack(main), 0, 0);
+        ctx.pose().popMatrix();
 
         String indicator = multipleIndicator.get();
         if (mixed && !indicator.isEmpty()) {
             float k = multipleSize.get() / 8f;
-            int w = mc.textRenderer.getWidth(indicator);
-            ctx.getMatrices().pushMatrix();
-            ctx.getMatrices().translate(x + 16 - 1 - w * k, (float) (y + 1));
-            ctx.getMatrices().scale(k, k);
-            ctx.drawText(mc.textRenderer, indicator, 0, 0, 0xFFFFFF00, true);
-            ctx.getMatrices().popMatrix();
+            int w = mc.font.width(indicator);
+            ctx.pose().pushMatrix();
+            ctx.pose().translate(x + 16 - 1 - w * k, (float) (y + 1));
+            ctx.pose().scale(k, k);
+            ctx.drawString(mc.font, indicator, 0, 0, 0xFFFFFF00, true);
+            ctx.pose().popMatrix();
         }
     }
 }

@@ -1,6 +1,6 @@
 package com.hunterbuddy.modules.regear.util;
 
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 final class TakeoffDeployPhase {
     private static final int DEPLOY_TIMEOUT = 40;
@@ -13,7 +13,7 @@ final class TakeoffDeployPhase {
     private TakeoffDeployPhase() {
     }
 
-    static void pre(MinecraftClient mc, TakeoffAttempt attempt) {
+    static void pre(Minecraft mc, TakeoffAttempt attempt) {
         if (attempt.jumpTapTicks > 0) {
             attempt.jumpTapTicks--;
             Utils.holdJump(mc);
@@ -22,12 +22,12 @@ final class TakeoffDeployPhase {
         }
     }
 
-    static void post(MinecraftClient mc, TakeoffAttempt attempt, TakeoffControl control) {
-        if (mc.player.isGliding()) {
+    static void post(Minecraft mc, TakeoffAttempt attempt, TakeoffControl control) {
+        if (mc.player.isFallFlying()) {
             control.enterBoosting();
             return;
         }
-        if (mc.player.isOnGround()) {
+        if (mc.player.onGround()) {
             if (hasLanded(attempt)) {
                 control.retry("landed before elytra deployed");
                 return;

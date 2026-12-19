@@ -3,14 +3,14 @@ package com.hunterbuddy.behavior.hunter.regear.inventory;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 
 final class HunterRocketRoom {
     private HunterRocketRoom() {}
 
     static List<HunterSupplyTake> plan(int missing, List<ItemStack> contents, List<ItemStack> carried, int reserve, Consumer<String> log) {
         int free = Math.max(0, (int) carried.stream().filter(ItemStack::isEmpty).count() - reserve);
-        int mergeRoom = carried.stream().filter(HunterSupplyKind.ROCKETS.filter).mapToInt(stack -> stack.getMaxCount() - stack.getCount()).sum();
+        int mergeRoom = carried.stream().filter(HunterSupplyKind.ROCKETS.filter).mapToInt(stack -> stack.getMaxStackSize() - stack.getCount()).sum();
         List<HunterSupplyTake> takes = new ArrayList<>();
         int remaining = missing;
         for (int slot = 0; slot < contents.size() && remaining > 0; slot++) {
@@ -27,7 +27,7 @@ final class HunterRocketRoom {
                 mergeRoom -= count;
             } else {
                 free--;
-                mergeRoom = stack.getMaxCount() - (count - mergeRoom);
+                mergeRoom = stack.getMaxStackSize() - (count - mergeRoom);
             }
             if (count < wanted) break;
         }

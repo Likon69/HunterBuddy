@@ -3,9 +3,9 @@ package com.hunterbuddy.modules.visualrange;
 import com.hunterbuddy.util.HuntFeed;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.systems.friends.Friends;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 
 public final class PvpAnnouncer {
     private static final String UNKNOWN_PLAYER = "Unknown";
@@ -25,9 +25,9 @@ public final class PvpAnnouncer {
         this.alerts = alerts;
     }
 
-    public void announce(PvpEvent event, Vec3d point) {
+    public void announce(PvpEvent event, Vec3 point) {
         String who = nearestPlayerName(point);
-        BlockPos position = BlockPos.ofFloored(point);
+        BlockPos position = BlockPos.containing(point);
         String coordinates = position.getX() + " " + position.getY() + " " + position.getZ();
         String label = UNKNOWN_PLAYER.equals(who) ? event.feedLabel() : event.feedLabel() + LABEL_SEPARATOR + who;
         alerts.feed(HuntFeed.Type.DANGER, label, position);
@@ -37,12 +37,12 @@ public final class PvpAnnouncer {
             event.webhookText(who, coordinates, DimensionNames.current()));
     }
 
-    private String nearestPlayerName(Vec3d point) {
-        PlayerEntity nearest = null;
+    private String nearestPlayerName(Vec3 point) {
+        Player nearest = null;
         double nearestDistance = pvp.pvpRange.get();
-        for (PlayerEntity player : MeteorClient.mc.world.getPlayers()) {
+        for (Player player : MeteorClient.mc.level.players()) {
             if (!isCandidate(player)) continue;
-            double distance = player.getEntityPos().distanceTo(point);
+            double distance = player.position().distanceTo(point);
             if (distance <= nearestDistance) {
                 nearest = player;
                 nearestDistance = distance;
@@ -51,7 +51,7 @@ public final class PvpAnnouncer {
         return nearest == null ? UNKNOWN_PLAYER : nearest.getGameProfile().name();
     }
 
-    private boolean isCandidate(PlayerEntity player) {
+    private boolean isCandidate(Player player) {
         if (pvp.ignoreSelf.get() && PlayerIdentity.isSelf(player)) return false;
         return !(players.ignoreFriends.get() && Friends.get().isFriend(player));
     }

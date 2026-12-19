@@ -16,7 +16,7 @@ import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterNativeCourse;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterCellText;
 import java.util.Locale;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterPassedWithoutCut extends Action {
     private final HunterCheckContext check;

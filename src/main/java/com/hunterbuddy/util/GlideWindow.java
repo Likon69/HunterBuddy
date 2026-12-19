@@ -1,7 +1,7 @@
 package com.hunterbuddy.util;
 
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 
 public final class GlideWindow {
     public static final double ANTI_TICK_SKIPPING = 0.05;
@@ -9,11 +9,11 @@ public final class GlideWindow {
     private GlideWindow() {
     }
 
-    public static Vec3d applyGlide(Vec3d velocity, Vec3d look, float pitch, double gravity) {
+    public static Vec3 applyGlide(Vec3 velocity, Vec3 look, float pitch, double gravity) {
         float pitchRad = pitch * 0.017453292F;
         double lookHorizontal = Math.sqrt(look.x * look.x + look.z * look.z);
-        double speedHorizontal = velocity.horizontalLength();
-        double cosSquared = MathHelper.square(Math.cos(pitchRad));
+        double speedHorizontal = velocity.horizontalDistance();
+        double cosSquared = Mth.square(Math.cos(pitchRad));
 
         double x = velocity.x;
         double y = velocity.y + gravity * (-1.0 + cosSquared * 0.75);
@@ -27,7 +27,7 @@ public final class GlideWindow {
         }
 
         if (pitchRad < 0.0F && lookHorizontal > 0.0) {
-            double climb = speedHorizontal * -MathHelper.sin(pitchRad) * 0.04;
+            double climb = speedHorizontal * -Mth.sin(pitchRad) * 0.04;
             x += -look.x * climb / lookHorizontal;
             y += climb * 3.2;
             z += -look.z * climb / lookHorizontal;
@@ -38,11 +38,11 @@ public final class GlideWindow {
             z += (look.z / lookHorizontal * speedHorizontal - z) * 0.1;
         }
 
-        return new Vec3d(x * 0.99, y * 0.98, z * 0.99);
+        return new Vec3(x * 0.99, y * 0.98, z * 0.99);
     }
 
-    public static void bounds(Vec3d previous, Vec3d look, Vec3d pairLook, float pitch, double gravity, double scale, double[] lo, double[] hi) {
-        Vec3d predicted = applyGlide(previous, look, pitch, gravity);
+    public static void bounds(Vec3 previous, Vec3 look, Vec3 pairLook, float pitch, double gravity, double scale, double[] lo, double[] hi) {
+        Vec3 predicted = applyGlide(previous, look, pitch, gravity);
 
         for (int axis = 0; axis < 3; axis++) {
             double dir = axisOf(look, axis);
@@ -63,7 +63,7 @@ public final class GlideWindow {
         }
     }
 
-    public static Vec3d ride(double[] lo, double[] hi, Vec3d look, float pitchDeg, double toleranceDeg, double cap) {
+    public static Vec3 ride(double[] lo, double[] hi, Vec3 look, float pitchDeg, double toleranceDeg, double cap) {
         if (!Double.isFinite(cap) || cap <= 0.0) return null;
 
         double hLen = Math.sqrt(look.x * look.x + look.z * look.z);
@@ -137,10 +137,10 @@ public final class GlideWindow {
         double length = Math.sqrt(vx * vx + vy * vy + vz * vz);
         if (length > cap * (1.0 + 1e-9)) return null;
 
-        return new Vec3d(vx, vy, vz);
+        return new Vec3(vx, vy, vz);
     }
 
-    private static double axisOf(Vec3d vector, int axis) {
+    private static double axisOf(Vec3 vector, int axis) {
         return axis == 0 ? vector.x : axis == 1 ? vector.y : vector.z;
     }
 }

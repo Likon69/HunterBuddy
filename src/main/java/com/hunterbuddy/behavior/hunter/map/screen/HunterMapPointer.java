@@ -4,8 +4,8 @@ import com.hunterbuddy.behavior.hunter.map.panels.HunterMapPanels;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 
 final class HunterMapPointer {
     record Host(Screen screen, Supplier<HunterMapPanels> panels, IntSupplier bottom, Targets targets) {}
@@ -14,9 +14,9 @@ final class HunterMapPointer {
     private static final int MIDDLE_BUTTON = 2;
 
     interface Targets {
-        void select(Click click);
+        void select(MouseButtonEvent click);
 
-        void selectArea(Click click);
+        void selectArea(MouseButtonEvent click);
 
         void stopFollowing();
     }
@@ -38,20 +38,20 @@ final class HunterMapPointer {
         targets = host.targets();
     }
 
-    boolean inMapArea(Click click) {
+    boolean inMapArea(MouseButtonEvent click) {
         return click.y() >= viewport.top() && click.y() < screen.height - bottom.getAsInt();
     }
 
-    boolean begin(Click click) {
+    boolean begin(MouseButtonEvent click) {
         if (!pressesMap(click)) return false;
         state.begin(click.x(), click.y(), click.button());
         if (click.button() == RIGHT_BUTTON) area.begin(click.x(), click.y());
         return true;
     }
 
-    boolean tracks(Click click) { return state.tracks(click.button()); }
+    boolean tracks(MouseButtonEvent click) { return state.tracks(click.button()); }
 
-    void dragged(Click click, double dx, double dy) {
+    void dragged(MouseButtonEvent click, double dx, double dy) {
         state.markMoved(click.x(), click.y(), SELECT_PIXELS);
         if (area.active()) {
             area.update(click.x(), click.y());
@@ -61,7 +61,7 @@ final class HunterMapPointer {
         viewport.pan(dx, dy);
     }
 
-    void released(Click click) {
+    void released(MouseButtonEvent click) {
         state.release(() -> {
             try {
                 if (area.active() && state.moved()) targets.selectArea(click);
@@ -78,7 +78,7 @@ final class HunterMapPointer {
         return true;
     }
 
-    private boolean pressesMap(Click click) {
+    private boolean pressesMap(MouseButtonEvent click) {
         return (click.button() == 0 || click.button() == RIGHT_BUTTON || click.button() == MIDDLE_BUTTON) && inMapArea(click);
     }
 

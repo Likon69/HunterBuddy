@@ -24,8 +24,8 @@ import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /**
  * The regear as a journey: an identity badge on the far left saying what it is, a big line
@@ -193,7 +193,7 @@ public class RegearStatusHud extends HudElement {
         animTime += dt;
 
         AutoFlyingRegear regear = Modules.get().get(AutoFlyingRegear.class);
-        boolean live = MeteorClient.mc.player != null && MeteorClient.mc.world != null && regear != null && regear.isActive();
+        boolean live = MeteorClient.mc.player != null && MeteorClient.mc.level != null && regear != null && regear.isActive();
 
         if (!live) {
             if (HudEditing.active()) {
@@ -500,7 +500,7 @@ public class RegearStatusHud extends HudElement {
         double centerY = y + rowH / 2.0;
         double x = x0;
 
-        postItem(renderer, Items.ELYTRA.getDefaultStack(), x, centerY - badgeIcon / 2.0, badgeIcon);
+        postItem(renderer, Items.ELYTRA.getDefaultInstance(), x, centerY - badgeIcon / 2.0, badgeIcon);
         x += badgeIcon + 2.0 * s;
 
         String tag = repair ? "P" : "R";
@@ -512,7 +512,7 @@ public class RegearStatusHud extends HudElement {
         if (repair) {
             x += 2.0 * s;
             double xp = badgeIcon * 0.85;
-            postItem(renderer, Items.EXPERIENCE_BOTTLE.getDefaultStack(), x, centerY - xp / 2.0, xp);
+            postItem(renderer, Items.EXPERIENCE_BOTTLE.getDefaultInstance(), x, centerY - xp / 2.0, xp);
         }
     }
 
@@ -601,11 +601,11 @@ public class RegearStatusHud extends HudElement {
 
     private static ItemStack supplyStack(AutoFlyingRegear.Step st) {
         return switch (st) {
-            case ELYTRA -> Items.ELYTRA.getDefaultStack();
-            case GAPS -> Items.ENCHANTED_GOLDEN_APPLE.getDefaultStack();
-            case TOTEMS -> Items.TOTEM_OF_UNDYING.getDefaultStack();
-            case ROCKETS -> Items.FIREWORK_ROCKET.getDefaultStack();
-            case MEND -> Items.EXPERIENCE_BOTTLE.getDefaultStack();
+            case ELYTRA -> Items.ELYTRA.getDefaultInstance();
+            case GAPS -> Items.ENCHANTED_GOLDEN_APPLE.getDefaultInstance();
+            case TOTEMS -> Items.TOTEM_OF_UNDYING.getDefaultInstance();
+            case ROCKETS -> Items.FIREWORK_ROCKET.getDefaultInstance();
+            case MEND -> Items.EXPERIENCE_BOTTLE.getDefaultInstance();
             default -> null;
         };
     }
@@ -677,31 +677,31 @@ public class RegearStatusHud extends HudElement {
         // endRun. Reading the held gain against the live count made it drift as the player flew.
         boolean ended = g && gainsFrom.endedMs != 0L;
         List<Stock> list = new ArrayList<>();
-        list.add(new Stock("rkt", Items.FIREWORK_ROCKET.getDefaultStack(), String.valueOf(rockets), "0000",
+        list.add(new Stock("rkt", Items.FIREWORK_ROCKET.getDefaultInstance(), String.valueOf(rockets), "0000",
             stockColor(rockets, lowRockets.get()), gain(g ? (ended ? gainsFrom.rocketsAfter : rockets) - gainsFrom.rocketsBefore : 0, g)));
-        list.add(new Stock("ely", Items.ELYTRA.getDefaultStack(), String.valueOf(elytras), "00",
+        list.add(new Stock("ely", Items.ELYTRA.getDefaultInstance(), String.valueOf(elytras), "00",
             stockColor(elytras, lowElytras.get()), gain(g ? (ended ? gainsFrom.elytrasAfter : elytras) - gainsFrom.elytrasBefore : 0, g)));
         if (regear.hudGoalGaps() > 0) {
-            list.add(new Stock("gap", Items.ENCHANTED_GOLDEN_APPLE.getDefaultStack(), String.valueOf(gaps), "000",
+            list.add(new Stock("gap", Items.ENCHANTED_GOLDEN_APPLE.getDefaultInstance(), String.valueOf(gaps), "000",
                 gaps == 0 ? warnColor.get() : valueColor.get(), gain(g ? (ended ? gainsFrom.gapsAfter : gaps) - gainsFrom.gapsBefore : 0, g)));
         }
         if (regear.hudGoalTotems() > 0) {
-            list.add(new Stock("tot", Items.TOTEM_OF_UNDYING.getDefaultStack(), String.valueOf(totems), "00",
+            list.add(new Stock("tot", Items.TOTEM_OF_UNDYING.getDefaultInstance(), String.valueOf(totems), "00",
                 totems == 0 ? warnColor.get() : valueColor.get(), gain(g ? (ended ? gainsFrom.totemsAfter : totems) - gainsFrom.totemsBefore : 0, g)));
         }
         // orange at or under the ones the refill keeps, and at or under the refill threshold; red at none
         int echests = regear.hudEnderChestCount();
-        list.add(new Stock("ech", Items.ENDER_CHEST.getDefaultStack(), String.valueOf(echests), "00",
+        list.add(new Stock("ech", Items.ENDER_CHEST.getDefaultInstance(), String.valueOf(echests), "00",
             stockColor(echests, regear.hudKeepEnderChests() + 1),
             gain(g ? (ended ? gainsFrom.enderChestsAfter : echests) - gainsFrom.enderChestsBefore : 0, g)));
         if (regear.hudObsidianRefillAt() >= 0) {
             int obsidian = regear.hudObsidianCount();
-            list.add(new Stock("obs", Items.OBSIDIAN.getDefaultStack(), String.valueOf(obsidian), "000",
+            list.add(new Stock("obs", Items.OBSIDIAN.getDefaultInstance(), String.valueOf(obsidian), "000",
                 stockColor(obsidian, regear.hudObsidianRefillAt() + 1),
                 gain(g ? (ended ? gainsFrom.obsidianAfter : obsidian) - gainsFrom.obsidianBefore : 0, g)));
         }
         if (repair) {
-            list.add(new Stock("xp", Items.EXPERIENCE_BOTTLE.getDefaultStack(), String.valueOf(bottles), "0000",
+            list.add(new Stock("xp", Items.EXPERIENCE_BOTTLE.getDefaultInstance(), String.valueOf(bottles), "0000",
                 stockColor(bottles, lowBottles.get()), gain(g ? (ended ? gainsFrom.bottlesAfter : bottles) - gainsFrom.bottlesBefore : 0, g)));
         }
         return list;
@@ -819,11 +819,11 @@ public class RegearStatusHud extends HudElement {
 
     private static ItemStack boundStack(AutoFlyingRegear.RegearBound bound) {
         return switch (bound) {
-            case ROCKETS -> Items.FIREWORK_ROCKET.getDefaultStack();
-            case GAPS -> Items.ENCHANTED_GOLDEN_APPLE.getDefaultStack();
-            case TOTEMS -> Items.TOTEM_OF_UNDYING.getDefaultStack();
-            case ELYTRA -> Items.ELYTRA.getDefaultStack();
-            case BOTTLES -> Items.EXPERIENCE_BOTTLE.getDefaultStack();
+            case ROCKETS -> Items.FIREWORK_ROCKET.getDefaultInstance();
+            case GAPS -> Items.ENCHANTED_GOLDEN_APPLE.getDefaultInstance();
+            case TOTEMS -> Items.TOTEM_OF_UNDYING.getDefaultInstance();
+            case ELYTRA -> Items.ELYTRA.getDefaultInstance();
+            case BOTTLES -> Items.EXPERIENCE_BOTTLE.getDefaultInstance();
             case UNKNOWN -> null;
         };
     }
@@ -890,7 +890,7 @@ public class RegearStatusHud extends HudElement {
         double centerY = y + rowH / 2.0;
         HudText.text(renderer, merged, x0, textY, mutedColor.get(), shadow, ts);
         double x = x0 + HudText.textWidth(renderer, merged, shadow, ts);
-        postItem(renderer, Items.FIREWORK_ROCKET.getDefaultStack(), x, centerY - ico / 2.0, ico);
+        postItem(renderer, Items.FIREWORK_ROCKET.getDefaultInstance(), x, centerY - ico / 2.0, ico);
         x += ico + 2.0 * s;
         HudText.text(renderer, "\u224838m", x, textY, mutedColor.get(), shadow, ts);
 

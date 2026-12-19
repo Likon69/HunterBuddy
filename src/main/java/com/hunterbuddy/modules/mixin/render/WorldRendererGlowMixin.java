@@ -1,8 +1,8 @@
 package com.hunterbuddy.modules.mixin.render;
 
 import com.hunterbuddy.render.HbGlowShader;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.render.WorldRenderer;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import net.minecraft.client.renderer.LevelRenderer;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -23,20 +23,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * synthetic, which is why it is referenced by its intermediary name (Meteor's
  * own {@code WorldRendererMixin} hooks the same call site the same way).
  */
-@Mixin(WorldRenderer.class)
+@Mixin(LevelRenderer.class)
 public abstract class WorldRendererGlowMixin {
     @Shadow
-    private @Nullable Framebuffer entityOutlineFramebuffer;
+    private @Nullable RenderTarget entityOutlineTarget;
 
     @Inject(
         method = "method_62214",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/render/OutlineVertexConsumerProvider;draw()V",
+            target = "Lnet/minecraft/client/renderer/OutlineBufferSource;endOutlineBatch()V",
             shift = At.Shift.AFTER
         )
     )
     private void hb$captureSilhouettes(CallbackInfo ci) {
-        HbGlowShader.captureFrom(entityOutlineFramebuffer);
+        HbGlowShader.captureFrom(entityOutlineTarget);
     }
 }

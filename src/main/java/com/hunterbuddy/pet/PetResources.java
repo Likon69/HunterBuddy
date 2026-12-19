@@ -3,6 +3,7 @@ package com.hunterbuddy.pet;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -11,17 +12,16 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import meteordevelopment.meteorclient.MeteorClient;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.resource.SynchronousResourceReloader;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.util.FormattedCharSequence;
 import org.slf4j.Logger;
 
-public final class PetResources implements SynchronousResourceReloader {
+public final class PetResources implements ResourceManagerReloadListener {
     private static final Logger LOG = LogUtils.getLogger();
     public static final String[] PART_NAMES = {"head", "torso", "left_arm", "right_arm", "left_leg", "right_leg"};
     public static final String[] ANCHOR_NAMES = {"cigar_tip", "bottle_mouth", "mouth", "eyes", "feet"};
@@ -38,7 +38,7 @@ public final class PetResources implements SynchronousResourceReloader {
     }
 
     @Override
-    public void reload(ResourceManager manager) {
+    public void onResourceManagerReload(ResourceManager manager) {
         Rig loaded = null;
         Line[][] loadedLines = new Line[PetEvent.ALL.length][];
         String loadedStatus = "Resource pack missing or incomplete";
@@ -57,7 +57,7 @@ public final class PetResources implements SynchronousResourceReloader {
                             JsonObject value = array.get(i).getAsJsonObject();
                             String text = value.get("text").getAsString();
                             if (text.isBlank() || text.length() > 512) continue;
-                            Identifier sound = Identifier.of(value.get("sound").getAsString());
+                            Identifier sound = Identifier.parse(value.get("sound").getAsString());
                             entries[count++] = new Line(sound, text, value.has("pose") ? value.get("pose").getAsString() : null, volume);
                         } catch (RuntimeException ignored) {
                         }
@@ -81,7 +81,7 @@ public final class PetResources implements SynchronousResourceReloader {
         volume = value;
         for (Line[] group : lines) {
             if (group == null) continue;
-            for (Line line : group) line.voice = PositionedSoundInstance.master(SoundEvent.of(line.sound), 1f, volume);
+            for (Line line : group) line.voice = SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(line.sound), 1f, volume);
         }
     }
 
@@ -94,11 +94,11 @@ public final class PetResources implements SynchronousResourceReloader {
         Part[] ordered = new Part[PART_NAMES.length];
         for (int i = 0; i < ordered.length; i++) {
             JsonObject value = parts.getAsJsonObject(PART_NAMES[i]);
-            Identifier texture = Identifier.of(value.get("texture").getAsString());
+            Identifier texture = Identifier.parse(value.get("texture").getAsString());
             int imageWidth;
             int imageHeight;
             float[] outline;
-            try (InputStream stream = manager.getResourceOrThrow(texture).getInputStream(); NativeImage image = NativeImage.read(stream)) {
+            try (InputStream stream = manager.getResourceOrThrow(texture).open(); NativeImage image = NativeImage.read(stream)) {
                 imageWidth = image.getWidth();
                 imageHeight = image.getHeight();
                 outline = PetOutline.read(image);
@@ -115,8 +115,8 @@ public final class PetResources implements SynchronousResourceReloader {
             anchors[i * 2 + 1] = coordinate(points.getAsJsonArray(ANCHOR_NAMES[i]), 1);
         }
         JsonObject prop = data.getAsJsonObject("props").getAsJsonObject("bottle");
-        Identifier bottle = Identifier.of(prop.get("texture").getAsString());
-        try (InputStream stream = manager.getResourceOrThrow(bottle).getInputStream(); NativeImage image = NativeImage.read(stream)) {
+        Identifier bottle = Identifier.parse(prop.get("texture").getAsString());
+        try (InputStream stream = manager.getResourceOrThrow(bottle).open(); NativeImage image = NativeImage.read(stream)) {
             if (image.getWidth() <= 0 || image.getHeight() <= 0) throw new IllegalArgumentException();
         }
         int bottleWidth = Math.round(coordinate(prop.getAsJsonArray("size"), 0));
@@ -131,7 +131,7 @@ public final class PetResources implements SynchronousResourceReloader {
                 if (count == candidates.length) break;
                 try {
                     JsonObject value = definitions.getAsJsonObject(name);
-                    Identifier texture = Identifier.of(value.get("texture").getAsString());
+                    Identifier texture = Identifier.parse(value.get("texture").getAsString());
                     int pw = Math.round(coordinate(value.getAsJsonArray("size"), 0));
                     int ph = Math.round(coordinate(value.getAsJsonArray("size"), 1));
                     float fx = coordinate(value.getAsJsonArray("feet"), 0);
@@ -143,11 +143,11 @@ public final class PetResources implements SynchronousResourceReloader {
                     if (pw < 1 || ph < 1 || pw > 4096 || ph > 4096 || fx < 0 || fx > pw || fy < 0 || fy > ph) continue;
                     long hangingSum = 0;
                     int hangingCount = 0;
-                    try (InputStream stream = manager.getResourceOrThrow(texture).getInputStream(); NativeImage image = NativeImage.read(stream)) {
+                    try (InputStream stream = manager.getResourceOrThrow(texture).open(); NativeImage image = NativeImage.read(stream)) {
                         if (image.getWidth() != pw || image.getHeight() != ph) continue;
                         for (int py = Math.max(0, (int) Math.ceil(fy)); py < ph; py++) {
                             for (int px = 0; px < pw; px++) {
-                                if ((image.getColorArgb(px, py) >>> 24) < 128) continue;
+                                if ((image.getPixel(px, py) >>> 24) < 128) continue;
                                 hangingSum += px;
                                 hangingCount++;
                             }
@@ -192,7 +192,7 @@ public final class PetResources implements SynchronousResourceReloader {
     }
 
     private static JsonObject readJson(ResourceManager manager, String path) throws Exception {
-        try (InputStream stream = manager.getResourceOrThrow(Identifier.of("hunterbuddy", path)).getInputStream();
+        try (InputStream stream = manager.getResourceOrThrow(Identifier.fromNamespaceAndPath("hunterbuddy", path)).open();
              InputStreamReader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
             return JsonParser.parseReader(reader).getAsJsonObject();
         }
@@ -213,20 +213,20 @@ public final class PetResources implements SynchronousResourceReloader {
         public final Identifier sound;
         public final String value;
         public final String pose;
-        public final OrderedText[] text;
+        public final FormattedCharSequence[] text;
         public final int width;
-        public PositionedSoundInstance voice;
+        public SimpleSoundInstance voice;
 
         private Line(Identifier sound, String value, String pose, float volume) {
             this.sound = sound;
             this.value = value;
             this.pose = pose;
-            List<OrderedText> wrapped = MeteorClient.mc.textRenderer.wrapLines(Text.literal(value), 210);
-            text = wrapped.toArray(OrderedText[]::new);
+            List<FormattedCharSequence> wrapped = MeteorClient.mc.font.split(Component.literal(value), 210);
+            text = wrapped.toArray(FormattedCharSequence[]::new);
             int longest = 0;
-            for (OrderedText row : text) longest = Math.max(longest, MeteorClient.mc.textRenderer.getWidth(row));
+            for (FormattedCharSequence row : text) longest = Math.max(longest, MeteorClient.mc.font.width(row));
             width = longest;
-            voice = PositionedSoundInstance.master(SoundEvent.of(sound), 1f, volume);
+            voice = SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(sound), 1f, volume);
         }
     }
 }

@@ -2,7 +2,7 @@ package com.hunterbuddy.behavior.mc.inventory;
 
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.resource.Lease;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.world.inventory.ClickType;
 
 final class InventoryLifecycle {
     private final WorldReader world;
@@ -35,7 +35,7 @@ final class InventoryLifecycle {
 
     void suspend() {
         suspension.mark();
-        boolean pickupInterrupted = tickets.current() != null && !tickets.current().finished() && tickets.current().transaction().action() == SlotActionType.PICKUP;
+        boolean pickupInterrupted = tickets.current() != null && !tickets.current().finished() && tickets.current().transaction().action() == ClickType.PICKUP;
         if (pickupInterrupted) cursor.release(tickets.current().lease());
     }
 
@@ -48,7 +48,7 @@ final class InventoryLifecycle {
         suspension.clear();
         session.cancelRequest();
         if (tickets.current() != null && !tickets.current().finished()) cursor.release(tickets.current().lease());
-        else if (session.isOurs() && !session.handler().getCursorStack().isEmpty()) quarantine.quarantine("cursor belongs to another actor at stop");
+        else if (session.isOurs() && !session.handler().getCarried().isEmpty()) quarantine.quarantine("cursor belongs to another actor at stop");
         else if (session.isOurs()) screens.close();
     }
 

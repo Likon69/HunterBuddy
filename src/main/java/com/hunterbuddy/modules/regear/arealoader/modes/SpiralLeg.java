@@ -2,7 +2,7 @@ package com.hunterbuddy.modules.regear.arealoader.modes;
 
 import com.hunterbuddy.modules.regear.arealoader.Heading;
 import java.util.Optional;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 record SpiralLeg(BlockPos start, int width, int height, float yaw, boolean mainPath) {
     private static final float QUARTER_TURN = 90.0f;
@@ -14,7 +14,7 @@ record SpiralLeg(BlockPos start, int width, int height, float yaw, boolean mainP
     BlockPos end(int blockGap) {
         Heading heading = Heading.of(yaw);
         int length = length(blockGap);
-        return start.add(heading.stepX() * length, 0, heading.stepZ() * length);
+        return start.offset(heading.stepX() * length, 0, heading.stepZ() * length);
     }
 
     SpiralLeg next(int blockGap) {
@@ -35,7 +35,7 @@ record SpiralLeg(BlockPos start, int width, int height, float yaw, boolean mainP
         float previousYaw = Heading.normalize(yaw - QUARTER_TURN);
         int travelled = mainPath ? height : width;
         Heading heading = Heading.of(previousYaw);
-        BlockPos previousStart = start.add(-heading.stepX() * travelled, 0, -heading.stepZ() * travelled);
+        BlockPos previousStart = start.offset(-heading.stepX() * travelled, 0, -heading.stepZ() * travelled);
         return Optional.of(new SpiralLeg(previousStart, previousWidth, previousHeight, previousYaw, !mainPath));
     }
 }

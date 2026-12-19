@@ -24,7 +24,7 @@ public final class ConfirmEquipmentPlacement extends Node {
             return fail(FailureCode.CONDITION_FALSE, "no pending placement");
         }
         boolean block = item.enderChest()
-            ? logistics.world().state(item.pos()).isOf(net.minecraft.block.Blocks.ENDER_CHEST)
+            ? logistics.world().state(item.pos()).is(net.minecraft.world.level.block.Blocks.ENDER_CHEST)
             : item.signature().matchesBlock(logistics.world().state(item.pos()));
         if (!block) {
             if (item.tracked()) throw new IllegalStateException("tracked " + role + " disappeared before opening");

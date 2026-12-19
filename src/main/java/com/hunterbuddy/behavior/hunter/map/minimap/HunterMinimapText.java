@@ -14,7 +14,7 @@ import meteordevelopment.meteorclient.renderer.text.TextRenderer;
 import meteordevelopment.meteorclient.renderer.text.VanillaTextRenderer;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 final class HunterMinimapText implements Runnable, HunterAtlasMeteor.Text {
     private record Label(String text, double x, double y, double scale, int color) {}
@@ -92,7 +92,7 @@ final class HunterMinimapText implements Runnable, HunterAtlasMeteor.Text {
 
     private double height(double scale) {
         TextRenderer font = TextRenderer.get();
-        if (font instanceof VanillaTextRenderer) return MinecraftClient.getInstance().textRenderer.fontHeight * scale;
+        if (font instanceof VanillaTextRenderer) return Minecraft.getInstance().font.lineHeight * scale;
         font.begin(scale / VANILLA_FACTOR, true, false);
         try {
             return font.getHeight();
@@ -103,7 +103,7 @@ final class HunterMinimapText implements Runnable, HunterAtlasMeteor.Text {
 
     private double measure(String text, double scale) {
         TextRenderer font = TextRenderer.get();
-        if (font instanceof VanillaTextRenderer) return MinecraftClient.getInstance().textRenderer.getWidth(text) * scale;
+        if (font instanceof VanillaTextRenderer) return Minecraft.getInstance().font.width(text) * scale;
         font.begin(scale / VANILLA_FACTOR, true, false);
         try {
             return font.getWidth(text);

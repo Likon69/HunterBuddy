@@ -19,13 +19,12 @@ import com.hunterbuddy.hud.text.HudText;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.client.texture.AbstractTexture;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
-
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import java.util.List;
 import java.util.Locale;
 
@@ -50,10 +49,10 @@ public class ChunkRadarHud extends HudElement {
         "Top-down view of the 1.12 trail the chunk-radar module is following.",
         ChunkRadarHud::new);
 
-    private static final Identifier RING = Identifier.of("hunterbuddy", "textures/radar/ring.png");
-    private static final Identifier GLOW = Identifier.of("hunterbuddy", "textures/radar/glow.png");
-    private static final Identifier MARKER = Identifier.of("hunterbuddy", "textures/radar/marker.png");
-    private static final Identifier CHEVRON = Identifier.of("hunterbuddy", "textures/radar/chevron.png");
+    private static final Identifier RING = Identifier.fromNamespaceAndPath("hunterbuddy", "textures/radar/ring.png");
+    private static final Identifier GLOW = Identifier.fromNamespaceAndPath("hunterbuddy", "textures/radar/glow.png");
+    private static final Identifier MARKER = Identifier.fromNamespaceAndPath("hunterbuddy", "textures/radar/marker.png");
+    private static final Identifier CHEVRON = Identifier.fromNamespaceAndPath("hunterbuddy", "textures/radar/chevron.png");
 
     public ChunkRadarHud() {
         super(INFO);
@@ -348,7 +347,7 @@ public class ChunkRadarHud extends HudElement {
 
         // Fades in and out rather than appearing. A panel that pops into being is
         // a panel you look at instead of through.
-        fade = MathHelper.clamp(fade + (wanted ? 1.0 : -1.0) * renderer.delta / 0.25, 0.0, 1.0);
+        fade = Mth.clamp(fade + (wanted ? 1.0 : -1.0) * renderer.delta / 0.25, 0.0, 1.0);
 
         if (fade <= 0.0) {
             setSize(0.0, 0.0);
@@ -359,8 +358,8 @@ public class ChunkRadarHud extends HudElement {
         double lineHeight = showText.get() ? HudText.textHeight(renderer, textShadow.get(), textScale.get()) : 0.0;
         setSize(box, box + lineHeight);
 
-        boolean here = MeteorClient.mc.world != null
-            && MeteorClient.mc.world.getRegistryKey().equals(World.OVERWORLD);
+        boolean here = MeteorClient.mc.level != null
+            && MeteorClient.mc.level.dimension().equals(Level.OVERWORLD);
 
         // Round panel for a round radar: a rectangular halo around a disc is four
         // corners of colour hanging off nothing.
@@ -378,7 +377,7 @@ public class ChunkRadarHud extends HudElement {
             return;
         }
 
-        Vec3d at = MeteorClient.mc.player.getEntityPos();
+        Vec3 at = MeteorClient.mc.player.position();
         centreX = at.x / 16.0;
         centreZ = at.z / 16.0;
         scale = box / (radius.get() * 2.0);
@@ -447,15 +446,15 @@ public class ChunkRadarHud extends HudElement {
         // Without a line the map follows your ten second course, never the raw
         // yaw: a map that spins with the mouse is unreadable while you look around.
         double target = Double.isNaN(up) ? radar.smoothedCourse() : up;
-        if (Double.isNaN(target)) target = MeteorClient.mc.player.getYaw();
+        if (Double.isNaN(target)) target = MeteorClient.mc.player.getYRot();
 
         if (Double.isNaN(turnedTo)) {
             turnedTo = target;
             return;
         }
 
-        turnedTo = MathHelper.wrapDegrees(
-            (float) (turnedTo + MathHelper.wrapDegrees((float) (target - turnedTo)) * 0.1));
+        turnedTo = Mth.wrapDegrees(
+            (float) (turnedTo + Mth.wrapDegrees((float) (target - turnedTo)) * 0.1));
     }
 
     /**
@@ -783,7 +782,7 @@ public class ChunkRadarHud extends HudElement {
     private void chevron(HudRenderer renderer, double rotation) {
         if (MeteorClient.mc.player == null) return;
 
-        double angle = Math.toRadians(MeteorClient.mc.player.getYaw() + rotation);
+        double angle = Math.toRadians(MeteorClient.mc.player.getYRot() + rotation);
         double fx = -Math.sin(angle);
         double fz = Math.cos(angle);
         double half = box / 2.0;
@@ -792,7 +791,7 @@ public class ChunkRadarHud extends HudElement {
 
         // The sprite points up at zero, and the rotation that sends (0,-1) onto the
         // screen direction (fx, fz) is the yaw plus half a turn.
-        double degrees = MeteorClient.mc.player.getYaw() + rotation + 180.0;
+        double degrees = MeteorClient.mc.player.getYRot() + rotation + 180.0;
         if (spriteTurned(renderer, CHEVRON, half - 8.0, half - 8.0, 16.0, 16.0, degrees,
             alpha(playerColor.get(), 1.0))) {
             return;
@@ -1010,7 +1009,7 @@ public class ChunkRadarHud extends HudElement {
 
             Renderer2D.TEXTURE.begin();
             Renderer2D.TEXTURE.texQuad(x + px, y + py, w, h, degrees, 0.0, 0.0, 1.0, 1.0, c);
-            Renderer2D.TEXTURE.render(texture.getGlTextureView(), texture.getSampler());
+            Renderer2D.TEXTURE.render(texture.getTextureView(), texture.getSampler());
         });
 
         return true;
@@ -1120,12 +1119,12 @@ public class ChunkRadarHud extends HudElement {
     private Color faded(SettingColor base, double[] p) {
         double half = box / 2.0;
         double distance = Math.hypot(p[0] - half, p[1] - half) / half;
-        return alpha(base, MathHelper.clamp(1.0 - 0.6 * distance, 0.4, 1.0) * chunkOpacity.get() / 100.0);
+        return alpha(base, Mth.clamp(1.0 - 0.6 * distance, 0.4, 1.0) * chunkOpacity.get() / 100.0);
     }
 
     /** Every colour on the panel goes through here, so the fade in and out is global. */
     private Color alpha(Color base, double factor) {
-        return new Color(base.r, base.g, base.b, (int) MathHelper.clamp(base.a * factor * fade, 0.0, 255.0));
+        return new Color(base.r, base.g, base.b, (int) Mth.clamp(base.a * factor * fade, 0.0, 255.0));
     }
 
     private SettingColor pick(Setting<SettingColor> own, SettingColor fromModule) {
@@ -1134,9 +1133,9 @@ public class ChunkRadarHud extends HudElement {
 
     private boolean hasSomethingToShow(ChunkRadar radar) {
         if (radar == null || !radar.isActive()) return false;
-        if (MeteorClient.mc.world == null) return false;
+        if (MeteorClient.mc.level == null) return false;
 
-        if (!MeteorClient.mc.world.getRegistryKey().equals(World.OVERWORLD)) {
+        if (!MeteorClient.mc.level.dimension().equals(Level.OVERWORLD)) {
             return !Double.isNaN(radar.guideHeading());
         }
 

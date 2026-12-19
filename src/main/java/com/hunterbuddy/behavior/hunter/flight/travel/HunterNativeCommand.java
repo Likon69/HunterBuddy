@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.flight.travel;
 
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterNativeCommand {
     private BlockPos commanded;
@@ -9,12 +9,12 @@ public final class HunterNativeCommand {
     private int pendingTicks;
 
     void aim(BlockPos desired, double heading) {
-        commanded = desired.toImmutable();
+        commanded = desired.immutable();
         commandedHeading = heading;
         pendingReason = "INITIAL";
     }
     void retarget(BlockPos desired, double heading, String reason) {
-        commanded = desired.toImmutable();
+        commanded = desired.immutable();
         commandedHeading = heading;
         pendingReason = reason;
         pendingTicks = 0;

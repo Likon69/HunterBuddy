@@ -13,9 +13,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.input.MouseButtonEvent;
 
 public final class HunterMapFooterBar {
     public static final int HEIGHT = 32;
@@ -41,7 +41,7 @@ public final class HunterMapFooterBar {
         return java.util.Arrays.stream(label.split("\\|")).map(part -> part.substring(part.indexOf(':') + 1).trim()).collect(java.util.stream.Collectors.joining(" | "));
     }
 
-    public void draw(DrawContext context, TextRenderer text, int width, int screenHeight, HunterTally.Report session, HunterAtlasPlan plan, String lava, HunterMapMouse mouse, int dockWidth) {
+    public void draw(GuiGraphics context, Font text, int width, int screenHeight, HunterTally.Report session, HunterAtlasPlan plan, String lava, HunterMapMouse mouse, int dockWidth) {
         int top = screenHeight - HEIGHT, middle = top + HEIGHT / 2, textTop = middle - HunterMapFont.height(text) / 2 + 1;
         context.fill(0, top, width, screenHeight, HunterMapTheme.BAR);
         HunterMapIcons.DOT.draw(context, HunterFooterLayout.MARGIN, middle, HunterMapTheme.STATE_RUNNING);
@@ -72,7 +72,7 @@ public final class HunterMapFooterBar {
 
     private static boolean hovered(HunterMapMouse mouse, HunterFooterLayout.Slot slot, int barTop) { return mouse.x() >= slot.left() && mouse.x() < slot.right() && mouse.y() >= barTop; }
 
-    public boolean click(Click click, int screenHeight) {
+    public boolean click(MouseButtonEvent click, int screenHeight) {
         if (click.button() != 0 || click.y() < screenHeight - HEIGHT) return false;
         for (HunterFooterLayout.Slot slot : slots) {
             if (click.x() < slot.left() || click.x() >= slot.right()) continue;

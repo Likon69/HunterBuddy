@@ -3,7 +3,7 @@ package com.hunterbuddy.behavior.farmer.survey;
 import com.hunterbuddy.behavior.farmer.mining.MaterialSite;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class SurveyOutcome {
     private MaterialSite selected;

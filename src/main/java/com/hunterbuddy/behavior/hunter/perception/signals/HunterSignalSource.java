@@ -3,7 +3,6 @@ package com.hunterbuddy.behavior.hunter.perception.signals;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-import net.minecraft.world.biome.BiomeKeys;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterArrowState;
 import com.hunterbuddy.behavior.hunter.perception.entities.HunterBotTrack;
 import com.hunterbuddy.behavior.hunter.perception.entities.HunterEndermanWatch;
@@ -28,47 +27,48 @@ import java.util.function.Consumer;
 import meteordevelopment.meteorclient.events.entity.EntityAddedEvent;
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.BarrelBlock;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ChestBlock;
-import net.minecraft.block.EnderChestBlock;
-import net.minecraft.block.ShulkerBoxBlock;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.ExperienceOrbEntity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.decoration.ArmorStandEntity;
-import net.minecraft.entity.decoration.ItemFrameEntity;
-import net.minecraft.entity.mob.ZombifiedPiglinEntity;
-import net.minecraft.entity.passive.AbstractHorseEntity;
-import net.minecraft.entity.passive.TameableEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.projectile.ArrowEntity;
-import net.minecraft.entity.projectile.ProjectileEntity;
-import net.minecraft.entity.projectile.SpectralArrowEntity;
-import net.minecraft.entity.vehicle.AbstractBoatEntity;
-import net.minecraft.entity.vehicle.AbstractMinecartEntity;
-import net.minecraft.entity.vehicle.ChestMinecartEntity;
-import net.minecraft.fluid.Fluids;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.network.packet.c2s.play.CloseHandledScreenC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractEntityC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
-import net.minecraft.network.packet.s2c.play.BlockEventS2CPacket;
-import net.minecraft.network.packet.s2c.play.BlockUpdateS2CPacket;
-import net.minecraft.network.packet.s2c.play.ChunkDeltaUpdateS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntityEquipmentUpdateS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntityTrackerUpdateS2CPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ClientboundBlockEventPacket;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.animal.equine.AbstractHorse;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.arrow.Arrow;
+import net.minecraft.world.entity.projectile.arrow.SpectralArrow;
+import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
+import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
+import net.minecraft.world.entity.vehicle.minecart.MinecartChest;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.BarrelBlock;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.EnderChestBlock;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.Fluids;
 
 public final class HunterSignalSource {
     private static final int REPORTED_LIMIT = 4096;
-    private final MinecraftClient client;
+    private final Minecraft client;
     private final HunterSignalPerception processor;
     private final HunterSettings settings;
     private final Consumer<String> log;
@@ -89,7 +89,7 @@ public final class HunterSignalSource {
     private volatile Frame frame;
     private HunterSignalCapture opened;
 
-    public HunterSignalSource(MinecraftClient client, HunterSignalPerception processor, HunterSettings settings, Consumer<String> log) {
+    public HunterSignalSource(Minecraft client, HunterSignalPerception processor, HunterSettings settings, Consumer<String> log) {
         this.client = client;
         this.processor = processor;
         this.settings = settings;
@@ -110,7 +110,7 @@ public final class HunterSignalSource {
         ownProjectiles.clear();
         forgetMobs();
         opened = null;
-        frame = new Frame(session, dimension, System.identityHashCode(client.getNetworkHandler().getConnection()),
+        frame = new Frame(session, dimension, System.identityHashCode(client.getConnection().getConnection()),
             client.player.getBlockX(), client.player.getBlockY(), client.player.getBlockZ());
     }
 
@@ -118,11 +118,11 @@ public final class HunterSignalSource {
     private void received(PacketEvent.Receive event) {
         Frame current = frame;
         if (current == null || event.isCancelled() || current.connection() != System.identityHashCode(event.connection)) return;
-        if (event.packet instanceof EntityTrackerUpdateS2CPacket packet) track(current, packet.id());
-        if (event.packet instanceof EntityEquipmentUpdateS2CPacket packet) track(current, packet.getEntityId());
-        if (event.packet instanceof BlockUpdateS2CPacket packet) noteFlow(packet.getPos(), packet.getState());
-        if (event.packet instanceof ChunkDeltaUpdateS2CPacket packet) packet.visitUpdates(this::noteFlow);
-        if (event.packet instanceof BlockEventS2CPacket packet && packet.getType() == 1 && packet.getData() > 0
+        if (event.packet instanceof ClientboundSetEntityDataPacket packet) track(current, packet.id());
+        if (event.packet instanceof ClientboundSetEquipmentPacket packet) track(current, packet.getEntity());
+        if (event.packet instanceof ClientboundBlockUpdatePacket packet) noteFlow(packet.getPos(), packet.getBlockState());
+        if (event.packet instanceof ClientboundSectionBlocksUpdatePacket packet) packet.runUpdates(this::noteFlow);
+        if (event.packet instanceof ClientboundBlockEventPacket packet && packet.getB0() == 1 && packet.getB1() > 0
             && (packet.getBlock() instanceof ChestBlock || packet.getBlock() instanceof EnderChestBlock
                 || packet.getBlock() instanceof ShulkerBoxBlock || packet.getBlock() instanceof BarrelBlock)) {
             BlockPos pos = packet.getPos();
@@ -134,27 +134,27 @@ public final class HunterSignalSource {
     @EventHandler
     private void added(EntityAddedEvent event) {
         Frame current = frame;
-        if (current != null && event.entity.getEntityWorld() == client.world) track(current, event.entity.getId());
+        if (current != null && event.entity.level() == client.level) track(current, event.entity.getId());
     }
 
     @EventHandler
     private void sent(PacketEvent.Sent event) {
         Frame current = frame;
         if (current == null || current.connection() != System.identityHashCode(event.connection)) return;
-        if (event.packet instanceof PlayerActionC2SPacket packet) {
+        if (event.packet instanceof ServerboundPlayerActionPacket packet) {
             switch (packet.getAction()) {
                 case DROP_ITEM, DROP_ALL_ITEMS -> action(current, HunterOwnActions.Action.DROP, null);
                 case START_DESTROY_BLOCK, STOP_DESTROY_BLOCK -> action(current, HunterOwnActions.Action.MINE, packet.getPos());
                 case RELEASE_USE_ITEM -> action(current, HunterOwnActions.Action.USE, null);
                 default -> {}
             }
-        } else if (event.packet instanceof PlayerInteractBlockC2SPacket packet) {
-            action(current, HunterOwnActions.Action.OPEN, packet.getBlockHitResult().getBlockPos());
-            action(current, HunterOwnActions.Action.USE, packet.getBlockHitResult().getBlockPos().offset(packet.getBlockHitResult().getSide()));
-        } else if (event.packet instanceof PlayerInteractItemC2SPacket) action(current, HunterOwnActions.Action.USE, null);
-        else if (event.packet instanceof PlayerInteractEntityC2SPacket) action(current, HunterOwnActions.Action.ATTACK, null);
-        else if (event.packet instanceof CloseHandledScreenC2SPacket) action(current, HunterOwnActions.Action.CLOSE, null);
-        else if (event.packet instanceof ClickSlotC2SPacket packet && (packet.actionType() == SlotActionType.THROW || packet.slot() == -999)) {
+        } else if (event.packet instanceof ServerboundUseItemOnPacket packet) {
+            action(current, HunterOwnActions.Action.OPEN, packet.getHitResult().getBlockPos());
+            action(current, HunterOwnActions.Action.USE, packet.getHitResult().getBlockPos().relative(packet.getHitResult().getDirection()));
+        } else if (event.packet instanceof ServerboundUseItemPacket) action(current, HunterOwnActions.Action.USE, null);
+        else if (event.packet instanceof ServerboundInteractPacket) action(current, HunterOwnActions.Action.ATTACK, null);
+        else if (event.packet instanceof ServerboundContainerClosePacket) action(current, HunterOwnActions.Action.CLOSE, null);
+        else if (event.packet instanceof ServerboundContainerClickPacket packet && (packet.clickType() == ClickType.THROW || packet.slotNum() == -999)) {
             action(current, HunterOwnActions.Action.DROP, null);
         }
     }
@@ -172,7 +172,7 @@ public final class HunterSignalSource {
 
     private void noteFlow(BlockPos pos, BlockState state) {
         Frame current = frame;
-        if (current == null || !current.dimension().openSky(pos.getY()) || !state.getFluidState().isOf(Fluids.FLOWING_LAVA)) return;
+        if (current == null || !current.dimension().openSky(pos.getY()) || !state.getFluidState().is(Fluids.FLOWING_LAVA)) return;
         if (inBasaltDeltas(pos)) {
             if (deltaChunksLogged.add(HunterCell.key(pos.getX() >> 4, pos.getZ() >> 4))) log.accept("HunterBot LAVA_FLOW_IGNORED reason=basalt_deltas chunk=" + (pos.getX() >> 4) + "," + (pos.getZ() >> 4));
             return;
@@ -180,7 +180,7 @@ public final class HunterSignalSource {
         lava.add(pos.getX(), pos.getY(), pos.getZ());
     }
 
-    private boolean inBasaltDeltas(BlockPos pos) { return client.world != null && client.world.getBiome(pos).matchesKey(BiomeKeys.BASALT_DELTAS); }
+    private boolean inBasaltDeltas(BlockPos pos) { return client.level != null && client.level.getBiome(pos).is(Biomes.BASALT_DELTAS); }
 
     private void track(Frame frame, int id) { offer(entities, new Tracked(frame.session(), id, 0, System.currentTimeMillis())); }
 
@@ -188,7 +188,7 @@ public final class HunterSignalSource {
 
     public void poll() {
         Frame current = frame;
-        if (current == null || client.player == null || client.world == null) return;
+        if (current == null || client.player == null || client.level == null) return;
         frame = new Frame(current.session(), current.dimension(), current.connection(), client.player.getBlockX(), client.player.getBlockY(), client.player.getBlockZ());
         HunterSignalPolicy policy = settings.signalPolicy();
         observeLavaAndPresence(current, policy);
@@ -199,7 +199,7 @@ public final class HunterSignalSource {
             if (action.action() == HunterOwnActions.Action.CLOSE) opened = null;
             processor.capture(action, policy);
         }
-        if (opened != null && client.currentScreen instanceof HandledScreen<?>) {
+        if (opened != null && client.screen instanceof AbstractContainerScreen<?>) {
             processor.capture(new HunterSignalCapture(current.session(), current.dimension(), System.currentTimeMillis(), null,
                 HunterOwnActions.Action.OPEN, opened.x(), opened.y(), opened.z(), null, false), policy);
         } else if (opened != null && System.currentTimeMillis() - opened.seenAt() > 1000) {
@@ -208,7 +208,7 @@ public final class HunterSignalSource {
             opened = null;
         }
         for (int id : Set.copyOf(ownProjectiles)) {
-            Entity entity = client.world.getEntityById(id);
+            Entity entity = client.level.getEntity(id);
             if (entity == null || entity.isRemoved()) ownProjectiles.remove(id);
             else capture(entity, current, policy, System.currentTimeMillis());
         }
@@ -218,10 +218,10 @@ public final class HunterSignalSource {
             if (tracked == null || actionPendingBefore(tracked.seenAt())) break;
             entities.poll();
             if (tracked.session() != current.session()) continue;
-            Entity entity = client.world.getEntityById(tracked.id());
+            Entity entity = client.level.getEntity(tracked.id());
             boolean captured = entity != null && capture(entity, current, policy, tracked.seenAt());
-            if (!captured && tracked.attempts() < 20 && (entity == null || entity instanceof TameableEntity
-                || entity instanceof AbstractHorseEntity || entity instanceof ZombifiedPiglinEntity)) {
+            if (!captured && tracked.attempts() < 20 && (entity == null || entity instanceof TamableAnimal
+                || entity instanceof AbstractHorse || entity instanceof ZombifiedPiglin)) {
                 offer(entities, new Tracked(tracked.session(), tracked.id(), tracked.attempts() + 1, tracked.seenAt()));
             }
         }
@@ -252,7 +252,7 @@ public final class HunterSignalSource {
     }
 
     private boolean captureMob(LivingEntity entity, Frame frame, HunterSignalPolicy policy, long seenAt) {
-        if (entity instanceof PlayerEntity || entity == client.player.getVehicle()) return false;
+        if (entity instanceof Player || entity == client.player.getVehicle()) return false;
         HunterMobFacts facts = view.facts(entity, System.currentTimeMillis());
         logExcludedCarry(entity, facts);
         boolean emitted = false;
@@ -266,12 +266,12 @@ public final class HunterSignalSource {
 
     private boolean firstReport(LivingEntity entity, HunterSignal.Kind kind) {
         if (reported.size() >= REPORTED_LIMIT) reported.clear();
-        return reported.computeIfAbsent(entity.getUuid(), ignored -> EnumSet.noneOf(HunterSignal.Kind.class)).add(kind);
+        return reported.computeIfAbsent(entity.getUUID(), ignored -> EnumSet.noneOf(HunterSignal.Kind.class)).add(kind);
     }
 
     private HunterSignalCapture mobCapture(LivingEntity entity, HunterSignal.Kind kind, HunterMobFacts facts, Frame frame, long seenAt) {
         return new HunterSignalCapture(frame.session(), frame.dimension(), seenAt, kind, null,
-            entity.getBlockX(), entity.getBlockY(), entity.getBlockZ(), entity.getUuid(), false, note(kind, facts));
+            entity.getBlockX(), entity.getBlockY(), entity.getBlockZ(), entity.getUUID(), false, note(kind, facts));
     }
 
     private String note(HunterSignal.Kind kind, HunterMobFacts facts) {
@@ -284,7 +284,7 @@ public final class HunterSignalSource {
     }
 
     private void logExcludedCarry(LivingEntity entity, HunterMobFacts facts) {
-        if (!facts.carry().carrying() || !facts.carry().excluded() || !excludedLogged.add(entity.getUuid())) return;
+        if (!facts.carry().carrying() || !facts.carry().excluded() || !excludedLogged.add(entity.getUUID())) return;
         if (excludedLogged.size() >= REPORTED_LIMIT) excludedLogged.clear();
         log.accept("HunterBot ENDERMAN_CARRY_EXCLUDED reason=" + facts.carry().presence() + " block=" + facts.carry().block().id()
             + " pos=" + entity.getBlockX() + "," + entity.getBlockY() + "," + entity.getBlockZ());
@@ -301,30 +301,30 @@ public final class HunterSignalSource {
     private boolean captureKind(Entity entity, Frame frame, HunterSignalPolicy policy, long seenAt) {
         HunterSignal.Kind kind = null;
         boolean own = entity == client.player.getVehicle();
-        if (entity instanceof ProjectileEntity projectile) {
+        if (entity instanceof Projectile projectile) {
             own = projectile.getOwner() == client.player;
             if (own && ownProjectiles.size() < 128) ownProjectiles.add(entity.getId());
-            if (!own && (entity instanceof ArrowEntity arrow && HunterArrowState.read(arrow)
-                || entity instanceof SpectralArrowEntity spectral && HunterArrowState.read(spectral))) kind = HunterSignal.Kind.ARROW;
+            if (!own && (entity instanceof Arrow arrow && HunterArrowState.read(arrow)
+                || entity instanceof SpectralArrow spectral && HunterArrowState.read(spectral))) kind = HunterSignal.Kind.ARROW;
         } else if (entity instanceof ItemEntity item) { kind = HunterSignal.Kind.ITEM; own = item.getOwner() == client.player; }
-        else if (entity instanceof ExperienceOrbEntity) kind = HunterSignal.Kind.XP;
-        else if (entity instanceof AbstractBoatEntity) kind = HunterSignal.Kind.BOAT;
-        else if (entity instanceof AbstractMinecartEntity && !(entity instanceof ChestMinecartEntity)) kind = HunterSignal.Kind.MINECART;
-        else if (entity instanceof ItemFrameEntity) kind = HunterSignal.Kind.FRAME;
-        else if (entity instanceof ArmorStandEntity stand) { if (!equipment.naturalArmorStand(stand)) kind = HunterSignal.Kind.ARMOR_STAND; }
-        else if (entity instanceof TameableEntity pet && pet.isTamed() && pet.getOwnerReference() != null) {
+        else if (entity instanceof ExperienceOrb) kind = HunterSignal.Kind.XP;
+        else if (entity instanceof AbstractBoat) kind = HunterSignal.Kind.BOAT;
+        else if (entity instanceof AbstractMinecart && !(entity instanceof MinecartChest)) kind = HunterSignal.Kind.MINECART;
+        else if (entity instanceof ItemFrame) kind = HunterSignal.Kind.FRAME;
+        else if (entity instanceof ArmorStand stand) { if (!equipment.naturalArmorStand(stand)) kind = HunterSignal.Kind.ARMOR_STAND; }
+        else if (entity instanceof TamableAnimal pet && pet.isTame() && pet.getOwnerReference() != null) {
             kind = HunterSignal.Kind.TAMED;
-            own = pet.getOwnerReference().getUuid().equals(client.player.getUuid());
-        } else if (entity instanceof AbstractHorseEntity horse && horse.isTame() && horse.getOwnerReference() != null) {
+            own = pet.getOwnerReference().getUUID().equals(client.player.getUUID());
+        } else if (entity instanceof AbstractHorse horse && horse.isTamed() && horse.getOwnerReference() != null) {
             kind = HunterSignal.Kind.TAMED;
-            own = horse.getOwnerReference().getUuid().equals(client.player.getUuid());
-        } else if (entity instanceof ZombifiedPiglinEntity && frame.dimension() == HunterDimension.OVERWORLD && entity.isOnGround()) {
+            own = horse.getOwnerReference().getUUID().equals(client.player.getUUID());
+        } else if (entity instanceof ZombifiedPiglin && frame.dimension() == HunterDimension.OVERWORLD && entity.onGround()) {
             kind = HunterSignal.Kind.PIGLIN;
         }
         if (kind == null && !own) return false;
         processor.capture(new HunterSignalCapture(frame.session(), frame.dimension(), seenAt, kind,
-            own && entity instanceof ProjectileEntity ? HunterOwnActions.Action.USE : null,
-            entity.getBlockX(), entity.getBlockY(), entity.getBlockZ(), entity.getUuid(), own), policy);
+            own && entity instanceof Projectile ? HunterOwnActions.Action.USE : null,
+            entity.getBlockX(), entity.getBlockY(), entity.getBlockZ(), entity.getUUID(), own), policy);
         return true;
     }
 

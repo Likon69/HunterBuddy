@@ -1,6 +1,6 @@
 package com.hunterbuddy.modules.flowesp;
 
-import net.minecraft.fluid.FluidState;
+import net.minecraft.world.level.material.FluidState;
 
 final class OverworldRules implements ScanRules {
     private final DimensionOptions options;

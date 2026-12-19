@@ -4,13 +4,13 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.EmptyBlockView;
+import net.minecraft.core.BlockPos;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 
 public final class DugHoles {
 
@@ -40,7 +40,7 @@ public final class DugHoles {
         Blocks.CALCITE, Blocks.SMOOTH_BASALT
     );
 
-    private static volatile byte[] classCache = new byte[Math.max(1, Block.STATE_IDS.size())];
+    private static volatile byte[] classCache = new byte[Math.max(1, Block.BLOCK_STATE_REGISTRY.size())];
 
     private static final ThreadLocal<byte[]> GRID_BUFFER = new ThreadLocal<>();
     private static final ThreadLocal<int[]> SURFACE_BUFFER = new ThreadLocal<>();
@@ -151,9 +151,9 @@ public final class DugHoles {
     }
 
     private static byte classify(BlockState state) {
-        if (state == null || state.isOf(Blocks.VOID_AIR)) return CLS_SOLID;
+        if (state == null || state.is(Blocks.VOID_AIR)) return CLS_SOLID;
 
-        int id = Block.getRawIdFromState(state);
+        int id = Block.getId(state);
         byte[] table = classCache;
         if (id >= table.length) table = growClassCache(id);
 
@@ -180,15 +180,15 @@ public final class DugHoles {
     }
 
     private static byte computeClass(BlockState state) {
-        if (state.isOf(Blocks.AIR)) return CLS_AIR;
-        if (state.isOf(Blocks.CAVE_AIR)) return CLS_CAVE;
+        if (state.is(Blocks.AIR)) return CLS_AIR;
+        if (state.is(Blocks.CAVE_AIR)) return CLS_CAVE;
 
         FluidState fluid = state.getFluidState();
-        boolean collisionEmpty = state.getCollisionShape(EmptyBlockView.INSTANCE, BlockPos.ORIGIN).isEmpty();
+        boolean collisionEmpty = state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).isEmpty();
 
         if (!fluid.isEmpty()) {
-            if (collisionEmpty && fluid.isIn(FluidTags.WATER)) return CLS_WATER;
-            if (collisionEmpty && fluid.isIn(FluidTags.LAVA)) return CLS_LAVA;
+            if (collisionEmpty && fluid.is(FluidTags.WATER)) return CLS_WATER;
+            if (collisionEmpty && fluid.is(FluidTags.LAVA)) return CLS_LAVA;
             return CLS_SOLID;
         }
 

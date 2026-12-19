@@ -22,18 +22,18 @@ import meteordevelopment.meteorclient.systems.modules.movement.elytrafly.ElytraF
 import meteordevelopment.meteorclient.systems.modules.movement.elytrafly.ElytraFly;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket;
-import net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket.Mode;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.util.Hand;
-import net.minecraft.world.World;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 public class Pitch40 extends Module {
    private final SettingGroup sgGeneral = this.settings.getDefaultGroup();
@@ -213,12 +213,12 @@ public class Pitch40 extends Module {
    private ElytraRecast elytraRecast = null;
    private boolean rocketBoostEnabledByUs = false;
    private boolean oldElytraAutoFirework = false;
-   private RegistryKey<World> lastDimension = null;
+   private ResourceKey<Level> lastDimension = null;
    private boolean userDisabledElytraFly = false;
    private boolean wasElytraFlyActive = false;
    private int elytraFlyRetryDelay = 0;
    private static final int ELYTRA_FLY_RETRY_DELAY_TICKS = 20;
-   private volatile Hand chestSwapBurstHand = null;
+   private volatile InteractionHand chestSwapBurstHand = null;
    private volatile long chestSwapNextBurst = 0L;
    private String chestSwapBlockedReason = null;
    private int chestSwapMisses = 0;
@@ -306,7 +306,7 @@ public class Pitch40 extends Module {
       this.peakY = this.mc.player != null ? this.mc.player.getY() : 0.0;
       this.troughY = this.peakY;
       this.elytraRecast = (ElytraRecast)Modules.get().get(ElytraRecast.class);
-      this.lastDimension = this.mc.world != null ? this.mc.world.getRegistryKey() : null;
+      this.lastDimension = this.mc.level != null ? this.mc.level.dimension() : null;
       this.chestSwapBurstHand = null;
       this.chestSwapNextBurst = 0L;
       this.chestSwapBlockedReason = null;
@@ -362,7 +362,7 @@ public class Pitch40 extends Module {
 
       this.rocketBoostEnabledByUs = false;
 
-      if ((Boolean)this.chestSwap.get() && this.mc.player != null && this.mc.player.isGliding()) {
+      if ((Boolean)this.chestSwap.get() && this.mc.player != null && this.mc.player.isFallFlying()) {
          if (!this.handBackGlide()) {
             com.hunterbuddy.modules.mixin.accessors.PlayerInventoryAccessor offInv = (com.hunterbuddy.modules.mixin.accessors.PlayerInventoryAccessor) this.mc.player.getInventory();
             int offSlot = offInv.getSelectedSlot();
@@ -379,14 +379,14 @@ public class Pitch40 extends Module {
 
    @EventHandler
    private void onTick(Pre event) {
-      if (this.mc.player != null && this.mc.world != null) {
-         if (this.lastTickAge == this.mc.player.age) {
+      if (this.mc.player != null && this.mc.level != null) {
+         if (this.lastTickAge == this.mc.player.tickCount) {
             return;
          }
 
-         this.lastTickAge = this.mc.player.age;
+         this.lastTickAge = this.mc.player.tickCount;
          this.serviceChestSwap();
-         RegistryKey<World> currentDimension = this.mc.world.getRegistryKey();
+         ResourceKey<Level> currentDimension = this.mc.level.dimension();
          if (this.lastDimension != null && !this.lastDimension.equals(currentDimension)) {
             this.info("Dimension changed! Syncing bounds to ElytraFly.", new Object[0]);
             this.lastDimension = currentDimension;
@@ -407,7 +407,7 @@ public class Pitch40 extends Module {
 
             this.wasElytraFlyActive = elytraFlyActive;
             if (!elytraFlyActive) {
-               boolean isValidDimension = World.OVERWORLD.equals(currentDimension) || World.END.equals(currentDimension);
+               boolean isValidDimension = Level.OVERWORLD.equals(currentDimension) || Level.END.equals(currentDimension);
                if (this.elytraFlyRetryDelay > 0) {
                   this.elytraFlyRetryDelay--;
                   this.goingUp = false;
@@ -434,13 +434,13 @@ public class Pitch40 extends Module {
 
                if (this.elytraSwapSlot != -1) {
                   InvUtils.swap(this.elytraSwapSlot, true);
-                  this.mc.interactionManager.interactItem(this.mc.player, Hand.MAIN_HAND);
+                  this.mc.gameMode.useItem(this.mc.player, InteractionHand.MAIN_HAND);
                   InvUtils.swapBack();
                   this.elytraSwapSlot = -1;
                }
 
                double playerY = this.mc.player.getY();
-               double velocityY = this.mc.player.getVelocity().y;
+               double velocityY = this.mc.player.getDeltaMovement().y;
                boolean wasGoingUp = this.goingUp;
                this.goingUp = velocityY > 0.0;
                if (wasGoingUp && !this.goingUp) {
@@ -500,8 +500,8 @@ public class Pitch40 extends Module {
          return;
       }
 
-      boolean gliderWorn = GliderSwap.isGlider(this.mc.player.getEquippedStack(EquipmentSlot.CHEST));
-      if (!this.mc.player.isGliding()) {
+      boolean gliderWorn = GliderSwap.isGlider(this.mc.player.getItemBySlot(EquipmentSlot.CHEST));
+      if (!this.mc.player.isFallFlying()) {
          this.handBackGlide();
          GlideClearHold.release(this);
          return;
@@ -536,7 +536,7 @@ public class Pitch40 extends Module {
          return;
       }
 
-      long age = this.mc.player.age;
+      long age = this.mc.player.tickCount;
       int interval = (Integer)this.swapInterval.get();
       if (gliderWorn) {
          if (!GlideClearHold.holding()) {
@@ -547,9 +547,9 @@ public class Pitch40 extends Module {
             return;
          }
 
-         Hand chestHand = GliderSwap.chestPieceHand(this.mc.player);
+         InteractionHand chestHand = GliderSwap.chestPieceHand(this.mc.player);
          if (chestHand != null && age >= this.chestSwapNextBurst) {
-            if (this.mc.currentScreen instanceof HandledScreen) {
+            if (this.mc.screen instanceof AbstractContainerScreen) {
                this.holdBurst("wait-screen");
                return;
             }
@@ -575,7 +575,7 @@ public class Pitch40 extends Module {
          return;
       }
 
-      Hand gliderHand = GliderSwap.gliderHand(this.mc.player);
+      InteractionHand gliderHand = GliderSwap.gliderHand(this.mc.player);
       if (gliderHand == null) {
          return;
       }
@@ -585,9 +585,9 @@ public class Pitch40 extends Module {
       }
    }
 
-   private boolean burst(Hand gliderHand, boolean swapBack) {
-      long age = this.mc.player.age;
-      if (this.mc.currentScreen instanceof HandledScreen) {
+   private boolean burst(InteractionHand gliderHand, boolean swapBack) {
+      long age = this.mc.player.tickCount;
+      if (this.mc.screen instanceof AbstractContainerScreen) {
          return this.holdBurst("wait-screen");
       }
 
@@ -601,7 +601,7 @@ public class Pitch40 extends Module {
       }
 
       if (gliderHand == null
-         && !GliderSwap.isGlider(this.mc.player.getEquippedStack(EquipmentSlot.CHEST))
+         && !GliderSwap.isGlider(this.mc.player.getItemBySlot(EquipmentSlot.CHEST))
          && GliderSwap.gliderSlot(this.mc.player) >= 9
          && !QuietClicks.readyOrSettle()) {
          return this.holdBurst("wait-quiet");
@@ -616,9 +616,9 @@ public class Pitch40 extends Module {
          GliderSwap.wearGlider(this.mc.player);
       }
 
-      this.mc.getNetworkHandler().sendPacket(new ClientCommandC2SPacket(this.mc.player, Mode.START_FALL_FLYING));
-      this.mc.player.startGliding();
-      this.mc.options.jumpKey.setPressed(true);
+      this.mc.getConnection().send(new ServerboundPlayerCommandPacket(this.mc.player, Action.START_FALL_FLYING));
+      this.mc.player.startFallFlying();
+      this.mc.options.keyJump.setDown(true);
       this.chestSwapJumpHeld = true;
       this.chestSwapBurstHand = swapBack ? gliderHand : null;
       this.chestSwapNextBurst = age + (Integer)this.swapInterval.get();
@@ -649,9 +649,9 @@ public class Pitch40 extends Module {
          return;
       }
 
-      if (event.packet instanceof ClientCommandC2SPacket command && command.getMode() == Mode.START_FALL_FLYING) {
-         this.lastStartAge = this.mc.player.age;
-      } else if (event.packet instanceof PlayerMoveC2SPacket move) {
+      if (event.packet instanceof ServerboundPlayerCommandPacket command && command.getAction() == Action.START_FALL_FLYING) {
+         this.lastStartAge = this.mc.player.tickCount;
+      } else if (event.packet instanceof ServerboundMovePlayerPacket move) {
          this.prevMoveGround = this.lastMoveGround;
          this.lastMoveGround = move.isOnGround();
       }
@@ -665,7 +665,7 @@ public class Pitch40 extends Module {
                   Locale.ROOT,
                   "[Pitch40 chest-swap] %s vy=%.3f depth=%d y=%.1f %s",
                   what,
-                  this.mc.player.getVelocity().y,
+                  this.mc.player.getDeltaMovement().y,
                   this.lastClearanceDepth,
                   this.mc.player.getY(),
                   fields
@@ -677,7 +677,7 @@ public class Pitch40 extends Module {
    private void releaseChestSwapJump() {
       if (this.chestSwapJumpHeld) {
          this.chestSwapJumpHeld = false;
-         this.mc.options.jumpKey.setPressed(false);
+         this.mc.options.keyJump.setDown(false);
       }
    }
 
@@ -687,13 +687,13 @@ public class Pitch40 extends Module {
       }
 
       this.chestSwapBurstHand = null;
-      if (GliderSwap.isGlider(this.mc.player.getEquippedStack(EquipmentSlot.CHEST))) {
+      if (GliderSwap.isGlider(this.mc.player.getItemBySlot(EquipmentSlot.CHEST))) {
          return true;
       }
 
-      Hand gliderHand = GliderSwap.gliderHand(this.mc.player);
-      if (!this.mc.player.isGliding()) {
-         if (this.mc.currentScreen instanceof HandledScreen) {
+      InteractionHand gliderHand = GliderSwap.gliderHand(this.mc.player);
+      if (!this.mc.player.isFallFlying()) {
+         if (this.mc.screen instanceof AbstractContainerScreen) {
             return this.holdBurst("wait-screen");
          }
 
@@ -732,18 +732,18 @@ public class Pitch40 extends Module {
          return false;
       }
 
-      int feet = MathHelper.floor(y);
-      BlockPos.Mutable pos = new BlockPos.Mutable();
+      int feet = Mth.floor(y);
+      BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 
       for (int above = 1; above <= 2; above++) {
-         pos.set(MathHelper.floor(x), feet + above, MathHelper.floor(z));
-         if (!this.mc.world.getBlockState(pos).getCollisionShape(this.mc.world, pos).isEmpty()) {
+         pos.set(Mth.floor(x), feet + above, Mth.floor(z));
+         if (!this.mc.level.getBlockState(pos).getCollisionShape(this.mc.level, pos).isEmpty()) {
             return false;
          }
       }
 
-      double descent = Math.max(0.0, -this.mc.player.getVelocity().y);
-      int depth = Math.max((Integer)this.minAirBelow.get(), MathHelper.ceil(descent * 2.0 * (Integer)this.swapInterval.get()));
+      double descent = Math.max(0.0, -this.mc.player.getDeltaMovement().y);
+      int depth = Math.max((Integer)this.minAirBelow.get(), Mth.ceil(descent * 2.0 * (Integer)this.swapInterval.get()));
       this.lastClearanceDepth = depth;
 
       for (int cornerX = -1; cornerX <= 1; cornerX += 2) {
@@ -758,13 +758,13 @@ public class Pitch40 extends Module {
    }
 
    private boolean columnClear(double x, double z, int feet, int depth) {
-      BlockPos.Mutable pos = new BlockPos.Mutable();
-      int blockX = MathHelper.floor(x);
-      int blockZ = MathHelper.floor(z);
+      BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+      int blockX = Mth.floor(x);
+      int blockZ = Mth.floor(z);
 
       for (int dy = 1; dy <= depth; dy++) {
          pos.set(blockX, feet - dy, blockZ);
-         if (!this.mc.world.getBlockState(pos).getCollisionShape(this.mc.world, pos).isEmpty()) {
+         if (!this.mc.level.getBlockState(pos).getCollisionShape(this.mc.level, pos).isEmpty()) {
             return false;
          }
       }
@@ -774,7 +774,7 @@ public class Pitch40 extends Module {
 
    @EventHandler
    private void onPlaySound(meteordevelopment.meteorclient.events.world.PlaySoundEvent event) {
-      if ((Boolean)this.chestSwap.get() && event.sound != null && GliderSwap.isSwapSound(event.sound.getId())) {
+      if ((Boolean)this.chestSwap.get() && event.sound != null && GliderSwap.isSwapSound(event.sound.getIdentifier())) {
          event.cancel();
       }
    }
@@ -782,7 +782,7 @@ public class Pitch40 extends Module {
    @EventHandler
    private void onSendMovementPackets(SendMovementPacketsEvent.Pre event) {
       if (this.chestSwapBurstHand != null && this.mc.player != null) {
-         Hand hand = this.chestSwapBurstHand;
+         InteractionHand hand = this.chestSwapBurstHand;
          this.chestSwapBurstHand = null;
          GliderSwap.swapSilently(hand);
       }
@@ -790,20 +790,20 @@ public class Pitch40 extends Module {
 
    @EventHandler
    private void onReceivePacket(Receive event) {
-      net.minecraft.client.network.ClientPlayerEntity player = this.mc.player;
+      net.minecraft.client.player.LocalPlayer player = this.mc.player;
       if (!(Boolean)this.chestSwap.get() || player == null) {
          return;
       }
 
-      if (event.packet instanceof PlayerPositionLookS2CPacket
-         || event.packet instanceof net.minecraft.network.packet.s2c.play.PlayerRespawnS2CPacket
-         || event.packet instanceof net.minecraft.network.packet.s2c.common.DisconnectS2CPacket
-         || event.packet instanceof net.minecraft.network.packet.s2c.play.ExplosionS2CPacket explosion && explosion.playerKnockback().isPresent()
-         || event.packet instanceof net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket velocity
-            && velocity.getEntityId() == player.getId()) {
+      if (event.packet instanceof ClientboundPlayerPositionPacket
+         || event.packet instanceof net.minecraft.network.protocol.game.ClientboundRespawnPacket
+         || event.packet instanceof net.minecraft.network.protocol.common.ClientboundDisconnectPacket
+         || event.packet instanceof net.minecraft.network.protocol.game.ClientboundExplodePacket explosion && explosion.playerKnockback().isPresent()
+         || event.packet instanceof net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket velocity
+            && velocity.getId() == player.getId()) {
          GlideClearHold.flushAheadOfTeleport();
          this.chestSwapBurstHand = null;
-         this.chestSwapNextBurst = player.age + (Integer)this.swapInterval.get();
+         this.chestSwapNextBurst = player.tickCount + (Integer)this.swapInterval.get();
          return;
       }
 
@@ -811,7 +811,7 @@ public class Pitch40 extends Module {
    }
 
    private double getSpeedBPS() {
-      Vec3d velocity = this.mc.player.getVelocity();
+      Vec3 velocity = this.mc.player.getDeltaMovement();
       double speedPerTick = Math.sqrt(
          velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z
       );
@@ -819,14 +819,14 @@ public class Pitch40 extends Module {
    }
 
    private void checkAndUseFirework() {
-      float pitch = this.mc.player == null ? 0.0F : this.mc.player.getPitch();
+      float pitch = this.mc.player == null ? 0.0F : this.mc.player.getXRot();
       boolean levellingOut = pitch > this.lastPitch;
       this.lastPitch = pitch;
       if (this.rockets.get() == RocketMode.Off || !(Boolean)this.autoFirework.get() || this.fireworkCooldown > 0) {
          return;
       }
 
-      if (this.mc.player == null || !this.mc.player.isGliding()) {
+      if (this.mc.player == null || !this.mc.player.isFallFlying()) {
          return;
       }
 
@@ -850,7 +850,7 @@ public class Pitch40 extends Module {
       }
 
       if ((Boolean)this.chestSwap.get()
-         && !(GliderSwap.isGlider(this.mc.player.getEquippedStack(EquipmentSlot.CHEST)) && GliderSwap.chestPieceHand(this.mc.player) == null)) {
+         && !(GliderSwap.isGlider(this.mc.player.getItemBySlot(EquipmentSlot.CHEST)) && GliderSwap.chestPieceHand(this.mc.player) == null)) {
          this.rocketPending = true;
          return;
       }

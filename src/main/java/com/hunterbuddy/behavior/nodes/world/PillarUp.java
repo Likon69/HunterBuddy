@@ -15,8 +15,8 @@ import com.hunterbuddy.behavior.resource.Outputs;
 import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
 
 public final class PillarUp extends Action {
     private final ToDoubleFunction<TickContext> targetY;
@@ -62,7 +62,7 @@ public final class PillarUp extends Action {
         double target = targetY.applyAsDouble(ctx);
         if (!Double.isFinite(target)) return fail(FailureCode.NO_OPTION, "pillar target is missing");
         var sensors = ctx.sensors();
-        if (!world.available() || !world.inBounds(BlockPos.ofFloored(sensors.x(), target, sensors.z()))) {
+        if (!world.available() || !world.inBounds(BlockPos.containing(sensors.x(), target, sensors.z()))) {
             return fail(FailureCode.UNREACHABLE, "pillar target outside world");
         }
         if (!world.loaded(world.feet())) return fail(FailureCode.UNREACHABLE, "pillar chunk is not loaded");
@@ -84,13 +84,13 @@ public final class PillarUp extends Action {
         if (world.findSlot(block) < 0) return fail(FailureCode.MISSING_ITEM, "pillar reserve=25; no usable throwaway block");
         if (stage == Stage.READY && sensors.onGround()) {
             base = world.feet();
-            if (!world.state(base).isReplaceable()) return fail(FailureCode.REFUSED, "pillar starts from a full block surface");
+            if (!world.state(base).canBeReplaced()) return fail(FailureCode.REFUSED, "pillar starts from a full block surface");
             stage = Stage.JUMPING;
         }
         if (base == null) return new Running("waiting to start pillar jump from ground");
-        if (!world.cleared(base.up()) || !world.cleared(base.up(2))) return fail(FailureCode.UNREACHABLE, "pillar headroom is blocked");
+        if (!world.cleared(base.above()) || !world.cleared(base.above(2))) return fail(FailureCode.UNREACHABLE, "pillar headroom is blocked");
         outputs.movement(ctx.owner(), new MovementIntent(false, false, false, false, true, false, false));
-        if (sensors.y() < base.getY() + 1 || !world.state(base).isReplaceable()) return new Running("pillar jump above placement");
+        if (sensors.y() < base.getY() + 1 || !world.state(base).canBeReplaced()) return new Running("pillar jump above placement");
         NodeResult placed = outputs.placement().place(ctx, base, block, false);
         if (placed instanceof Success) stage = Stage.CONFIRMING;
         return placed instanceof Success ? new Running("pillar block emitted; waiting for landing") : placed;

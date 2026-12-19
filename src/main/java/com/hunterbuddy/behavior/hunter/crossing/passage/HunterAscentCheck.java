@@ -6,7 +6,7 @@ import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.modules.mine.BreakMath;
 import com.hunterbuddy.util.Rockets;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class HunterAscentCheck {
     private static final double JUMP_HEIGHT_BLOCKS = 1.25;
@@ -23,7 +23,7 @@ final class HunterAscentCheck {
 
     static int breakBudgetTicks(WorldReader world, BlockPos pos) {
         var player = world.client().player;
-        float delta = BreakMath.delta(player, world.state(pos), world.client().world, pos);
+        float delta = BreakMath.delta(player, world.state(pos), world.client().level, pos);
         return (delta <= 0 ? 0 : (int) Math.ceil(1.0 / delta)) + BREAK_LIMIT_TICKS;
     }
 

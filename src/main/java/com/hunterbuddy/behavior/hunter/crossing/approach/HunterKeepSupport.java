@@ -14,7 +14,7 @@ import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterKeepSupport extends Decorator {
     private final Function<Sensors, BlockPos> support;
@@ -37,7 +37,7 @@ public final class HunterKeepSupport extends Decorator {
             || HunterDimension.from(sensors.dimensionKey()) != check.originDimension()) return null;
         if (!check.platform().standing() && check.drop().cut() == null) return null;
         BlockPos feet = check.route().world().feet();
-        return HunterAnchorSupport.solidSupport(check.route().world(), feet) ? feet.down() : null;
+        return HunterAnchorSupport.solidSupport(check.route().world(), feet) ? feet.below() : null;
     }
 
     @Override protected void onStart(TickContext ctx) { movement = null; lastState = ""; activation().defer(() -> release(ctx)); }

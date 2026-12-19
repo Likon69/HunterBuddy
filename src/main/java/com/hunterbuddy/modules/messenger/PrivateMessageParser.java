@@ -6,8 +6,8 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
-import net.minecraft.text.Text;
-import net.minecraft.text.TranslatableTextContent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 
 public final class PrivateMessageParser {
     private static final String INCOMING_KEY = "commands.message.display.incoming";
@@ -18,15 +18,15 @@ public final class PrivateMessageParser {
 
     private final Map<String, Pattern> compiled = new HashMap<>();
 
-    public String describe(Text message) {
-        String key = message.getContent() instanceof TranslatableTextContent translatable ? translatable.getKey() : "-";
+    public String describe(Component message) {
+        String key = message.getContents() instanceof TranslatableContents translatable ? translatable.getKey() : "-";
         return "key=" + key + " text=\"" + message.getString() + "\"";
     }
 
-    public Optional<PrivateMessage> parse(Text message, MessengerSettings cfg) {
+    public Optional<PrivateMessage> parse(Component message, MessengerSettings cfg) {
         long now = System.currentTimeMillis();
 
-        if (cfg.useVanillaKeys.get() && message.getContent() instanceof TranslatableTextContent translatable) {
+        if (cfg.useVanillaKeys.get() && message.getContents() instanceof TranslatableContents translatable) {
             String key = translatable.getKey();
             Object[] args = translatable.getArgs();
             boolean incoming = key.equals(INCOMING_KEY);
@@ -87,6 +87,6 @@ public final class PrivateMessageParser {
     }
 
     private static String plain(Object argument) {
-        return argument instanceof Text text ? text.getString() : String.valueOf(argument);
+        return argument instanceof Component text ? text.getString() : String.valueOf(argument);
     }
 }

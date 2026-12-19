@@ -76,14 +76,14 @@ public final class HunterMcpBridge {
 
     public static HunterMcpMapRendered mapImage(McpCoords coords, com.hunterbuddy.mcp.hunter.McpIds ids, HunterMcpMapRequest request) {
         HunterDimension dimension = dimension(request.dimension());
-        String server = HunterWorldSession.serverOf(net.minecraft.client.MinecraftClient.getInstance());
+        String server = HunterWorldSession.serverOf(net.minecraft.client.Minecraft.getInstance());
         HunterAtlas atlas = HunterAtlasMaps.atlas(server, dimension);
         HunterGrid grid = runtime == null ? atlas.mcpGrid() : runtime.regions().grid(dimension);
         return new HunterMcpMapImage(new HunterMcpMapContext(coords, ids, dimension, server, atlas, grid, request)).render();
     }
 
     private static HunterDimension dimension(String key) {
-        if (key == null || key.isEmpty()) key = net.minecraft.client.MinecraftClient.getInstance().world.getRegistryKey().getValue().toString();
+        if (key == null || key.isEmpty()) key = net.minecraft.client.Minecraft.getInstance().level.dimension().identifier().toString();
         String normalized = McpDimension.key(key);
         for (HunterDimension dimension : HunterDimension.values()) if (dimension.name().equals(normalized)) return dimension;
         throw new IllegalArgumentException("unsupported map dimension");
@@ -91,7 +91,7 @@ public final class HunterMcpBridge {
 
     public static JsonObject select(com.hunterbuddy.mcp.hunter.McpIds ids, String key, java.util.List<String> tokens) {
         HunterDimension dimension = dimension(key);
-        String server = HunterWorldSession.serverOf(net.minecraft.client.MinecraftClient.getInstance());
+        String server = HunterWorldSession.serverOf(net.minecraft.client.Minecraft.getInstance());
         String scope = server + "|" + dimension;
         HunterGrid grid = runtime == null ? HunterAtlasMaps.atlas(server, dimension).mcpGrid() : runtime.regions().grid(dimension);
         java.util.List<String> selection = new java.util.ArrayList<>();
@@ -123,7 +123,7 @@ public final class HunterMcpBridge {
     }
 
     public static JsonObject order(McpCoords coords, com.hunterbuddy.mcp.hunter.McpIds ids, String key, String kind, long x, long z, boolean here, String token, long radius) {
-        String server = HunterWorldSession.serverOf(net.minecraft.client.MinecraftClient.getInstance());
+        String server = HunterWorldSession.serverOf(net.minecraft.client.Minecraft.getInstance());
         long cursor = HunterLogBuffer.get().next();
         HunterMapOrders.Note baseline = HunterMapOrders.lastNote(server);
         String baselineText = HunterMapOrders.last(server);
@@ -135,8 +135,8 @@ public final class HunterMcpBridge {
     }
 
     public static void sampleOrders() {
-        var client = net.minecraft.client.MinecraftClient.getInstance();
-        if (client.world == null) return;
+        var client = net.minecraft.client.Minecraft.getInstance();
+        if (client.level == null) return;
         String server = HunterWorldSession.serverOf(client);
         HunterMapOrders.Note note = HunterMapOrders.lastNote(server);
         ORDERS.observe(note == null ? null : note.state().label(), note == null ? null : note.reason(), HunterMapOrders.last(server), System.currentTimeMillis());
@@ -146,7 +146,7 @@ public final class HunterMcpBridge {
 
     private static JsonObject placeOrder(McpCoords coords, com.hunterbuddy.mcp.hunter.McpIds ids, String key, String kind, long x, long z, boolean here, String token, long radius) {
         HunterDimension dimension = dimension(key);
-        String server = HunterWorldSession.serverOf(net.minecraft.client.MinecraftClient.getInstance());
+        String server = HunterWorldSession.serverOf(net.minecraft.client.Minecraft.getInstance());
         if (kind.equals("forget_selected") || kind.equals("forget_visible") || kind.equals("forget_explored")) return forget(coords, kind, dimension, server, x, z, radius);
         if (kind.equals("add_visit") || kind.equals("remove_visit")) return visit(coords, kind, dimension, server, x, z);
         java.util.List<String> selected = HunterMapSelection.get(server, dimension);
@@ -167,7 +167,7 @@ public final class HunterMcpBridge {
         java.util.List<String> targets = java.util.List.of();
         if (action == HunterMapOrders.Kind.GO_CELL || action == HunterMapOrders.Kind.CROSS_LOOK) {
             if (here && dimension != dimension("")) throw new IllegalArgumentException("the bot is not in that dimension");
-            var player = net.minecraft.client.MinecraftClient.getInstance().player;
+            var player = net.minecraft.client.Minecraft.getInstance().player;
             long absoluteX = here ? player.getBlockX() >> 4 : coords.absoluteChunk(dimension.key(), x, true);
             long absoluteZ = here ? player.getBlockZ() >> 4 : coords.absoluteChunk(dimension.key(), z, false);
             boolean cellOutOfRange = absoluteX < Integer.MIN_VALUE || absoluteX > Integer.MAX_VALUE || absoluteZ < Integer.MIN_VALUE || absoluteZ > Integer.MAX_VALUE;
@@ -253,7 +253,7 @@ public final class HunterMcpBridge {
     }
 
     public static String orderText() {
-        return HunterMapOrders.describe(HunterWorldSession.serverOf(net.minecraft.client.MinecraftClient.getInstance()), Long.MAX_VALUE);
+        return HunterMapOrders.describe(HunterWorldSession.serverOf(net.minecraft.client.Minecraft.getInstance()), Long.MAX_VALUE);
     }
 
     public static void testMark(String message) {
@@ -261,8 +261,8 @@ public final class HunterMcpBridge {
         else {
             String line = "HunterBot " + message;
             com.hunterbuddy.HunterBuddyAddon.LOG.info(line);
-            var world = net.minecraft.client.MinecraftClient.getInstance().world;
-            HunterLogBuffer.get().add(line, world == null ? "unknown" : world.getRegistryKey().getValue().toString());
+            var world = net.minecraft.client.Minecraft.getInstance().level;
+            HunterLogBuffer.get().add(line, world == null ? "unknown" : world.dimension().identifier().toString());
         }
     }
 
@@ -272,8 +272,8 @@ public final class HunterMcpBridge {
         sample.addProperty("action", activity.action());
         sample.addProperty("reason", coords.text(activity.reason() == null ? "unknown" : activity.reason(), activity.dimension() == null ? "unknown" : activity.dimension().name()));
         sample.addProperty("order", coords.text(orderText(), activity.dimension() == null ? "unknown" : activity.dimension().name()));
-        if (activity.goal() != null && net.minecraft.client.MinecraftClient.getInstance().player != null) {
-            var player = net.minecraft.client.MinecraftClient.getInstance().player;
+        if (activity.goal() != null && net.minecraft.client.Minecraft.getInstance().player != null) {
+            var player = net.minecraft.client.Minecraft.getInstance().player;
             sample.addProperty("goalDistanceChunks", Math.hypot(activity.goal().x() - player.getX() / 16, activity.goal().z() - player.getZ() / 16));
         }
         return sample;
@@ -326,8 +326,8 @@ public final class HunterMcpBridge {
     public static JsonObject toggle(boolean on, McpCoords coords) {
         if (on && controlled.getAsBoolean()) throw new IllegalArgumentException("control is taken");
         TreeJava module = module();
-        net.minecraft.client.network.ClientPlayerEntity player = net.minecraft.client.MinecraftClient.getInstance().player;
-        if (!on && module.isActive() && player != null && player.isGliding()) throw new IllegalArgumentException("off refused: player is gliding, place map_order land and wait for the landing");
+        net.minecraft.client.player.LocalPlayer player = net.minecraft.client.Minecraft.getInstance().player;
+        if (!on && module.isActive() && player != null && player.isFallFlying()) throw new IllegalArgumentException("off refused: player is gliding, place map_order land and wait for the landing");
         if (module.isActive() != on) module.toggle();
         return status(coords);
     }
@@ -345,9 +345,9 @@ public final class HunterMcpBridge {
     public static void resets(Runnable route, Runnable map) { resetRoute = route; resetMap = map; }
 
     public static String reset(String target) {
-        net.minecraft.client.network.ClientPlayerEntity player = net.minecraft.client.MinecraftClient.getInstance().player;
+        net.minecraft.client.player.LocalPlayer player = net.minecraft.client.Minecraft.getInstance().player;
         String refusal = player == null ? "no player" : module().isActive() ? "HunterBot is on: turn it off first"
-            : player.isGliding() ? "player is gliding: land first" : !player.isOnGround() ? "player is not on the ground" : null;
+            : player.isFallFlying() ? "player is gliding: land first" : !player.onGround() ? "player is not on the ground" : null;
         if (refusal != null) {
             testMark("MCP_RESET target=" + target + " result=refused reason=" + refusal);
             throw new IllegalArgumentException("reset refused: " + refusal);

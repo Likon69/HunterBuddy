@@ -15,14 +15,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 public final class ShipwreckDetector {
     private static final long BUDGET_NS = 1_000_000L;
@@ -39,8 +39,8 @@ public final class ShipwreckDetector {
     private Long2ObjectOpenHashMap<ShipwreckSite> chestSites = new Long2ObjectOpenHashMap<>();
     private Map<ShipwreckSite, LongOpenHashSet> registeredChests = new LinkedHashMap<>();
     private final ArrayDeque<CollectedChest> collected = new ArrayDeque<>();
-    private final BlockPos.Mutable cursor = new BlockPos.Mutable();
-    private ClientWorld world;
+    private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+    private ClientLevel world;
     private Object session;
     private ShipwreckModels models;
     private CompletableFuture<ShipwreckModels> loading;
@@ -57,11 +57,11 @@ public final class ShipwreckDetector {
 
     private ShipwreckDetector() {}
 
-    public static void collect(ClientWorld world, BlockPos chest) {
+    public static void collect(ClientLevel world, BlockPos chest) {
         long start = System.nanoTime();
         try {
-            if (!INSTANCE.disabled && world.getRegistryKey() == World.OVERWORLD) {
-                INSTANCE.collected.addLast(new CollectedChest(world, chest.toImmutable()));
+            if (!INSTANCE.disabled && world.dimension() == Level.OVERWORLD) {
+                INSTANCE.collected.addLast(new CollectedChest(world, chest.immutable()));
             }
         } catch (RuntimeException e) {
             INSTANCE.disable(e);
@@ -70,11 +70,11 @@ public final class ShipwreckDetector {
         }
     }
 
-    public static void tick(ClientWorld world) {
+    public static void tick(ClientLevel world) {
         tick(world, pos -> false);
     }
 
-    public static void tick(ClientWorld world, Predicate<BlockPos> visited) {
+    public static void tick(ClientLevel world, Predicate<BlockPos> visited) {
         long start = System.nanoTime();
         INSTANCE.tickNs = 0;
         try {
@@ -108,9 +108,9 @@ public final class ShipwreckDetector {
         active = null;
     }
 
-    private void useWorld(ClientWorld next, long now) {
+    private void useWorld(ClientLevel next, long now) {
         if (world == next) return;
-        Object nextSession = MinecraftClient.getInstance().getNetworkHandler();
+        Object nextSession = Minecraft.getInstance().getConnection();
         Job finishing = session == nextSession && active != null && active.completion != null
             && active.completion.phase.ordinal() >= CompletionPhase.OVERLAPS.ordinal() ? active : null;
         if (session != nextSession) {
@@ -129,7 +129,7 @@ public final class ShipwreckDetector {
     private void enqueue(BlockPos chest) {
         long key = chest.asLong();
         if (!seen.add(key)) return;
-        long chunk = ChunkPos.toLong(chest.getX() >> 4, chest.getZ() >> 4);
+        long chunk = ChunkPos.asLong(chest.getX() >> 4, chest.getZ() >> 4);
         Bucket bucket = buckets.get(chunk);
         if (bucket == null) {
             bucket = new Bucket(chunk, chest.getX() >> 4, chest.getZ() >> 4);
@@ -144,8 +144,8 @@ public final class ShipwreckDetector {
         return System.nanoTime() + STEP_RESERVE_NS < deadline;
     }
 
-    private void process(ClientWorld next, long start) {
-        if (disabled || next.getRegistryKey() != World.OVERWORLD) return;
+    private void process(ClientLevel next, long start) {
+        if (disabled || next.dimension() != Level.OVERWORLD) return;
         useWorld(next, start);
         if (loading == null) loading = ShipwreckModels.loadOnce();
         if (models == null) {
@@ -168,7 +168,7 @@ public final class ShipwreckDetector {
             if (active == null) {
                 if (waiting-- <= 0 || pending.isEmpty()) break;
                 Job job = pending.removeFirst();
-                if (!world.getChunkManager().isChunkLoaded(job.x >> 4, job.z >> 4)) {
+                if (!world.getChunkSource().hasChunk(job.x >> 4, job.z >> 4)) {
                     seen.remove(job.key);
                     continue;
                 }
@@ -179,7 +179,7 @@ public final class ShipwreckDetector {
                 active = job;
             }
             if ((active.completion == null || active.completion.phase.ordinal() < CompletionPhase.OVERLAPS.ordinal())
-                && !world.getChunkManager().isChunkLoaded(active.x >> 4, active.z >> 4)) {
+                && !world.getChunkSource().hasChunk(active.x >> 4, active.z >> 4)) {
                 seen.remove(active.key);
                 active = null;
                 continue;
@@ -207,7 +207,7 @@ public final class ShipwreckDetector {
         int remaining = pruning.size();
         while (remaining-- > 0 && !pruning.isEmpty() && hasBudget(deadline)) {
             Bucket bucket = pruning.removeFirst();
-            if (world.getChunkManager().isChunkLoaded(bucket.x, bucket.z)) {
+            if (world.getChunkSource().hasChunk(bucket.x, bucket.z)) {
                 pruning.addLast(bucket);
                 continue;
             }
@@ -245,7 +245,7 @@ public final class ShipwreckDetector {
         if (!job.started) {
             int width = job.maxCz - job.minCz + 1;
             if (job.loadedChunk < (job.maxCx - job.minCx + 1) * width) {
-                if (!world.getChunkManager().isChunkLoaded(job.minCx + job.loadedChunk / width, job.minCz + job.loadedChunk % width)) {
+                if (!world.getChunkSource().hasChunk(job.minCx + job.loadedChunk / width, job.minCz + job.loadedChunk % width)) {
                     job.loadedChunk = 0;
                     job.notBefore = System.nanoTime() + RETRY_NS;
                     pending.addLast(job);
@@ -278,7 +278,7 @@ public final class ShipwreckDetector {
         while (job.cell < variant.x().length && hasBudget(deadline)) {
             int i = job.cell;
             int x = job.ox + variant.x()[i], z = job.oz + variant.z()[i];
-            if (!world.getChunkManager().isChunkLoaded(x >> 4, z >> 4)) {
+            if (!world.getChunkSource().hasChunk(x >> 4, z >> 4)) {
                 job.cell = 0;
                 java.util.Arrays.fill(job.present, 0);
                 java.util.Arrays.fill(job.missing, 0);
@@ -304,8 +304,8 @@ public final class ShipwreckDetector {
         reads++;
         BlockState state = world.getBlockState(cursor.set(x, y, z));
         if (models.family(state.getBlock()) == family) return 0;
-        return state.isAir() || state.isOf(Blocks.WATER)
-            || (state.isReplaceable() && state.getFluidState().isIn(FluidTags.WATER)) ? 1 : 2;
+        return state.isAir() || state.is(Blocks.WATER)
+            || (state.canBeReplaced() && state.getFluidState().is(FluidTags.WATER)) ? 1 : 2;
     }
 
     private boolean completeStep(Job job, ShipwreckModels.Variant variant) {
@@ -345,7 +345,7 @@ public final class ShipwreckDetector {
                 if (completion.index < variant.chests().length) {
                     ShipwreckModels.Chest chest = variant.chests()[completion.index];
                     int x = job.ox + chest.pos().getX(), z = job.oz + chest.pos().getZ();
-                    if (!world.getChunkManager().isChunkLoaded(x >> 4, z >> 4)) {
+                    if (!world.getChunkSource().hasChunk(x >> 4, z >> 4)) {
                         job.notBefore = System.nanoTime() + RETRY_NS;
                         pending.addLast(job);
                         active = null;
@@ -357,7 +357,7 @@ public final class ShipwreckDetector {
                     if (chunk != null && chunk.cut()) status = ShipwreckSite.ChestStatus.CUT;
                     else {
                         reads++;
-                        status = world.getBlockState(cursor.set(x, y, z)).isOf(Blocks.CHEST)
+                        status = world.getBlockState(cursor.set(x, y, z)).is(Blocks.CHEST)
                             ? ShipwreckSite.ChestStatus.PRESENT : ShipwreckSite.ChestStatus.ABSENT;
                     }
                     completion.chests.add(new ShipwreckSite.Chest(chest.type(), new BlockPos(x, y, z), status));
@@ -481,7 +481,7 @@ public final class ShipwreckDetector {
         Job(long key, int x, int y, int z) { this.key = key; this.x = x; this.y = y; this.z = z; }
     }
 
-    private record CollectedChest(ClientWorld world, BlockPos pos) {}
+    private record CollectedChest(ClientLevel world, BlockPos pos) {}
 
     private enum CompletionPhase { SCORE, MERGE, CHESTS, OVERLAPS, DUPLICATES, REGISTER, VISITED, LOG }
 

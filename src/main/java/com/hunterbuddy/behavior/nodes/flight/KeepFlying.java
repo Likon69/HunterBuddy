@@ -27,8 +27,7 @@ import java.util.Comparator;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.lifecycle.SetValue;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;

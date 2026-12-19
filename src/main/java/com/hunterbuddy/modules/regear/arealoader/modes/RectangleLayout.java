@@ -1,6 +1,6 @@
 package com.hunterbuddy.modules.regear.arealoader.modes;
 
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class RectangleLayout {
     private final BlockPos initial;

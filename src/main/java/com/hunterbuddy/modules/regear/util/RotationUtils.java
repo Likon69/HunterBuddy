@@ -5,13 +5,13 @@ import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.Entity;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 
 public class RotationUtils {
     public static final double DEFAULT_TURN_SPEED = 45.0;
@@ -24,7 +24,7 @@ public class RotationUtils {
 
     private static RotationUtils instance;
 
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
 
     private float serverYaw;
     private float serverPitch;
@@ -54,17 +54,17 @@ public class RotationUtils {
 
     @EventHandler(priority = EventPriority.LOWEST)
     private void onPacketSend(PacketEvent.Send event) {
-        if (event.packet instanceof PlayerMoveC2SPacket move && move.changesLook()) {
-            serverYaw = move.getYaw(serverYaw);
-            serverPitch = move.getPitch(serverPitch);
+        if (event.packet instanceof ServerboundMovePlayerPacket move && move.hasRotation()) {
+            serverYaw = move.getYRot(serverYaw);
+            serverPitch = move.getXRot(serverPitch);
         }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     private void onPacketReceive(PacketEvent.Receive event) {
-        if (event.packet instanceof PlayerPositionLookS2CPacket correction) {
-            serverYaw = correction.change().yaw();
-            serverPitch = correction.change().pitch();
+        if (event.packet instanceof ClientboundPlayerPositionPacket correction) {
+            serverYaw = correction.change().yRot();
+            serverPitch = correction.change().xRot();
             currentYaw = serverYaw;
             currentPitch = serverPitch;
             clearRotations();
@@ -73,12 +73,12 @@ public class RotationUtils {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     private void onTickPre(TickEvent.Pre event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         initializeFromPlayer();
         if (!rotating) return;
         if (decaying) {
-            targetYaw = mc.player.getYaw();
-            targetPitch = mc.player.getPitch();
+            targetYaw = mc.player.getYRot();
+            targetPitch = mc.player.getXRot();
         }
         stepTowardsTarget();
     }
@@ -86,17 +86,17 @@ public class RotationUtils {
     private void initializeFromPlayer() {
         if (initialized) return;
         initialized = true;
-        serverYaw = mc.player.getYaw();
-        serverPitch = mc.player.getPitch();
+        serverYaw = mc.player.getYRot();
+        serverPitch = mc.player.getXRot();
         currentYaw = serverYaw;
         currentPitch = serverPitch;
     }
 
     private void stepTowardsTarget() {
-        float yawStep = (float) MathHelper.clamp(MathHelper.wrapDegrees(targetYaw - currentYaw), -turnSpeed, turnSpeed);
-        float pitchStep = (float) MathHelper.clamp(targetPitch - currentPitch, -turnSpeed, turnSpeed);
+        float yawStep = (float) Mth.clamp(Mth.wrapDegrees(targetYaw - currentYaw), -turnSpeed, turnSpeed);
+        float pitchStep = (float) Mth.clamp(targetPitch - currentPitch, -turnSpeed, turnSpeed);
         currentYaw += yawStep;
-        currentPitch = MathHelper.clamp(currentPitch + pitchStep, -MAX_PITCH, MAX_PITCH);
+        currentPitch = Mth.clamp(currentPitch + pitchStep, -MAX_PITCH, MAX_PITCH);
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
@@ -144,7 +144,7 @@ public class RotationUtils {
         }
         rotating = true;
         targetYaw = yaw;
-        targetPitch = MathHelper.clamp(pitch, -MAX_PITCH, MAX_PITCH);
+        targetPitch = Mth.clamp(pitch, -MAX_PITCH, MAX_PITCH);
         turnSpeed = speed;
         syncMovement = sync;
         keepTicks = KEEP_TICKS_SHORT;
@@ -176,7 +176,7 @@ public class RotationUtils {
     }
 
     private void snapTo(float yaw, float pitch, int keep) {
-        float clampedPitch = MathHelper.clamp(pitch, -MAX_PITCH, MAX_PITCH);
+        float clampedPitch = Mth.clamp(pitch, -MAX_PITCH, MAX_PITCH);
         rotating = true;
         targetYaw = yaw;
         targetPitch = clampedPitch;
@@ -190,7 +190,7 @@ public class RotationUtils {
 
     public void setRotationSilentSync() {
         if (mc.player == null) return;
-        setRotationSilent(mc.player.getYaw(), mc.player.getPitch());
+        setRotationSilent(mc.player.getYRot(), mc.player.getXRot());
     }
 
     public void clearRotations() {
@@ -221,12 +221,12 @@ public class RotationUtils {
 
     public float getRotationYaw() {
         if (rotating) return currentYaw;
-        return mc.player != null ? mc.player.getYaw() : 0.0f;
+        return mc.player != null ? mc.player.getYRot() : 0.0f;
     }
 
     public float getRotationPitch() {
         if (rotating) return currentPitch;
-        return mc.player != null ? mc.player.getPitch() : 0.0f;
+        return mc.player != null ? mc.player.getXRot() : 0.0f;
     }
 
     public float getActiveYaw() {
@@ -243,7 +243,7 @@ public class RotationUtils {
 
     public boolean isAligned(double eps) {
         if (!rotating) return true;
-        return Math.abs(MathHelper.wrapDegrees(targetYaw - currentYaw)) <= eps
+        return Math.abs(Mth.wrapDegrees(targetYaw - currentYaw)) <= eps
             && Math.abs(targetPitch - currentPitch) <= eps;
     }
 
@@ -264,7 +264,7 @@ public class RotationUtils {
     }
 
     public float getWrappedYaw() {
-        return MathHelper.wrapDegrees(serverYaw);
+        return Mth.wrapDegrees(serverYaw);
     }
 
     @Deprecated
@@ -280,8 +280,8 @@ public class RotationUtils {
     @Deprecated
     public void setRotationClient(float yaw, float pitch) {
         if (mc.player == null) return;
-        mc.player.setYaw(yaw);
-        mc.player.setPitch(MathHelper.clamp(pitch, -MAX_PITCH, MAX_PITCH));
+        mc.player.setYRot(yaw);
+        mc.player.setXRot(Mth.clamp(pitch, -MAX_PITCH, MAX_PITCH));
     }
 
     public static void rotate(float yaw, float pitch) {
@@ -300,19 +300,19 @@ public class RotationUtils {
         getInstance().rotateTo((float) yaw, (float) pitch, priority, onAligned);
     }
 
-    public static float getYaw(Vec3d target) {
+    public static float getYaw(Vec3 target) {
         return AimMath.yawTo(target);
     }
 
-    public static float getPitch(Vec3d target) {
+    public static float getPitch(Vec3 target) {
         return AimMath.pitchTo(target);
     }
 
     public static double getYaw(BlockPos pos) {
-        return AimMath.yawTo(Vec3d.ofCenter(pos));
+        return AimMath.yawTo(Vec3.atCenterOf(pos));
     }
 
-    public static float[] getRotationsTo(Vec3d src, Vec3d dest) {
+    public static float[] getRotationsTo(Vec3 src, Vec3 dest) {
         return AimMath.rotationsBetween(src, dest);
     }
 
@@ -320,15 +320,15 @@ public class RotationUtils {
         return AimMath.rotationsToEntity(entity, hit);
     }
 
-    public static Vec3d getHitVector(Entity entity, HitVector hit) {
+    public static Vec3 getHitVector(Entity entity, HitVector hit) {
         return AimMath.hitPoint(entity, hit);
     }
 
-    public static Vec3d getRotationVector(float pitch, float yaw) {
+    public static Vec3 getRotationVector(float pitch, float yaw) {
         return AimMath.lookVector(pitch, yaw);
     }
 
-    public static boolean isInFov(Vec3d from, Vec3d to, float fov) {
+    public static boolean isInFov(Vec3 from, Vec3 to, float fov) {
         return AimMath.isWithinFov(from, to, fov);
     }
 

@@ -7,7 +7,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.List;
 import java.util.function.Consumer;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterPortalFrames {
     public static final String RETURN = "return";

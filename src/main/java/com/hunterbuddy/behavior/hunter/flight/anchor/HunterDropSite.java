@@ -4,7 +4,7 @@ import com.hunterbuddy.behavior.core.runtime.Key;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import java.util.function.Function;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public interface HunterDropSite {
     boolean dropColumnAllowed(Sensors sensors);

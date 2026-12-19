@@ -12,8 +12,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Predicate;
-import net.minecraft.block.BlockState;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
 
 public final class FindBlocks extends Action {
     private final Key<BlockPos> originKey;
@@ -57,7 +57,7 @@ public final class FindBlocks extends Action {
         int area = width * width;
         int total = area * height;
         for (int scanned = 0; scanned < 64 && index < total; scanned++, index++) {
-            BlockPos pos = origin.add(index % width - radius, index / area, index / width % width - radius);
+            BlockPos pos = origin.offset(index % width - radius, index / area, index / width % width - radius);
             if (!world.inBounds(pos) || !world.loaded(pos)) continue;
             if (filter.test(world.state(pos))) found.add(pos);
         }

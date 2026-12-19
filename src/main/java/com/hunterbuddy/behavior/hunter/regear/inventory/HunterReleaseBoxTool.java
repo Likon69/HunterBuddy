@@ -7,8 +7,8 @@ import com.hunterbuddy.behavior.core.result.OperationFailure;
 import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
-import net.minecraft.block.Blocks;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
 
 public final class HunterReleaseBoxTool extends Action {
     private final HunterRoute route;
@@ -17,7 +17,7 @@ public final class HunterReleaseBoxTool extends Action {
     public HunterReleaseBoxTool(HunterRoute route, BlockPos pos) {
         super("release-box-tool");
         this.route = route;
-        this.pos = pos.toImmutable();
+        this.pos = pos.immutable();
     }
 
     @Override
@@ -25,7 +25,7 @@ public final class HunterReleaseBoxTool extends Action {
         try {
             route.regear().releaseTool();
             route.outputs().mining().forgetTemporaryBlock(pos);
-            boolean broken = route.world().loaded(pos) && !route.world().state(pos).isOf(Blocks.OBSIDIAN);
+            boolean broken = route.world().loaded(pos) && !route.world().state(pos).is(Blocks.OBSIDIAN);
             if (broken) route.regear().box().noteRemoved(pos);
             route.regear().save(ctx, broken ? "box-block-broken" : "box-block-left");
             return Success.INSTANCE;

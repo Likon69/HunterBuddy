@@ -20,7 +20,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.server.network.ChunkFilter;
+import net.minecraft.server.level.ChunkTrackingView;
 
 final class HunterFrontierReveal {
     private final HunterNavigation navigation;
@@ -156,7 +156,7 @@ final class HunterFrontierReveal {
                     int x = centerX + scan.dx();
                     int z = centerZ + scan.dz();
                     scan.advanceRow();
-                    if (!ChunkFilter.isWithinDistance(centerX, centerZ, entry.reach, x, z, false) || Math.abs(x) > entry.limit || Math.abs(z) > entry.limit) continue;
+                    if (!ChunkTrackingView.isWithinDistance(centerX, centerZ, entry.reach, x, z, false) || Math.abs(x) > entry.limit || Math.abs(z) > entry.limit) continue;
                     long cell = HunterCell.key(x, z);
                     if (!scan.testCell(cell)) continue;
                     if (!forbidden.forbidden(cell) && navigation.fronts().front(grid, session.dimension(), cell)) {
@@ -176,7 +176,7 @@ final class HunterFrontierReveal {
         return discExtents.computeIfAbsent(reach, value -> {
             int widest = 0;
             for (int dx = -value; dx <= value; dx++) for (int dz = -value; dz <= value; dz++) {
-                if (ChunkFilter.isWithinDistance(0, 0, value, dx, dz, false)) widest = Math.max(widest, Math.abs(dx));
+                if (ChunkTrackingView.isWithinDistance(0, 0, value, dx, dz, false)) widest = Math.max(widest, Math.abs(dx));
             }
             return widest;
         });
@@ -310,7 +310,7 @@ final class HunterFrontierReveal {
                 for (int dx = -reach; dx <= reach; dx++) for (int dz = -reach; dz <= reach; dz++) {
                     int x = centerX + dx;
                     int z = centerZ + dz;
-                    if (!ChunkFilter.isWithinDistance(centerX, centerZ, reach, x, z, false) || Math.abs(x) > limit || Math.abs(z) > limit) continue;
+                    if (!ChunkTrackingView.isWithinDistance(centerX, centerZ, reach, x, z, false) || Math.abs(x) > limit || Math.abs(z) > limit) continue;
                     minX = Math.min(minX, x);
                     maxX = Math.max(maxX, x);
                     minZ = Math.min(minZ, z);

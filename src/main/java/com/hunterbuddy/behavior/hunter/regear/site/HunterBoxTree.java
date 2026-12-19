@@ -21,6 +21,9 @@ import com.hunterbuddy.behavior.nodes.flow.Guard;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import com.hunterbuddy.behavior.nodes.flow.Deferred;
 import com.hunterbuddy.behavior.nodes.timing.Delay;
 import com.hunterbuddy.behavior.nodes.recovery.Fail;
@@ -48,9 +51,6 @@ import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.block.Blocks;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.BlockPos;
 
 public final class HunterBoxTree {
     static final int PICKAXE_SLOT = 5;
@@ -185,7 +185,7 @@ public final class HunterBoxTree {
     public static Node forget(HunterRoute route) {
         return new Deferred("dismantle-missed-box-before-forgetting", () -> {
             HunterRegearBox box = route.regear().box();
-            BlockPos origin = route.world().feet().toImmutable();
+            BlockPos origin = route.world().feet().immutable();
             Key<BlockPos> key = new Key<>("hunter-missed-box-break", BlockPos.class, Scope.OWNER, false);
             List<Node> cleanup = new ArrayList<>();
             cleanup.add(bestEffort("close-before-box-cleanup", ContainerTree.close(route.outputs())));
@@ -281,15 +281,15 @@ public final class HunterBoxTree {
                 new Retry(3, 0, new Timeout(400, new WithLease(Set.of(Resource.MINING, Resource.SLOT, Resource.LOOK), LeasePolicy.WAIT,
                     new While(new Condition("own-obsidian-without-player-support", sensors -> route.regear().box().placed().contains(pos)
                         && route.world().inBounds(pos) && route.world().loaded(pos)
-                        && (route.world().state(pos).isOf(Blocks.OBSIDIAN) || route.world().cleared(pos))
+                        && (route.world().state(pos).is(Blocks.OBSIDIAN) || route.world().cleared(pos))
                         && !HunterMiningRule.supportsPlayer(route.world(), pos)),
                         new Sequence("mine-owned-box-cell", new HunterHoldBoxTool(route, pos), mineCell(route, pos, key)))))))),
             new WithLease(Set.of(Resource.MINING), LeasePolicy.WAIT, new HunterReleaseBoxTool(route, pos)));
     }
 
     public static Node obsidianReady(HunterRoute route) {
-        return new Selector("obsidian-in-hotbar", new Condition("obsidian-held", sensors -> route.world().findSlot(stack -> stack.isOf(Items.OBSIDIAN)) >= 0),
-            EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world()), stack -> stack.isOf(Items.OBSIDIAN), OBSIDIAN_SLOT, route.outputs(), route.journal()))
+        return new Selector("obsidian-in-hotbar", new Condition("obsidian-held", sensors -> route.world().findSlot(stack -> stack.is(Items.OBSIDIAN)) >= 0),
+            EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world()), stack -> stack.is(Items.OBSIDIAN), OBSIDIAN_SLOT, route.outputs(), route.journal()))
             .propagateFailures();
     }
 
@@ -300,7 +300,7 @@ public final class HunterBoxTree {
     private static Sequence pickUpBoxObsidian(HunterRoute route, HunterRegearBox box) {
         return new Sequence("pick-up-box-obsidian",
                         new HunterBoxPickupBaseline(route),
-                        new Timeout(500, new PickupItem(box.center(), stack -> stack.isOf(Items.OBSIDIAN), () -> box.baseline(), "box-obsidian",
+                        new Timeout(500, new PickupItem(box.center(), stack -> stack.is(Items.OBSIDIAN), () -> box.baseline(), "box-obsidian",
                             route.world(), route.baritone(), route.outputs(), route.journal(), box::ownDrop)));
     }
 
@@ -320,7 +320,7 @@ public final class HunterBoxTree {
     private static Sequence stepAsideDelayAndPlace(HunterRoute route, BlockPos pos, int delay, Key<BlockPos> key) {
         return new Sequence("step-aside-delay-and-place", stepAside(route, pos), new Delay(delay),
                     new Timeout(100, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
-                        PlaceBlock.box(key, stack -> stack.isOf(Items.OBSIDIAN), false, route.world(), route.outputs()))),
+                        PlaceBlock.box(key, stack -> stack.is(Items.OBSIDIAN), false, route.world(), route.outputs()))),
                     new HunterNoteBoxBlock(route, key));
     }
 
@@ -340,8 +340,8 @@ public final class HunterBoxTree {
 
     private static Sequence pickUpMissedBoxObsidian(HunterRoute route, BlockPos origin, HunterRegearBox box) {
         return new Sequence("pick-up-missed-box-obsidian", new HunterBoxPickupBaseline(route),
-                    new Timeout(500, new PickupItem(origin, stack -> stack.isOf(Items.OBSIDIAN), () -> box.baseline(),
+                    new Timeout(500, new PickupItem(origin, stack -> stack.is(Items.OBSIDIAN), () -> box.baseline(),
                         "missed-box-obsidian", route.world(), route.baritone(), route.outputs(), route.journal(),
-                        pos -> pos.getSquaredDistance(origin) <= 64)));
+                        pos -> pos.distSqr(origin) <= 64)));
     }
 }

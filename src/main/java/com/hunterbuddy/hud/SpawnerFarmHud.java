@@ -19,9 +19,9 @@ import meteordevelopment.meteorclient.systems.hud.HudElementInfo;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public class SpawnerFarmHud extends HudElement {
     public static final HudElementInfo<SpawnerFarmHud> INFO = new HudElementInfo<>(
@@ -92,7 +92,7 @@ public class SpawnerFarmHud extends HudElement {
         if (HudEditing.active()) {
             rows = demoRows();
             stateLine = "ROOM";
-        } else if (MeteorClient.mc.player == null || MeteorClient.mc.world == null) {
+        } else if (MeteorClient.mc.player == null || MeteorClient.mc.level == null) {
             setSize(0.0, 0.0);
             return;
         } else {
@@ -169,19 +169,19 @@ public class SpawnerFarmHud extends HudElement {
 
     private List<Row> liveRows(SpawnerDetector detector) {
         List<Row> rows = new ArrayList<>();
-        rows.add(new Row("Spawners", String.valueOf(detector.getStatSpawnersBroken()), Items.SPAWNER.getDefaultStack()));
-        rows.add(new Row("Chests", String.valueOf(detector.getStatChestsBroken()), Items.CHEST.getDefaultStack()));
-        rows.add(new Row("Shulkers", String.valueOf(detector.getStatShulkersFound()), Items.SHULKER_BOX.getDefaultStack()));
-        rows.add(new Row("Rooms", String.valueOf(detector.getStatRoomsFarmed()), Items.MOSSY_COBBLESTONE.getDefaultStack()));
+        rows.add(new Row("Spawners", String.valueOf(detector.getStatSpawnersBroken()), Items.SPAWNER.getDefaultInstance()));
+        rows.add(new Row("Chests", String.valueOf(detector.getStatChestsBroken()), Items.CHEST.getDefaultInstance()));
+        rows.add(new Row("Shulkers", String.valueOf(detector.getStatShulkersFound()), Items.SHULKER_BOX.getDefaultInstance()));
+        rows.add(new Row("Rooms", String.valueOf(detector.getStatRoomsFarmed()), Items.MOSSY_COBBLESTONE.getDefaultInstance()));
         return rows;
     }
 
     private List<Row> demoRows() {
         List<Row> rows = new ArrayList<>();
-        rows.add(new Row("Spawners", "3", Items.SPAWNER.getDefaultStack()));
-        rows.add(new Row("Chests", "6", Items.CHEST.getDefaultStack()));
-        rows.add(new Row("Shulkers", "2", Items.SHULKER_BOX.getDefaultStack()));
-        rows.add(new Row("Rooms", "1", Items.MOSSY_COBBLESTONE.getDefaultStack()));
+        rows.add(new Row("Spawners", "3", Items.SPAWNER.getDefaultInstance()));
+        rows.add(new Row("Chests", "6", Items.CHEST.getDefaultInstance()));
+        rows.add(new Row("Shulkers", "2", Items.SHULKER_BOX.getDefaultInstance()));
+        rows.add(new Row("Rooms", "1", Items.MOSSY_COBBLESTONE.getDefaultInstance()));
         return rows;
     }
 

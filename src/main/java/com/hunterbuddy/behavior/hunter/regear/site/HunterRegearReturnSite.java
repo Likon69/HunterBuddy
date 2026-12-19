@@ -11,7 +11,7 @@ import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropSite;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import java.util.function.Function;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class HunterRegearReturnSite implements HunterDropSite {
     private final HunterRoute route;
@@ -63,7 +63,7 @@ final class HunterRegearReturnSite implements HunterDropSite {
         if (cell == null || cell.getX() != floor.getX() || cell.getZ() != floor.getZ()) return false;
         int drop = initial.feet().getY() - floor.getY() - 1;
         return route.navigation().areaTargets().regear(floor) && drop >= 0 && drop <= route.settings().integer("regear-return-max-drop")
-            && HunterAnchorSupport.solidStand(route.world(), floor.up());
+            && HunterAnchorSupport.solidStand(route.world(), floor.above());
     }
 
     private boolean withinCutDistance(Sensors sensors) {

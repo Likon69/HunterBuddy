@@ -8,8 +8,8 @@ import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import java.util.function.Predicate;
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
-import net.minecraft.util.math.BlockPos;
 
 public final class HunterChooseBox extends Action {
     public static final int PORTAL_CLEARANCE = 2;
@@ -26,7 +26,7 @@ public final class HunterChooseBox extends Action {
     public static BlockPos firstClear(BlockPos ground, Predicate<BlockPos> rejected, Predicate<BlockPos> nearPortal, Predicate<BlockPos> fits, Runnable noteRefused) {
         for (int dx = 0; dx <= 1; dx++) {
             for (int dz = 0; dz <= 1; dz++) {
-                BlockPos candidate = ground.add(-dx, 0, -dz);
+                BlockPos candidate = ground.offset(-dx, 0, -dz);
                 if (rejected.test(candidate)) continue;
                 if (nearPortal.test(candidate)) {
                     noteRefused.run();
@@ -41,7 +41,7 @@ public final class HunterChooseBox extends Action {
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
         try {
-            BlockPos ground = route.world().feet().down();
+            BlockPos ground = route.world().feet().below();
             int[] refusals = new int[1];
             int[] rejected = new int[1], doesNotFit = new int[1];
             BlockPos candidate = firstClear(ground, pos -> {
@@ -61,7 +61,7 @@ public final class HunterChooseBox extends Action {
             route.regear().portalExit().noteBoxRefusal(candidate == null && refusals[0] > 0);
             if (candidate != null) {
                 report.found();
-                route.regear().box().locate(candidate.toImmutable());
+                route.regear().box().locate(candidate.immutable());
                 route.runtime().log("REGEAR_BOX_SITE center=" + candidate.toShortString());
                 route.regear().save(ctx, "box-site");
                 return Success.INSTANCE;

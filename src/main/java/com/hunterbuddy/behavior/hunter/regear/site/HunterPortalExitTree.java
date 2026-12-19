@@ -16,7 +16,7 @@ import com.hunterbuddy.behavior.nodes.timing.Timeout;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterPortalExitTree {
     private HunterPortalExitTree() {}

@@ -1,6 +1,6 @@
 package com.hunterbuddy.modules.regear.util;
 
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 final class TakeoffBoostPhase {
     private static final int GLIDE_LOSS_TICKS = 6;
@@ -15,8 +15,8 @@ final class TakeoffBoostPhase {
     private TakeoffBoostPhase() {
     }
 
-    static void post(MinecraftClient mc, TakeoffAttempt attempt, int rocketSlot, TakeoffControl control) {
-        if (!mc.player.isGliding()) {
+    static void post(Minecraft mc, TakeoffAttempt attempt, int rocketSlot, TakeoffControl control) {
+        if (!mc.player.isFallFlying()) {
             if (attempt.phaseTicks > GLIDE_LOSS_TICKS) control.retry("lost glide before boost completed");
         } else if (!attempt.boosted) {
             if (attempt.phaseTicks >= 1) fireFirst(mc, attempt, rocketSlot, control);
@@ -25,7 +25,7 @@ final class TakeoffBoostPhase {
         }
     }
 
-    private static void fireFirst(MinecraftClient mc, TakeoffAttempt attempt, int rocketSlot, TakeoffControl control) {
+    private static void fireFirst(Minecraft mc, TakeoffAttempt attempt, int rocketSlot, TakeoffControl control) {
         if (TakeoffRocket.use(mc, rocketSlot)) {
             attempt.boosted = true;
             attempt.phaseTicks = 0;
@@ -35,9 +35,9 @@ final class TakeoffBoostPhase {
         }
     }
 
-    private static void confirm(MinecraftClient mc, TakeoffAttempt attempt, int rocketSlot, TakeoffControl control) {
-        double speed = mc.player.getVelocity().length() * TICKS_PER_SECOND;
-        boolean fast = speed >= MIN_SPEED_BPS || mc.player.getVelocity().y > CLIMB_VELOCITY;
+    private static void confirm(Minecraft mc, TakeoffAttempt attempt, int rocketSlot, TakeoffControl control) {
+        double speed = mc.player.getDeltaMovement().length() * TICKS_PER_SECOND;
+        boolean fast = speed >= MIN_SPEED_BPS || mc.player.getDeltaMovement().y > CLIMB_VELOCITY;
         if (attempt.phaseTicks >= CONFIRM_TICKS && fast) {
             control.succeed(speed);
         } else if (attempt.phaseTicks == SECOND_ROCKET_TICK && speed < MIN_SPEED_BPS) {
@@ -47,7 +47,7 @@ final class TakeoffBoostPhase {
         }
     }
 
-    private static void fireSecond(MinecraftClient mc, TakeoffAttempt attempt, int rocketSlot, TakeoffControl control) {
+    private static void fireSecond(Minecraft mc, TakeoffAttempt attempt, int rocketSlot, TakeoffControl control) {
         if (!TakeoffRocket.use(mc, rocketSlot)) return;
         attempt.phaseTicks = 0;
         control.debug("Second firework boost");

@@ -20,11 +20,10 @@ import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
 import com.hunterbuddy.util.GliderSwap;
 import java.util.Set;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
 import com.hunterbuddy.behavior.trees.flight.TakeoffTree;
 
@@ -58,14 +57,14 @@ public final class ProtectionExitTree {
                     for (int i = 0; i < facts.walls().size(); i++) {
                         if (LogisticsFacts.position(facts.walls().get(i)).equals(door)) index = i;
                     }
-                    String actual = Registries.ITEM.getId(logistics.world().state(door).getBlock().asItem()).toString();
+                    String actual = BuiltInRegistries.ITEM.getKey(logistics.world().state(door).getBlock().asItem()).toString();
                     if (index < 0 || !facts.wallItems().get(index).equals(actual)) {
                         throw new IllegalStateException("protection door differs from its construction receipt");
                     }
                     facts.beginExitBreak(actual, () -> logistics.world().countMatching(stack -> exitDrop(logistics, stack)));
                     logistics.save(ctx, "one protection block exit intent");
                 }
-                if (!logistics.world().cleared(door) && !Registries.ITEM.getId(
+                if (!logistics.world().cleared(door) && !BuiltInRegistries.ITEM.getKey(
                     logistics.world().state(door).getBlock().asItem()).toString().equals(facts.exitItem())) {
                     throw new IllegalStateException("exit wall changed after break intent");
                 }
@@ -87,7 +86,7 @@ public final class ProtectionExitTree {
 
     private static Node top(LogisticsContext logistics) {
         return TreeOperations.unless("above the shelter",
-            () -> logistics.world().client().player.isGliding()
+            () -> logistics.world().client().player.isFallFlying()
                 && logistics.world().feet().getY() >= logistics.facts().origin().getY() + 2,
             new Timeout(800, new Sequence("exit-through-top",
                 new InventoryMilestone("flight-authorized", ctx -> {
@@ -104,7 +103,7 @@ public final class ProtectionExitTree {
     }
 
     private static boolean exitDrop(LogisticsContext logistics, ItemStack stack) {
-        return !stack.isEmpty() && (Registries.ITEM.getId(stack.getItem()).toString().equals(logistics.facts().exitItem())
-            || logistics.facts().exitItem().equals("minecraft:stone") && stack.isOf(Items.COBBLESTONE));
+        return !stack.isEmpty() && (BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals(logistics.facts().exitItem())
+            || logistics.facts().exitItem().equals("minecraft:stone") && stack.is(Items.COBBLESTONE));
     }
 }

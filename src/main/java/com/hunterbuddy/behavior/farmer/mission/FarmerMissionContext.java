@@ -16,10 +16,9 @@ import com.hunterbuddy.behavior.farmer.knowledge.WorldKnowledge;
 import com.hunterbuddy.behavior.farmer.knowledge.ZoneKnowledge;
 import com.hunterbuddy.behavior.resource.Outputs;
 import java.util.List;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.flight.FlightBudget;
 import com.hunterbuddy.behavior.mc.flight.FlightPerformance;
@@ -165,11 +164,11 @@ public final class FarmerMissionContext {
     }
 
     public boolean players() {
-        return visiblePlayers().stream().anyMatch(player -> player.squaredDistanceTo(world.client().player) <= 96 * 96);
+        return visiblePlayers().stream().anyMatch(player -> player.distanceToSqr(world.client().player) <= 96 * 96);
     }
 
-    private List<? extends PlayerEntity> visiblePlayers() {
-        return world.client().world.getPlayers().stream().filter(player -> player != world.client().player
+    private List<? extends Player> visiblePlayers() {
+        return world.client().level.players().stream().filter(player -> player != world.client().player
             && !player.isInvisibleTo(world.client().player)).toList();
     }
 
@@ -183,8 +182,8 @@ public final class FarmerMissionContext {
         long now = System.currentTimeMillis();
         return !site.flightAvoided() && visiblePlayers().stream().noneMatch(player -> Math.hypot(player.getX() - site.x(),
             player.getZ() - site.z()) <= 96) && facts.occupied().entrySet().stream().noneMatch(entry -> entry.getValue() > now
-            && Math.hypot(BlockPos.fromLong(entry.getKey()).getX() - site.x(),
-                BlockPos.fromLong(entry.getKey()).getZ() - site.z()) <= 96);
+            && Math.hypot(BlockPos.of(entry.getKey()).getX() - site.x(),
+                BlockPos.of(entry.getKey()).getZ() - site.z()) <= 96);
     }
 
     public MaterialSite best() {
@@ -198,11 +197,11 @@ public final class FarmerMissionContext {
     }
 
     public void avoidVisiblePlayers(TickContext ctx) {
-        List<? extends PlayerEntity> players = visiblePlayers();
+        List<? extends Player> players = visiblePlayers();
         if (players.isEmpty()) return;
         long now = System.currentTimeMillis();
         boolean recorded = facts.expireOccupations(entry -> entry.getValue() <= now);
-        for (PlayerEntity player : players) {
+        for (Player player : players) {
             long cell = new BlockPos(player.getBlockX() & -16, 0, player.getBlockZ() & -16).asLong();
             Long previous = facts.occupied().get(cell);
             if (previous == null || previous - now < settings.playerWaitMillis() - OCCUPATION_SAVE_MS) {
@@ -268,7 +267,7 @@ public final class FarmerMissionContext {
     public int freeSlots() {
         int count = 0;
         for (int slot = 0; slot < 36; slot++) {
-            if (world.client().player.getInventory().getStack(slot).isEmpty()) count++;
+            if (world.client().player.getInventory().getItem(slot).isEmpty()) count++;
         }
         return count;
     }

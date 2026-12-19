@@ -16,11 +16,10 @@ import com.hunterbuddy.hud.text.HudText;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 
 public class ElytraStatusHud extends HudElement {
    public static final HudElementInfo<ElytraStatusHud> INFO = new HudElementInfo(
@@ -218,9 +217,9 @@ public class ElytraStatusHud extends HudElement {
 
       this.tickFrame();
 
-      boolean live = MeteorClient.mc.player != null && MeteorClient.mc.world != null;
+      boolean live = MeteorClient.mc.player != null && MeteorClient.mc.level != null;
       ItemStack chest = live
-         ? MeteorClient.mc.player.getEquippedStack(EquipmentSlot.CHEST)
+         ? MeteorClient.mc.player.getItemBySlot(EquipmentSlot.CHEST)
          : ItemStack.EMPTY;
       boolean hasElytra = chest.getItem() == Items.ELYTRA;
 
@@ -240,11 +239,11 @@ public class ElytraStatusHud extends HudElement {
       this.segments.clear();
       this.severity = HudGlowPanel.Severity.OK;
 
-      Vec3d vel = MeteorClient.mc.player.getVelocity();
+      Vec3 vel = MeteorClient.mc.player.getDeltaMovement();
       double bps = Math.sqrt(vel.x * vel.x + vel.z * vel.z) * 20.0;
-      float pitch = MeteorClient.mc.player.getPitch();
+      float pitch = MeteorClient.mc.player.getXRot();
 
-      int durability = hasElytra ? chest.getMaxDamage() - chest.getDamage() : -1;
+      int durability = hasElytra ? chest.getMaxDamage() - chest.getDamageValue() : -1;
       int maxDurability = hasElytra ? chest.getMaxDamage() : -1;
       int rockets = hasElytra ? this.countRockets() : -1;
 
@@ -578,7 +577,7 @@ public class ElytraStatusHud extends HudElement {
          return actual;
       }
 
-      if (MeteorClient.mc.player == null || !MeteorClient.mc.player.isGliding()) {
+      if (MeteorClient.mc.player == null || !MeteorClient.mc.player.isFallFlying()) {
          this.flightAnchorAt = System.currentTimeMillis();
          return actual;
       }
@@ -613,9 +612,9 @@ public class ElytraStatusHud extends HudElement {
 
    private int countRockets() {
       int count = 0;
-      for (int i = 0; i < MeteorClient.mc.player.getInventory().size(); i++) {
-         ItemStack stack = MeteorClient.mc.player.getInventory().getStack(i);
-         if (stack.isOf(Items.FIREWORK_ROCKET)) {
+      for (int i = 0; i < MeteorClient.mc.player.getInventory().getContainerSize(); i++) {
+         ItemStack stack = MeteorClient.mc.player.getInventory().getItem(i);
+         if (stack.is(Items.FIREWORK_ROCKET)) {
             count += stack.getCount();
          }
       }

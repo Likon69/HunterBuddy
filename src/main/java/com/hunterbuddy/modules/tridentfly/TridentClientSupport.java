@@ -1,31 +1,31 @@
 package com.hunterbuddy.modules.tridentfly;
 
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.EntityPosition;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-import net.minecraft.network.packet.s2c.play.ChunkDeltaUpdateS2CPacket;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
 import java.util.function.Supplier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
+import net.minecraft.world.entity.PositionMoveRotation;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 public final class TridentClientSupport {
     private static final TridentClientSupport INSTANCE = new TridentClientSupport();
-    private final MinecraftClient mc = MinecraftClient.getInstance();
-    private ClientWorld world;
+    private final Minecraft mc = Minecraft.getInstance();
+    private ClientLevel world;
     private BlockPos support;
     private BlockState preparedState;
     private BlockState previousState;
-    private Vec3d origin;
+    private Vec3 origin;
     private Supplier<TridentFlightTrace> trace;
-    private PlayerPositionLookS2CPacket pendingTeleport;
-    private Vec3d teleportTarget;
+    private ClientboundPlayerPositionPacket pendingTeleport;
+    private Vec3 teleportTarget;
     private int teleportId;
     private boolean mirrored;
 
@@ -38,42 +38,42 @@ public final class TridentClientSupport {
 
     public void prepare(BlockPos pos, BlockState state, Supplier<TridentFlightTrace> trace) {
         clear("new_preparation");
-        if (state == null || mc.world == null || mc.player == null) return;
-        if (!mc.world.getBlockState(pos).isAir()) return;
-        if (state.getCollisionShape(mc.world, pos, ShapeContext.of(mc.player)).isEmpty()) return;
-        world = mc.world;
-        support = pos.toImmutable();
+        if (state == null || mc.level == null || mc.player == null) return;
+        if (!mc.level.getBlockState(pos).isAir()) return;
+        if (state.getCollisionShape(mc.level, pos, CollisionContext.of(mc.player)).isEmpty()) return;
+        world = mc.level;
+        support = pos.immutable();
         preparedState = state;
         previousState = world.getBlockState(support);
-        origin = mc.player.getEntityPos();
+        origin = mc.player.position();
         this.trace = trace;
     }
 
-    public void beforeTeleport(PlayerPositionLookS2CPacket packet) {
-        if (!mc.isOnThread()) return;
+    public void beforeTeleport(ClientboundPlayerPositionPacket packet) {
+        if (!mc.isSameThread()) return;
         pendingTeleport = null;
         teleportTarget = null;
-        if (!currentWorld() || mc.player == null || mc.player.hasVehicle()) return;
+        if (!currentWorld() || mc.player == null || mc.player.isPassenger()) return;
         pendingTeleport = packet;
-        teleportTarget = EntityPosition.apply(EntityPosition.fromEntity(mc.player), packet.change(), packet.relatives()).position();
+        teleportTarget = PositionMoveRotation.calculateAbsolute(PositionMoveRotation.of(mc.player), packet.change(), packet.relatives()).position();
     }
 
-    public void afterTeleport(PlayerPositionLookS2CPacket packet) {
-        if (!mc.isOnThread() || pendingTeleport != packet) return;
-        Vec3d target = teleportTarget;
+    public void afterTeleport(ClientboundPlayerPositionPacket packet) {
+        if (!mc.isSameThread() || pendingTeleport != packet) return;
+        Vec3 target = teleportTarget;
         pendingTeleport = null;
         teleportTarget = null;
-        if (!currentWorld() || mc.player == null || mc.player.hasVehicle() || mirrored) return;
-        if (!mc.player.getEntityPos().equals(target)) return;
-        if (!world.getChunkManager().isChunkLoaded(support.getX() >> 4, support.getZ() >> 4)) return;
+        if (!currentWorld() || mc.player == null || mc.player.isPassenger() || mirrored) return;
+        if (!mc.player.position().equals(target)) return;
+        if (!world.getChunkSource().hasChunk(support.getX() >> 4, support.getZ() >> 4)) return;
         if (!world.getBlockState(support).isAir()) return;
-        var shape = preparedState.getCollisionShape(world, support, ShapeContext.of(mc.player));
-        if (shape.isEmpty() || target.y != support.getY() + shape.getMax(Direction.Axis.Y)) return;
-        Box box = mc.player.getBoundingBox();
+        var shape = preparedState.getCollisionShape(world, support, CollisionContext.of(mc.player));
+        if (shape.isEmpty() || target.y != support.getY() + shape.max(Direction.Axis.Y)) return;
+        AABB box = mc.player.getBoundingBox();
         if (box.minY != target.y || outside(box)) return;
         previousState = world.getBlockState(support);
-        teleportId = packet.teleportId();
-        mirrored = world.setBlockState(support, preparedState, Block.NOTIFY_LISTENERS | Block.FORCE_STATE);
+        teleportId = packet.id();
+        mirrored = world.setBlock(support, preparedState, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         if (mirrored) log("place", "setback_on_support");
     }
 
@@ -83,7 +83,7 @@ public final class TridentClientSupport {
             clear("world_changed");
             return false;
         }
-        if (!world.getChunkManager().isChunkLoaded(support.getX() >> 4, support.getZ() >> 4)) {
+        if (!world.getChunkSource().hasChunk(support.getX() >> 4, support.getZ() >> 4)) {
             discard("chunk_unloaded", false);
             return false;
         }
@@ -102,16 +102,16 @@ public final class TridentClientSupport {
     }
 
     public void serverBlock(BlockPos pos, BlockState state) {
-        if (!mc.isOnThread() || !currentWorld() || !pos.equals(support)) return;
+        if (!mc.isSameThread() || !currentWorld() || !pos.equals(support)) return;
         if (mirrored && world.getBlockState(pos) != state) {
-            world.setBlockState(pos, state, Block.NOTIFY_LISTENERS | Block.FORCE_STATE);
+            world.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         }
         remove("server_block_update", false);
         previousState = state;
     }
 
     public void serverChunk(int x, int z, boolean unloaded) {
-        if (!mc.isOnThread() || !currentWorld()) return;
+        if (!mc.isSameThread() || !currentWorld()) return;
         if ((support.getX() >> 4) != x || (support.getZ() >> 4) != z) return;
         if (unloaded) {
             discard("chunk_unloaded", false);
@@ -121,9 +121,9 @@ public final class TridentClientSupport {
         previousState = world.getBlockState(support);
     }
 
-    public void serverDelta(ChunkDeltaUpdateS2CPacket packet) {
-        if (!mc.isOnThread() || !currentWorld()) return;
-        packet.visitUpdates(this::serverBlock);
+    public void serverDelta(ClientboundSectionBlocksUpdatePacket packet) {
+        if (!mc.isSameThread() || !currentWorld()) return;
+        packet.runUpdates(this::serverBlock);
     }
 
     public void clear(String reason) {
@@ -144,19 +144,19 @@ public final class TridentClientSupport {
 
     private void remove(String reason, boolean restore) {
         if (!mirrored) return;
-        if (restore && world.getChunkManager().isChunkLoaded(support.getX() >> 4, support.getZ() >> 4)
+        if (restore && world.getChunkSource().hasChunk(support.getX() >> 4, support.getZ() >> 4)
             && world.getBlockState(support) == preparedState) {
-            world.setBlockState(support, previousState, Block.NOTIFY_LISTENERS | Block.FORCE_STATE);
+            world.setBlock(support, previousState, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         }
         log("remove", reason);
         mirrored = false;
     }
 
     private boolean currentWorld() {
-        return support != null && world != null && world == mc.world;
+        return support != null && world != null && world == mc.level;
     }
 
-    private boolean outside(Box box) {
+    private boolean outside(AABB box) {
         return box.maxX <= support.getX() || box.minX >= support.getX() + 1.0
             || box.maxZ <= support.getZ() || box.minZ >= support.getZ() + 1.0;
     }
@@ -165,10 +165,10 @@ public final class TridentClientSupport {
         if (trace == null) return;
         TridentFlightTrace current = trace.get();
         if (current == null) return;
-        Vec3d relative = Vec3d.of(support).subtract(origin);
+        Vec3 relative = Vec3.atLowerCornerOf(support).subtract(origin);
         current.safe(() -> current.emit("TF_CLIENT_SUPPORT", TridentFlightTrace.data(
             "action", action, "reason", reason, "teleportId", teleportId,
-            "block", Registries.BLOCK.getId(preparedState.getBlock()).toString(),
+            "block", BuiltInRegistries.BLOCK.getKey(preparedState.getBlock()).toString(),
             "preparedState", preparedState.toString(), "coordinates", "relative_to_preparation",
             "cellX", relative.x, "cellY", relative.y, "cellZ", relative.z)));
     }

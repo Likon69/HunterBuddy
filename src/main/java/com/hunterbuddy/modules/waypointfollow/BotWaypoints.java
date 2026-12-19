@@ -4,7 +4,7 @@ import com.hunterbuddy.modules.regear.util.XaeroWaypointManager;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 import xaero.common.minimap.waypoints.Waypoint;
 import xaero.hud.minimap.waypoint.set.WaypointSet;
 import xaero.hud.minimap.world.MinimapWorld;

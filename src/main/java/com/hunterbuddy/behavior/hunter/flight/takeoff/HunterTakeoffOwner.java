@@ -3,13 +3,13 @@ package com.hunterbuddy.behavior.hunter.flight.takeoff;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import com.hunterbuddy.behavior.mc.flight.FlightTerrain;
-import net.minecraft.util.math.Vec3d;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 
 public final class HunterTakeoffOwner {
     static final int MAX_ATTEMPTS = 2;
@@ -56,7 +56,7 @@ public final class HunterTakeoffOwner {
     }
 
     private String aim(Sensors sensors) {
-        Vec3d feet = new Vec3d(sensors.x(), sensors.y(), sensors.z());
+        Vec3 feet = new Vec3(sensors.x(), sensors.y(), sensors.z());
         BlockPos destination = plan.course().destination();
         float desired = FlightTerrain.desiredYaw(feet, destination, sensors.yaw());
         Optional<Float> launch = FlightTerrain.launchYaw(feet, plan.world(), destination, sensors.yaw());

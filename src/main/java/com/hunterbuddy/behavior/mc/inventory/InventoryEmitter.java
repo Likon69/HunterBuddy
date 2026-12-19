@@ -2,9 +2,9 @@ package com.hunterbuddy.behavior.mc.inventory;
 
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
-import net.minecraft.network.packet.c2s.play.ClickSlotC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.screen.sync.ItemStackHash;
+import net.minecraft.network.HashedStack;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.world.inventory.ClickType;
 
 final class InventoryEmitter {
     private enum Emission { NONE, OWN }
@@ -30,12 +30,12 @@ final class InventoryEmitter {
         emission = Emission.NONE;
     }
 
-    void emit(int slot, int button, SlotActionType action) {
+    void emit(int slot, int button, ClickType action) {
         emission = Emission.OWN;
         try {
-            world.client().getNetworkHandler().sendPacket(new ClickSlotC2SPacket(session.handler().syncId, session.handler().getRevision(),
+            world.client().getConnection().send(new ServerboundContainerClickPacket(session.handler().containerId, session.handler().getStateId(),
                 (short) slot, (byte) button, action, new Int2ObjectOpenHashMap<>(),
-                ItemStackHash.fromItemStack(session.handler().getCursorStack(), world.client().getNetworkHandler().getComponentHasher())));
+                HashedStack.create(session.handler().getCarried(), world.client().getConnection().decoratedHashOpsGenenerator())));
         } finally {
             emission = Emission.NONE;
         }

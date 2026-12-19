@@ -16,7 +16,7 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.world.World;
+import net.minecraft.world.level.Level;
 
 public class HighwayTaxi extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -55,11 +55,11 @@ public class HighwayTaxi extends Module {
     @Override
     public void onActivate() {
         trip = null;
-        if (mc.player == null || mc.world == null) {
+        if (mc.player == null || mc.level == null) {
             toggle();
             return;
         }
-        if (mc.world.getRegistryKey() != World.NETHER) {
+        if (mc.level.dimension() != Level.NETHER) {
             error("Highway navigation only works in the Nether.");
             toggle();
             return;
@@ -89,7 +89,7 @@ public class HighwayTaxi extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (trip == null || mc.player == null || mc.world == null) return;
+        if (trip == null || mc.player == null || mc.level == null) return;
         if (!trip.tickAndContinue()) toggle();
     }
 }

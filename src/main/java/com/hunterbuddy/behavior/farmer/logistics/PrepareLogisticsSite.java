@@ -21,10 +21,9 @@ import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.phys.Vec3;
 import com.hunterbuddy.behavior.nodes.world.BreakBlock;
 import com.hunterbuddy.behavior.nodes.flow.Condition;
 import com.hunterbuddy.behavior.nodes.flow.Guard;
@@ -49,9 +48,9 @@ public final class PrepareLogisticsSite extends Node {
         this.world = world;
         this.outputs = outputs;
         this.baritone = baritone;
-        for (int y = 2; y >= 0; y--) for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) positions.add(state.origin().add(x, y, z));
-        positions.add(state.origin().north().down());
-        positions.add(state.door().down());
+        for (int y = 2; y >= 0; y--) for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) positions.add(state.origin().offset(x, y, z));
+        positions.add(state.origin().north().below());
+        positions.add(state.door().below());
     }
 
     @Override
@@ -69,7 +68,7 @@ public final class PrepareLogisticsSite extends Node {
                 continue;
             }
             if (state.building() != null && LogisticsFacts.position(state.building()).equals(pos)
-                && Registries.ITEM.getId(world.state(pos).getBlock().asItem()).toString()
+                && BuiltInRegistries.ITEM.getKey(world.state(pos).getBlock().asItem()).toString()
                     .equals(state.buildingItem())) {
                 index++;
                 continue;
@@ -94,27 +93,27 @@ public final class PrepareLogisticsSite extends Node {
         BlockPos best = null;
         double score = Double.POSITIVE_INFINITY;
         for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) for (int y = -1; y <= 1; y++) {
-            BlockPos feet = world.feet().add(x, y, z);
-            if (feet.down().equals(target) || feet.down().equals(state.origin().north().down())
-                || feet.down().equals(state.door().down()) || !MineGeometry.standing(world, feet)
+            BlockPos feet = world.feet().offset(x, y, z);
+            if (feet.below().equals(target) || feet.below().equals(state.origin().north().below())
+                || feet.below().equals(state.door().below()) || !MineGeometry.standing(world, feet)
                 || !world.state(feet).getFluidState().isEmpty()
                 || !state.activeZone().containsWithMargin(feet.getX() + 0.5, feet.getZ() + 0.5, 3)) continue;
-            Vec3d eyes = Vec3d.ofBottomCenter(feet).add(0, world.client().player.getStandingEyeHeight(), 0);
-            if (eyes.squaredDistanceTo(Vec3d.ofCenter(target)) > 4.5 * 4.5) continue;
-            double candidate = feet.getSquaredDistance(world.feet());
+            Vec3 eyes = Vec3.atBottomCenterOf(feet).add(0, world.client().player.getEyeHeight(), 0);
+            if (eyes.distanceToSqr(Vec3.atCenterOf(target)) > 4.5 * 4.5) continue;
+            double candidate = feet.distSqr(world.feet());
             if (candidate < score) { score = candidate; best = feet; }
         }
         return best;
     }
 
     private NodeResult excavatePosition(TickContext ctx, BlockPos pos) {
-        if (child != null && !traveling && pos.equals(world.feet().down())) {
+        if (child != null && !traveling && pos.equals(world.feet().below())) {
             child.halt(ctx, ExitReason.PREEMPTED);
             child = null;
         }
         if (child == null) {
-            if (pos.equals(world.feet().down())
-                || world.client().player.getEyePos().squaredDistanceTo(Vec3d.ofCenter(pos)) > 4.5 * 4.5) {
+            if (pos.equals(world.feet().below())
+                || world.client().player.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos)) > 4.5 * 4.5) {
                 BlockPos stand = safeStanding(pos);
                 if (stand == null) return fail(FailureCode.UNREACHABLE, "no safe supported position for shelter excavation");
                 child = GroundTravel.build(stand, 0, baritone, outputs);
@@ -126,7 +125,7 @@ public final class PrepareLogisticsSite extends Node {
             Key<BlockPos> key = new Key<>("logistics-excavation", BlockPos.class, Scope.OWNER, false);
             child = new Timeout(300, new WithLease(Set.of(Resource.MINING), LeasePolicy.WAIT,
                 new Sequence("clear-logistics-space", new SetValue<>(key, tick -> pos),
-                    new Guard(new Condition("excavation does not remove player support", sensors -> !pos.equals(world.feet().down())),
+                    new Guard(new Condition("excavation does not remove player support", sensors -> !pos.equals(world.feet().below())),
                         new BreakBlock(key, false, world, outputs)))));
             TreeValidator.validate(child);
             TreeValidator.bind(child, path() + "/excavate", ctx.owner(), hook());

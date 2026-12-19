@@ -3,10 +3,10 @@ package com.hunterbuddy.modules.mixin.render;
 import com.hunterbuddy.render.SkyboxState;
 import com.hunterbuddy.render.SkyboxUniforms;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
-import net.minecraft.client.render.Camera;
-import net.minecraft.client.render.RenderTickCounter;
-import net.minecraft.client.render.WorldRenderer;
-import net.minecraft.client.util.ObjectAllocator;
+import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
+import net.minecraft.client.Camera;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.renderer.LevelRenderer;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,11 +14,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Mixin(WorldRenderer.class)
+@Mixin(LevelRenderer.class)
 public abstract class WorldRendererSkyboxMixin {
-    @Inject(method = "render", at = @At("HEAD"))
-    private void hb$captureSkybox(ObjectAllocator allocator,
-                                  RenderTickCounter tickCounter,
+    @Inject(method = "renderLevel", at = @At("HEAD"))
+    private void hb$captureSkybox(GraphicsResourceAllocator allocator,
+                                  DeltaTracker tickCounter,
                                   boolean renderBlockOutline,
                                   Camera camera,
                                   Matrix4f positionMatrix,

@@ -1,6 +1,6 @@
 package com.hunterbuddy.modules.regear.util;
 
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public class ElytraTakeoff {
     private static final int PREPARE_TICKS = 4;
@@ -35,7 +35,7 @@ public class ElytraTakeoff {
     }
 
     public void start(int rocketHotbarSlot, Listener listener) {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         this.listener = listener;
         rocketSlot = rocketHotbarSlot;
@@ -45,18 +45,18 @@ public class ElytraTakeoff {
         phase = Phase.PREPARE;
         RotationUtils.getInstance().clearRotations();
         Utils.releaseJump(mc);
-        Utils.setPressed(mc.options.sneakKey, false);
+        Utils.setPressed(mc.options.keyShift, false);
         control.debug("Takeoff started");
     }
 
     public void cancel() {
-        Utils.releaseJump(MinecraftClient.getInstance());
+        Utils.releaseJump(Minecraft.getInstance());
         phase = Phase.IDLE;
         listener = null;
     }
 
     public void tickPre() {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         if (phase == Phase.JUMPING) {
             TakeoffJumpPhase.pre(mc, attempt, control);
@@ -66,8 +66,8 @@ public class ElytraTakeoff {
     }
 
     public void tickPost() {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.player == null || mc.world == null || phase == Phase.IDLE) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || mc.level == null || phase == Phase.IDLE) return;
         if (phase == Phase.COOLDOWN) {
             if (cooldownTicks-- <= 0) beginAttempt(mc);
             return;
@@ -77,7 +77,7 @@ public class ElytraTakeoff {
         if (phase == Phase.JUMPING && attempt.jumpHoldTicks > 0) attempt.jumpHoldTicks--;
     }
 
-    private void runPhase(MinecraftClient mc) {
+    private void runPhase(Minecraft mc) {
         switch (phase) {
             case PREPARE -> {
                 if (attempt.phaseTicks >= PREPARE_TICKS) beginAttempt(mc);
@@ -90,7 +90,7 @@ public class ElytraTakeoff {
         }
     }
 
-    private void beginAttempt(MinecraftClient mc) {
+    private void beginAttempt(Minecraft mc) {
         phase = Phase.JUMPING;
         attempt.reset();
         attempts++;
@@ -99,7 +99,7 @@ public class ElytraTakeoff {
     }
 
     private void finish(Runnable notification) {
-        Utils.releaseJump(MinecraftClient.getInstance());
+        Utils.releaseJump(Minecraft.getInstance());
         phase = Phase.IDLE;
         notification.run();
     }
@@ -121,13 +121,13 @@ public class ElytraTakeoff {
         public void enterBoosting() {
             phase = Phase.BOOSTING;
             attempt.resetForBoost();
-            Utils.releaseJump(MinecraftClient.getInstance());
+            Utils.releaseJump(Minecraft.getInstance());
             debug("Elytra gliding");
         }
 
         @Override
         public void retry(String reason) {
-            Utils.releaseJump(MinecraftClient.getInstance());
+            Utils.releaseJump(Minecraft.getInstance());
             if (attempts >= MAX_ATTEMPTS) {
                 fail(reason + " (max attempts)");
                 return;

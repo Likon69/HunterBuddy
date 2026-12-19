@@ -9,8 +9,8 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterCellText;
 import java.util.List;
 import java.util.stream.Collectors;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 public final class HunterCheckInterior extends Action {
     private final HunterCheckContext check;
@@ -32,7 +32,7 @@ public final class HunterCheckInterior extends Action {
     }
 
     private String describe(List<BlockPos> blocked) {
-        return blocked.stream().map(pos -> HunterCellText.of(pos) + "=" + Registries.BLOCK.getId(check.route().world().state(pos).getBlock()))
+        return blocked.stream().map(pos -> HunterCellText.of(pos) + "=" + BuiltInRegistries.BLOCK.getKey(check.route().world().state(pos).getBlock()))
             .collect(Collectors.joining(", ", "[", "]"));
     }
 }

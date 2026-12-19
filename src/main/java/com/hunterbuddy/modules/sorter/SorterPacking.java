@@ -11,11 +11,12 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.block.ShulkerBoxBlock;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.GenericContainerScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
+
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 final class SorterPacking {
@@ -115,10 +116,10 @@ final class SorterPacking {
         return returning;
     }
 
-    void observe(Pos pos, GenericContainerScreenHandler handler) {
-        List<ItemStack> stacks = new ArrayList<>(handler.getRows() * 9);
-        for (int i = 0; i < handler.getRows() * 9; i++) {
-            stacks.add(handler.getSlot(i).getStack().copy());
+    void observe(Pos pos, ChestMenu handler) {
+        List<ItemStack> stacks = new ArrayList<>(handler.getRowCount() * 9);
+        for (int i = 0; i < handler.getRowCount() * 9; i++) {
+            stacks.add(handler.getSlot(i).getItem().copy());
         }
         observations.put(pos, stacks);
         if (started) {
@@ -203,14 +204,14 @@ final class SorterPacking {
         return null;
     }
 
-    boolean take(GenericContainerScreenHandler handler, Pos pos) {
+    boolean take(ChestMenu handler, Pos pos) {
         if (!collecting || noProgress) {
             return false;
         }
-        if (!handler.getCursorStack().isEmpty()) {
+        if (!handler.getCarried().isEmpty()) {
             if (takingShulker) {
-                int slot = SorterInventory.handlerSlotOf(handler.getRows() * 9, inventory.reservedSlot);
-                if (!plan.matches(handler.getCursorStack()) || !handler.getSlot(slot).getStack().isEmpty()) {
+                int slot = SorterInventory.handlerSlotOf(handler.getRowCount() * 9, inventory.reservedSlot);
+                if (!plan.matches(handler.getCarried()) || !handler.getSlot(slot).getItem().isEmpty()) {
                     return abort("Packing shulker or reserved slot changed");
                 }
                 click(handler, slot);
@@ -225,21 +226,21 @@ final class SorterPacking {
         if (plan == null) {
             int source = selectedEmpty == null ? bestPartial(pos, category())
                 : selectedEmpty.chest().equals(pos) ? selectedEmpty.slot() : -1;
-            int reserved = SorterInventory.handlerSlotOf(handler.getRows() * 9, inventory.reservedSlot);
-            if (source < 0 || source >= handler.getRows() * 9) {
+            int reserved = SorterInventory.handlerSlotOf(handler.getRowCount() * 9, inventory.reservedSlot);
+            if (source < 0 || source >= handler.getRowCount() * 9) {
                 return false;
             }
-            if (!inventory.isCargoSlot(inventory.reservedSlot) || !handler.getSlot(reserved).getStack().isEmpty()) {
+            if (!inventory.isCargoSlot(inventory.reservedSlot) || !handler.getSlot(reserved).getItem().isEmpty()) {
                 return abort("Reserved hotbar slot changed");
             }
-            ItemStack shulker = handler.getSlot(source).getStack();
+            ItemStack shulker = handler.getSlot(source).getItem();
             if (selectedEmpty == null ? !PackingPlan.partial(shulker, category()) : !PackingPlan.empty(shulker)) {
                 return false;
             }
             plan = new PackingPlan(category(), shulker);
             space = plan.space();
             for (int inv = 0; inv < 36; inv++) {
-                ItemStack cargo = mc.player.getInventory().getStack(inv);
+                ItemStack cargo = mc.player.getInventory().getItem(inv);
                 if (inv != inventory.reservedSlot && inventory.isCargoSlot(inv) && PackingPlan.loose(cargo, category())) {
                     PackingPlan.insert(space, cargo);
                 }
@@ -248,15 +249,15 @@ final class SorterPacking {
             click(handler, source);
             return true;
         }
-        if (!plan.matches(mc.player.getInventory().getStack(inventory.reservedSlot))) {
+        if (!plan.matches(mc.player.getInventory().getItem(inventory.reservedSlot))) {
             return abort("Packing shulker changed");
         }
         int destination = inventory.firstEmptyCargoSlot(handler);
         if (destination == -1 || PackingPlan.full(space)) {
             return false;
         }
-        for (int source = 0; source < handler.getRows() * 9; source++) {
-            ItemStack stack = handler.getSlot(source).getStack();
+        for (int source = 0; source < handler.getRowCount() * 9; source++) {
+            ItemStack stack = handler.getSlot(source).getItem();
             if (!PackingPlan.loose(stack, category())) {
                 continue;
             }
@@ -274,11 +275,11 @@ final class SorterPacking {
         return false;
     }
 
-    private void click(GenericContainerScreenHandler handler, int slot) {
-        if (handler.getCursorStack().isEmpty()) {
+    private void click(ChestMenu handler, int slot) {
+        if (handler.getCarried().isEmpty()) {
             inventory.cursorSourceSlot = slot;
         }
-        mc.interactionManager.clickSlot(handler.syncId, slot, 0, SlotActionType.PICKUP, mc.player);
+        mc.gameMode.handleInventoryMouseClick(handler.containerId, slot, 0, ClickType.PICKUP, mc.player);
         inventory.openingClicks++;
     }
 
@@ -290,11 +291,11 @@ final class SorterPacking {
     }
 
     boolean canFill() {
-        if (plan == null || noProgress || !plan.matches(mc.player.getInventory().getStack(inventory.reservedSlot))) {
+        if (plan == null || noProgress || !plan.matches(mc.player.getInventory().getItem(inventory.reservedSlot))) {
             return false;
         }
         for (int inv = 0; inv < 36; inv++) {
-            ItemStack stack = mc.player.getInventory().getStack(inv);
+            ItemStack stack = mc.player.getInventory().getItem(inv);
             if (inv != inventory.reservedSlot && inventory.isCargoSlot(inv) && PackingPlan.loose(stack, category())
                 && PackingPlan.capacity(plan.space(), stack) > 0) {
                 return true;
@@ -351,7 +352,7 @@ final class SorterPacking {
                     fallback = candidate;
                 }
                 if (preferred != null && stack.getItem() instanceof BlockItem item && item.getBlock() instanceof ShulkerBoxBlock box
-                    && box.getColor() != null && preferred.equalsIgnoreCase(box.getColor().asString())) {
+                    && box.getColor() != null && preferred.equalsIgnoreCase(box.getColor().getSerializedName())) {
                     return candidate;
                 }
             }

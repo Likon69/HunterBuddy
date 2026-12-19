@@ -2,7 +2,7 @@ package com.hunterbuddy.behavior.hunter.crossing.approach;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterCrossingAim {
     private java.util.function.IntSupplier crossingTicks = () -> 0;

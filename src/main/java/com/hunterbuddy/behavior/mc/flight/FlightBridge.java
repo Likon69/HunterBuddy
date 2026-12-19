@@ -20,10 +20,9 @@ import meteordevelopment.meteorclient.events.entity.player.InteractItemEvent;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
-import net.minecraft.item.Items;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
-
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.Items;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 
@@ -80,7 +79,7 @@ public final class FlightBridge {
     }
 
     public FailureCode rocketRefusal(int slot) {
-        if (!world.available() || !world.client().player.isGliding()) return FailureCode.NOT_CONFIRMED;
+        if (!world.available() || !world.client().player.isFallFlying()) return FailureCode.NOT_CONFIRMED;
         FailureCode supply = supplyRefusal(world.countMatching(Rockets::isPlain) > 0);
         if (supply != null) return supply;
         return landing() || !world.matchesSlot(slot, Rockets::isPlain) ? FailureCode.REFUSED : null;
@@ -124,11 +123,11 @@ public final class FlightBridge {
 
     public boolean rocketBySlotSwap(TickContext ctx) {
         require(ctx, Resource.INTERACT);
-        if (ctx.landing() || swappedRocketRefusal() != null || !world.client().player.isGliding()) return false;
+        if (ctx.landing() || swappedRocketRefusal() != null || !world.client().player.isFallFlying()) return false;
         int held = world.client().player.getInventory().getSelectedSlot();
         int rockets = world.findSlot(Rockets::isPlain);
         if (rockets != held && !InvUtils.swap(rockets, false)) return false;
-        boolean accepted = world.client().interactionManager.interactItem(world.client().player, Hand.MAIN_HAND).isAccepted();
+        boolean accepted = world.client().gameMode.useItem(world.client().player, InteractionHand.MAIN_HAND).consumesAction();
         if (rockets != held) InvUtils.swap(held, false);
         return accepted;
     }
@@ -136,8 +135,8 @@ public final class FlightBridge {
     public boolean rocket(TickContext ctx, int slot) {
         require(ctx, Resource.SLOT, Resource.ROCKETS, Resource.INTERACT);
         if (ctx.landing() || landing()) return false;
-        if (!world.available() || !world.client().player.isGliding() || !world.matchesSlot(slot, Rockets::isPlain) || !consumables.rocket()) return false;
-        return world.client().interactionManager.interactItem(world.client().player, Hand.MAIN_HAND).isAccepted();
+        if (!world.available() || !world.client().player.isFallFlying() || !world.matchesSlot(slot, Rockets::isPlain) || !consumables.rocket()) return false;
+        return world.client().gameMode.useItem(world.client().player, InteractionHand.MAIN_HAND).consumesAction();
     }
 
     public void cancel() {
@@ -195,16 +194,16 @@ public final class FlightBridge {
 
     @EventHandler(priority = EventPriority.LOWEST)
     private void interact(InteractItemEvent event) {
-        if (!world.available() || !world.client().player.getStackInHand(event.hand).isOf(Items.FIREWORK_ROCKET)) return;
+        if (!world.available() || !world.client().player.getItemInHand(event.hand).is(Items.FIREWORK_ROCKET)) return;
         if (landing() || claimed() && !consumables.rocket()) {
-            event.toReturn = ActionResult.FAIL;
+            event.toReturn = InteractionResult.FAIL;
             return;
         }
         if (world.legacyRegear()) return;
         boolean owned = claimed() || landing() || outputs.ownElytra() || stage == Stage.ACTIVE;
-        if (owned && (!Rockets.isPlain(world.client().player.getStackInHand(event.hand)) || !consumables.rocket() || outputs.landingFlight()
+        if (owned && (!Rockets.isPlain(world.client().player.getItemInHand(event.hand)) || !consumables.rocket() || outputs.landingFlight()
             || landing() || stage == Stage.ACTIVE && (lease == null || lease.state() != LeaseState.GRANTED))) {
-            event.toReturn = ActionResult.FAIL;
+            event.toReturn = InteractionResult.FAIL;
         }
     }
 

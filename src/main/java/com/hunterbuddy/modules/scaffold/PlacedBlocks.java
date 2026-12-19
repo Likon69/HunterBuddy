@@ -4,14 +4,14 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 
 final class PlacedBlocks {
     private final Map<BlockPos, Long> positions = new LinkedHashMap<>();
 
     void add(BlockPos position) {
-        positions.put(position.toImmutable(), System.currentTimeMillis());
+        positions.put(position.immutable(), System.currentTimeMillis());
     }
 
     void clear() {
@@ -19,13 +19,13 @@ final class PlacedBlocks {
     }
 
     void render(Render3DEvent event, ScaffoldRenderSettings settings) {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (!settings.enabled.get() || positions.isEmpty() || mc.world == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (!settings.enabled.get() || positions.isEmpty() || mc.level == null) return;
         long now = System.currentTimeMillis();
         Iterator<Map.Entry<BlockPos, Long>> iterator = positions.entrySet().iterator();
         while (iterator.hasNext()) {
             Map.Entry<BlockPos, Long> entry = iterator.next();
-            if (mc.world.getBlockState(entry.getKey()).isReplaceable()) {
+            if (mc.level.getBlockState(entry.getKey()).canBeReplaced()) {
                 if (now - entry.getValue() >= 150) iterator.remove();
                 continue;
             }

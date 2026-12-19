@@ -5,6 +5,7 @@ import com.hunterbuddy.modules.messenger.Conversation;
 import com.hunterbuddy.modules.messenger.Messenger;
 import com.hunterbuddy.modules.messenger.MessengerSettings;
 import com.hunterbuddy.modules.messenger.MessengerStore;
+import com.mojang.blaze3d.platform.Window;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -15,8 +16,7 @@ import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.systems.hud.Hud;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.Utils;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.util.Window;
+import net.minecraft.client.gui.GuiGraphics;
 import org.lwjgl.glfw.GLFW;
 
 public final class MessengerOverlay {
@@ -67,7 +67,7 @@ public final class MessengerOverlay {
         Map<String, MessengerStore.Spot> result = new LinkedHashMap<>(remembered);
         for (ConversationWindow w : windows) {
             result.put(w.peer(), new MessengerStore.Spot(
-                w.x() / window.getFramebufferWidth(), w.y() / window.getFramebufferHeight(), true));
+                w.x() / window.getWidth(), w.y() / window.getHeight(), true));
         }
         return result;
     }
@@ -90,8 +90,8 @@ public final class MessengerOverlay {
         if (window == null) {
             window = new ConversationWindow(conversation.peer());
             Window screen = MeteorClient.mc.getWindow();
-            double sw = screen.getFramebufferWidth();
-            double sh = screen.getFramebufferHeight();
+            double sw = screen.getWidth();
+            double sh = screen.getHeight();
 
             MessengerStore.Spot spot = remembered.get(conversation.peer());
             if (spot != null) window.place(spot.fx() * sw, spot.fy() * sh);
@@ -113,7 +113,7 @@ public final class MessengerOverlay {
 
         Window screen = MeteorClient.mc.getWindow();
         remembered.put(window.peer(), new MessengerStore.Spot(
-            window.x() / screen.getFramebufferWidth(), window.y() / screen.getFramebufferHeight(), false));
+            window.x() / screen.getWidth(), window.y() / screen.getHeight(), false));
 
         windows.remove(window);
         if (focused == window) focused = null;
@@ -132,12 +132,12 @@ public final class MessengerOverlay {
         forgetPointer();
     }
 
-    public void render(DrawContext context) {
+    public void render(GuiGraphics context) {
         if (!messenger.isActive()) return;
 
         Window screen = MeteorClient.mc.getWindow();
-        int sw = screen.getFramebufferWidth();
-        int sh = screen.getFramebufferHeight();
+        int sw = screen.getWidth();
+        int sh = screen.getHeight();
         double mx = Pointer.x();
         double my = Pointer.y();
         MessengerSettings cfg = messenger.cfg();
@@ -348,7 +348,7 @@ public final class MessengerOverlay {
     private void updatePointerHold(double mx, double my) {
         if (selecting == null && pressing == null) return;
 
-        boolean down = GLFW.glfwGetMouseButton(MeteorClient.mc.getWindow().getHandle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+        boolean down = GLFW.glfwGetMouseButton(MeteorClient.mc.getWindow().handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
         if (!down) {
             selecting = null;
             pressing = null;
@@ -382,7 +382,7 @@ public final class MessengerOverlay {
     private void updateDrag(double mx, double my, int sw, int sh) {
         if (!bubbleDrag && windowDrag == null) return;
 
-        boolean down = GLFW.glfwGetMouseButton(MeteorClient.mc.getWindow().getHandle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+        boolean down = GLFW.glfwGetMouseButton(MeteorClient.mc.getWindow().handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
 
         if (!down) {
             finishDrag();
@@ -426,7 +426,7 @@ public final class MessengerOverlay {
         return null;
     }
 
-    private void layer(DrawContext context, MessengerSettings cfg, Consumer<Painter> body) {
+    private void layer(GuiGraphics context, MessengerSettings cfg, Consumer<Painter> body) {
         HudRenderer renderer = HudRenderer.INSTANCE;
         renderer.begin(context);
         try {

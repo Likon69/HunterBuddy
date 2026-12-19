@@ -44,12 +44,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 
 public final class HunterRegear {
     private final HunterMovement movement;
@@ -109,13 +108,13 @@ public final class HunterRegear {
 
 
     public static boolean obsidianPickaxe(ItemStack stack) {
-        return !stack.isEmpty() && stack.isIn(ItemTags.PICKAXES) && stack.isSuitableFor(Blocks.OBSIDIAN.getDefaultState())
-            && stack.getMaxDamage() - stack.getDamage() > 10;
+        return !stack.isEmpty() && stack.is(ItemTags.PICKAXES) && stack.isCorrectToolForDrops(Blocks.OBSIDIAN.defaultBlockState())
+            && stack.getMaxDamage() - stack.getDamageValue() > 10;
     }
 
     public static boolean breakPickaxe(ItemStack stack) {
-        return !stack.isEmpty() && stack.isIn(ItemTags.PICKAXES) && stack.getMaxDamage() - stack.getDamage() > 10
-            && !InventoryLayout.silkPickaxe(stack) && stack.isSuitableFor(Blocks.ENDER_CHEST.getDefaultState());
+        return !stack.isEmpty() && stack.is(ItemTags.PICKAXES) && stack.getMaxDamage() - stack.getDamageValue() > 10
+            && !InventoryLayout.silkPickaxe(stack) && stack.isCorrectToolForDrops(Blocks.ENDER_CHEST.defaultBlockState());
     }
 
     public boolean wanted() { return !abandon.holds() && (regearRequested || needs.triggered() || readiness.flightReserveReached()); }
@@ -142,7 +141,7 @@ public final class HunterRegear {
 
     public boolean landedOnSite() {
         var player = world.client().player;
-        return player.isOnGround() && (box.known() ? box.onFloor(player.getBlockPos(), true) : !awayFromSite());
+        return player.onGround() && (box.known() ? box.onFloor(player.blockPosition(), true) : !awayFromSite());
     }
 
     public BlockPos site() { return service.pos() == null ? supply.position() : service.pos(); }
@@ -169,8 +168,8 @@ public final class HunterRegear {
 
     private boolean enderChestsInShulker() {
         var inventory = world.client().player.getInventory();
-        for (int slot = 0; slot < inventory.size(); slot++) {
-            ItemStack stack = inventory.getStack(slot);
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
             if (ShulkerSignature.isShulker(stack) && ShulkerSignature.of(stack, world).contents().stream().anyMatch(HunterSupplyKind.ENDER_CHESTS.filter)) return true;
         }
         return false;
@@ -193,7 +192,7 @@ public final class HunterRegear {
         if (service.placed() || service.present(world)) return null;
         if (needs.enderChests() < 1) return "no ender chest to place the service chest";
         if (!breakPickaxeAvailable()) return "no pickaxe without silk touch";
-        if (world.client().player.isGliding() && readiness.noChestplate()) return "no chestplate";
+        if (world.client().player.isFallFlying() && readiness.noChestplate()) return "no chestplate";
         int free = needs.freeSlots();
         int obsidian = world.count(Items.OBSIDIAN);
         int needed = HunterRegearNeeds.reservedSlots(obsidian) + (box.known() ? 0 : 1);
@@ -454,8 +453,8 @@ public final class HunterRegear {
     public boolean awayFromSite() {
         if (!cleanupNeeded()) return false;
         BlockPos feet = world.feet();
-        return service.pos() != null && service.pos().getSquaredDistance(feet) > 1024
-            || supply.position() != null && supply.position().getSquaredDistance(feet) > 1024;
+        return service.pos() != null && service.pos().distSqr(feet) > 1024
+            || supply.position() != null && supply.position().distSqr(feet) > 1024;
     }
 
     private List<String> standingItems() {

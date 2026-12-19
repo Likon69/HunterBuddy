@@ -1,6 +1,6 @@
 package com.hunterbuddy.modules.regear.arealoader;
 
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class RouteRecovery {
     private static final int OFF_TRACK_CHECKS = 10;

@@ -15,7 +15,7 @@ import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.recovery.Succeed;
 import java.util.function.Function;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class HunterCrossingDropSite implements HunterDropSite {
     static final int CUT_HEADROOM_BLOCKS = 8;
@@ -40,7 +40,7 @@ final class HunterCrossingDropSite implements HunterDropSite {
 
     private boolean headroomFree(Sensors sensors) {
         BlockPos platform = HunterDropPhysics.predict(sensors).cell();
-        int free = HunterCavity.freeAbove(check.route().world(), platform.up(), CUT_HEADROOM_BLOCKS);
+        int free = HunterCavity.freeAbove(check.route().world(), platform.above(), CUT_HEADROOM_BLOCKS);
         if (free >= CUT_HEADROOM_BLOCKS) return true;
         int attempt = check.aim().attemptNumber();
         if (headroomRefusedAttempt != attempt) {

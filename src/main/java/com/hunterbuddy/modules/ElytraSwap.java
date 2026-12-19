@@ -10,12 +10,12 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.util.Hand;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public class ElytraSwap extends Module {
     private static final int INVENTORY_LAST = 35;
@@ -179,9 +179,9 @@ public class ElytraSwap extends Module {
     }
 
     private static double percent(ItemStack stack) {
-        if (stack.isEmpty() || !stack.isDamageable() || stack.getMaxDamage() <= 0) return 100.0;
+        if (stack.isEmpty() || !stack.isDamageableItem() || stack.getMaxDamage() <= 0) return 100.0;
         int max = stack.getMaxDamage();
-        return (max - stack.getDamage()) / (double) max * 100.0;
+        return (max - stack.getDamageValue()) / (double) max * 100.0;
     }
 
     private static boolean isElytra(ItemStack stack) {
@@ -203,7 +203,7 @@ public class ElytraSwap extends Module {
     private int value(ItemStack stack) {
         if (stack.isEmpty()) return 0;
         Item item = stack.getItem();
-        int left = stack.getMaxDamage() - stack.getDamage();
+        int left = stack.getMaxDamage() - stack.getDamageValue();
         if (item == Items.NETHERITE_CHESTPLATE) return (netheriteFirst.get() ? 1000 : 400) + left;
         if (item == Items.DIAMOND_CHESTPLATE) return 300 + left;
         if (item == Items.IRON_CHESTPLATE) return 200 + left;
@@ -217,7 +217,7 @@ public class ElytraSwap extends Module {
         int best = -1;
         int bestValue = 0;
         for (int i = 0; i <= INVENTORY_LAST; i++) {
-            int v = value(mc.player.getInventory().getStack(i));
+            int v = value(mc.player.getInventory().getItem(i));
             if (v > bestValue) {
                 bestValue = v;
                 best = i;
@@ -236,18 +236,18 @@ public class ElytraSwap extends Module {
     }
 
     private boolean menuPaused() {
-        return holdInMenus.get() && mc.player.currentScreenHandler != mc.player.playerScreenHandler;
+        return holdInMenus.get() && mc.player.containerMenu != mc.player.inventoryMenu;
     }
 
     private ItemStack chest() {
-        return mc.player.getEquippedStack(EquipmentSlot.CHEST);
+        return mc.player.getItemBySlot(EquipmentSlot.CHEST);
     }
 
     private int bestElytraAbove(double floor) {
         int best = -1;
         double bestPercent = 0;
         for (int i = 0; i <= INVENTORY_LAST; i++) {
-            ItemStack stack = mc.player.getInventory().getStack(i);
+            ItemStack stack = mc.player.getInventory().getItem(i);
             if (!isElytra(stack)) continue;
             double p = percent(stack);
             if (p > floor && (best == -1 || p > bestPercent)) {
@@ -260,7 +260,7 @@ public class ElytraSwap extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
 
         if (guardOnHit.get()) tickProtection();
 
@@ -278,7 +278,7 @@ public class ElytraSwap extends Module {
 
         ItemStack worn = chest();
         if (isElytra(worn)) {
-            if (flyingOnly.get() && !mc.player.isGliding()) return;
+            if (flyingOnly.get() && !mc.player.isFallFlying()) return;
             if (wearActive) {
                 advanceWear();
             } else if (percent(worn) <= wornAt.get()) {
@@ -314,7 +314,7 @@ public class ElytraSwap extends Module {
         wearTimer = 0;
         wearSlot = slot;
         if (chat.get()) {
-            info("Bare chest, putting on the elytra at %.1f%% from slot %d", percent(mc.player.getInventory().getStack(slot)), slot);
+            info("Bare chest, putting on the elytra at %.1f%% from slot %d", percent(mc.player.getInventory().getItem(slot)), slot);
         }
     }
 
@@ -323,7 +323,7 @@ public class ElytraSwap extends Module {
         if (wearTimer < stepTicks.get()) return;
 
         if (wearStage == 1) {
-            if (!isElytra(mc.player.getInventory().getStack(wearSlot))) {
+            if (!isElytra(mc.player.getInventory().getItem(wearSlot))) {
                 if (chat.get()) warning("Elytra swap failed: the fresh elytra left slot %d", wearSlot);
                 resetAll();
                 return;
@@ -354,7 +354,7 @@ public class ElytraSwap extends Module {
         boolean freshHit = hurt > 0 && hurt > lastHurt;
         if (freshHit) lastHurt = hurt;
 
-        if (freshHit && (guarding || (mc.player.isOnGround() && !mc.player.isGliding()))) {
+        if (freshHit && (guarding || (mc.player.onGround() && !mc.player.isFallFlying()))) {
             if (isElytra(chest()) && !guarding) {
                 putChestplateOn();
             } else if (guarding) {
@@ -365,7 +365,7 @@ public class ElytraSwap extends Module {
         if (hurt < lastHurt) lastHurt = hurt;
 
         if (hold && restoreElytra.get()) {
-            if (!guarding && !holdTried && !mc.player.isGliding() && isElytra(chest())) {
+            if (!guarding && !holdTried && !mc.player.isFallFlying() && isElytra(chest())) {
                 holdTried = true;
                 putChestplateOn();
             }
@@ -415,9 +415,9 @@ public class ElytraSwap extends Module {
     private int findReplacementElytra() {
         int first = -1;
         for (int i = 0; i <= INVENTORY_LAST; i++) {
-            ItemStack stack = mc.player.getInventory().getStack(i);
+            ItemStack stack = mc.player.getInventory().getItem(i);
             if (!isElytra(stack)) continue;
-            if (Math.abs(stack.getDamage() - parkedElytra.getDamage()) <= ELYTRA_MATCH_DAMAGE) return i;
+            if (Math.abs(stack.getDamageValue() - parkedElytra.getDamageValue()) <= ELYTRA_MATCH_DAMAGE) return i;
             if (first == -1) first = i;
         }
         return first;
@@ -452,13 +452,13 @@ public class ElytraSwap extends Module {
         }
 
         if (chestStage == 2) {
-            if (!isWearable(mc.player.getInventory().getStack(chestSlot))) {
+            if (!isWearable(mc.player.getInventory().getItem(chestSlot))) {
                 failChestSwap("Chestplate swap failed: the item left the hotbar slot (attempt %d)");
                 return;
             }
             InvUtils.swap(chestSlot, true);
-            mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
-            mc.player.swingHand(Hand.MAIN_HAND);
+            mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+            mc.player.swing(InteractionHand.MAIN_HAND);
             InvUtils.swapBack();
             chestStage = 3;
             chestTimer = 0;
@@ -493,7 +493,7 @@ public class ElytraSwap extends Module {
         int best = -1;
         int bestRank = 0;
         for (int i = 0; i <= HOTBAR_LAST; i++) {
-            int rank = hotbarRank(mc.player.getInventory().getStack(i));
+            int rank = hotbarRank(mc.player.getInventory().getItem(i));
             if (rank > bestRank) {
                 bestRank = rank;
                 best = i;
@@ -506,11 +506,11 @@ public class ElytraSwap extends Module {
         if (stack.isEmpty()) return 3;
         if (stack.getItem() == Items.OBSIDIAN) return 2;
         boolean protectedItem = isEssential(stack)
-            || stack.isIn(ItemTags.SWORDS)
-            || stack.isIn(ItemTags.AXES)
+            || stack.is(ItemTags.SWORDS)
+            || stack.is(ItemTags.AXES)
             || stack.getItem() == Items.MACE
             || stack.getItem() == Items.TRIDENT
-            || stack.isIn(ItemTags.PICKAXES)
+            || stack.is(ItemTags.PICKAXES)
             || stack.getItem() == Items.FIREWORK_ROCKET;
         return protectedItem ? 0 : 1;
     }

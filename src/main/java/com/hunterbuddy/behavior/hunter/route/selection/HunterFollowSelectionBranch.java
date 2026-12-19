@@ -17,7 +17,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterFrontTerrain;
 import com.hunterbuddy.behavior.nodes.flight.BaritoneElytraTo;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class HunterFollowSelectionBranch extends Action {
     private final HunterRoute route;
@@ -60,7 +60,7 @@ final class HunterFollowSelectionBranch extends Action {
             }
             route.selection().goal(new HunterFollowGoal(HunterGoalSource.BRANCH, points));
             HunterGroundPoint target = points.getLast();
-            route.movement().aim(BlockPos.ofFloored(target.x(), ctx.sensors().feetY(), target.z()), ctx);
+            route.movement().aim(BlockPos.containing(target.x(), ctx.sensors().feetY(), target.z()), ctx);
             if (route.branch().legRefused() || route.flightRecovery().flightTargetRefused(route.movement().flightTarget())) return fail(FailureCode.UNREACHABLE, "selected branch flight refused");
             return new Running("following selected branch " + (route.selection().plan().index() + 1) + "/" + route.selection().plan().steps().size());
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }

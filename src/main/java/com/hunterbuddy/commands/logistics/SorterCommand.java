@@ -15,11 +15,11 @@ import java.util.List;
 import java.util.Locale;
 import meteordevelopment.meteorclient.commands.Command;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.block.ShulkerBoxBlock;
-import net.minecraft.command.CommandSource;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
+import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
 
 
 public class SorterCommand extends Command {
@@ -28,16 +28,16 @@ public class SorterCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<CommandSource> builder) {
+    public void build(LiteralArgumentBuilder<SharedSuggestionProvider> builder) {
         builder.executes(c -> status());
 
         builder.then(literal("get").then(argument("category", StringArgumentType.word())
-            .suggests((ctx, sb) -> CommandSource.suggestMatching(SorterStore.get().rules.names().stream()
+            .suggests((ctx, sb) -> SharedSuggestionProvider.suggest(SorterStore.get().rules.names().stream()
                 .filter(name -> !CategoryRules.MIXED.equals(name)), sb))
             .then(argument("count", IntegerArgumentType.integer(1, 27))
                 .executes(c -> withdraw(StringArgumentType.getString(c, "category"), IntegerArgumentType.getInteger(c, "count"), "inventory"))
                 .then(argument("destination", StringArgumentType.word())
-                    .suggests((ctx, sb) -> CommandSource.suggestMatching(List.of("inventory", "ender"), sb))
+                    .suggests((ctx, sb) -> SharedSuggestionProvider.suggest(List.of("inventory", "ender"), sb))
                     .executes(c -> withdraw(StringArgumentType.getString(c, "category"), IntegerArgumentType.getInteger(c, "count"),
                         StringArgumentType.getString(c, "destination")))))));
 
@@ -45,7 +45,7 @@ public class SorterCommand extends Command {
         builder.then(literal("input").executes(c -> assign(SorterSetup.Role.INPUT, null)));
         builder.then(literal("reserve").executes(c -> assign(SorterSetup.Role.RESERVE, null)));
         builder.then(literal("dest").then(argument("category", StringArgumentType.word())
-            .suggests((ctx, sb) -> CommandSource.suggestMatching(SorterStore.get().rules.names(), sb))
+            .suggests((ctx, sb) -> SharedSuggestionProvider.suggest(SorterStore.get().rules.names(), sb))
             .executes(c -> assign(SorterSetup.Role.DESTINATION,
                 StringArgumentType.getString(c, "category").toLowerCase(Locale.ROOT)))));
         builder.then(literal("remove").executes(c -> {
@@ -84,14 +84,14 @@ public class SorterCommand extends Command {
         }));
 
         builder.then(literal("check").executes(c -> {
-            ItemStack stack = mc.player.getMainHandStack();
+            ItemStack stack = mc.player.getMainHandItem();
             SorterProfile p = SorterStore.get();
             if (stack.getItem() instanceof BlockItem bi && bi.getBlock() instanceof ShulkerBoxBlock) {
                 ShulkerSorter module = Modules.get().get(ShulkerSorter.class);
                 double purity = module != null ? module.purity.get() : 0.8;
                 info("Shulker: %s", SorterShulkers.classify(stack, p.rules, purity).describe());
             } else if (!stack.isEmpty()) {
-                info("%s -> %s", Registries.ITEM.getId(stack.getItem()), p.rules.categoryOf(Registries.ITEM.getId(stack.getItem()).toString()));
+                info("%s -> %s", BuiltInRegistries.ITEM.getKey(stack.getItem()), p.rules.categoryOf(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString()));
             } else {
                 warning("Hold a shulker (or any item) in your main hand.");
             }

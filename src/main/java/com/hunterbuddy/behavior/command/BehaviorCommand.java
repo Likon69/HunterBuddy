@@ -7,7 +7,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import meteordevelopment.meteorclient.commands.Command;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.command.CommandSource;
+import net.minecraft.commands.SharedSuggestionProvider;
 
 public final class BehaviorCommand extends Command {
     public BehaviorCommand() {
@@ -15,7 +15,7 @@ public final class BehaviorCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<CommandSource> builder) {
+    public void build(LiteralArgumentBuilder<SharedSuggestionProvider> builder) {
         builder.then(literal("bots").executes(context -> control(() ->
             info("Bots: %s", String.join(", ", module().botNames())))));
         builder.then(literal("start").then(literal("farmerbuddy").executes(context -> control(() -> {

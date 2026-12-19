@@ -3,7 +3,7 @@ package com.hunterbuddy.modules.highwaynav.drive;
 import baritone.api.BaritoneAPI;
 import baritone.api.IBaritone;
 import baritone.api.pathing.goals.GoalBlock;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class BaritoneWalk {
     boolean busy() {

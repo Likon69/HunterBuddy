@@ -2,9 +2,9 @@ package com.hunterbuddy.modules.signs;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.block.entity.SignBlockEntity;
-import net.minecraft.block.entity.SignText;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignText;
 
 public record SignRecord(SignKey key, List<String> front, List<String> back, SignStyle frontStyle, SignStyle backStyle) {
     public static final int LINES = 4;
@@ -12,7 +12,7 @@ public record SignRecord(SignKey key, List<String> front, List<String> back, Sig
 
     public static SignRecord of(String dimension, SignBlockEntity sign) {
         return new SignRecord(
-            SignKey.of(dimension, sign.getPos()),
+            SignKey.of(dimension, sign.getBlockPos()),
             lines(sign.getFrontText()),
             lines(sign.getBackText()),
             SignStyle.of(sign.getFrontText()),
@@ -63,7 +63,7 @@ public record SignRecord(SignKey key, List<String> front, List<String> back, Sig
 
     private static List<String> lines(SignText face) {
         List<String> lines = new ArrayList<>(LINES);
-        for (Text message : face.getMessages(false)) lines.add(message.getString());
+        for (Component message : face.getMessages(false)) lines.add(message.getString());
         return lines;
     }
 }

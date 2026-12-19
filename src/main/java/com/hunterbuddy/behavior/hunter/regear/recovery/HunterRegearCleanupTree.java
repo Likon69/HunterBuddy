@@ -19,7 +19,7 @@ import com.hunterbuddy.behavior.nodes.recovery.Succeed;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterRegearCleanupTree {
     private HunterRegearCleanupTree() {}
@@ -78,7 +78,7 @@ public final class HunterRegearCleanupTree {
     }
 
     private static boolean farFrom(HunterRoute route, BlockPos pos) {
-        return pos != null && pos.getSquaredDistance(route.world().feet()) > 16;
+        return pos != null && pos.distSqr(route.world().feet()) > 16;
     }
 
     private static Node attempt(HunterRoute route, String stage, Node child) {

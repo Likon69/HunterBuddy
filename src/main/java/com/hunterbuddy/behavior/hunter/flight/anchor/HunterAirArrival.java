@@ -2,11 +2,11 @@ package com.hunterbuddy.behavior.hunter.flight.anchor;
 
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchRun;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterMovement;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterMoveKind;
-import net.minecraft.util.math.BlockPos;
 
 public final class HunterAirArrival {
     private final HunterMovement movement;

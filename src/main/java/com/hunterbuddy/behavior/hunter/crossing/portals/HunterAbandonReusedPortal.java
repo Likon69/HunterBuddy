@@ -11,7 +11,7 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckRecord;
 import com.hunterbuddy.behavior.nodes.recovery.RecordFailure;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterAbandonReusedPortal extends Action {
     private final HunterCheckContext check;

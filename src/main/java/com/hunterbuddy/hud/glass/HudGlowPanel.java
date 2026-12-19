@@ -191,7 +191,7 @@ public final class HudGlowPanel {
         }
     }
 
-    public void drawRound(HudRenderer renderer, net.minecraft.util.Identifier disc,
+    public void drawRound(HudRenderer renderer, net.minecraft.resources.Identifier disc,
                           double x, double y, double diameter, Severity severity) {
         double pad = padding.get();
         double cx = x + diameter / 2.0;

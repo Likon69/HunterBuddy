@@ -12,7 +12,7 @@ import com.hunterbuddy.behavior.hunter.route.branches.HunterEndCause;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterEndPlace;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.trail.map.HunterMapView;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterAdvanceUnseenTrail extends Action {
     private static final int MAX_BRANCH_SEED_WAIT_TICKS = 200;

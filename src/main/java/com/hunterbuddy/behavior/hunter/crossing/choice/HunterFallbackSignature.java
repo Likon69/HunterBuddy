@@ -3,8 +3,8 @@ package com.hunterbuddy.behavior.hunter.crossing.choice;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalShape;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalSite;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 
 public final class HunterFallbackSignature {
     private static final int REACH = 3;
@@ -13,7 +13,7 @@ public final class HunterFallbackSignature {
 
     public boolean complete(WorldReader world, BlockPos base) {
         for (int dx : new int[] {-REACH, REACH}) for (int dz : new int[] {-REACH, REACH}) {
-            if (!world.loaded(base.add(dx, 0, dz))) return false;
+            if (!world.loaded(base.offset(dx, 0, dz))) return false;
         }
         return true;
     }
@@ -21,21 +21,21 @@ public final class HunterFallbackSignature {
     public boolean matches(WorldReader world, BlockPos base, Direction along) {
         Direction side = along == Direction.EAST ? Direction.SOUTH : Direction.EAST;
         for (int i = -1; i <= 2; i++) {
-            BlockPos column = base.offset(along, i);
-            if (!HunterPortalShape.obsidian(world, column.down()) || !HunterPortalShape.obsidian(world, column.up(3))) return false;
+            BlockPos column = base.relative(along, i);
+            if (!HunterPortalShape.obsidian(world, column.below()) || !HunterPortalShape.obsidian(world, column.above(3))) return false;
         }
         for (int height = 0; height < 3; height++) for (int end : ENDS) {
-            if (!HunterPortalShape.obsidian(world, base.offset(along, end).up(height))) return false;
+            if (!HunterPortalShape.obsidian(world, base.relative(along, end).above(height))) return false;
         }
         for (int i = 0; i < 2; i++) for (int direction : SIDES) {
-            BlockPos column = base.offset(along, i).offset(side, direction);
-            if (!HunterPortalShape.obsidian(world, column.down()) || !enclosed(world, column.up(3))) return false;
+            BlockPos column = base.relative(along, i).relative(side, direction);
+            if (!HunterPortalShape.obsidian(world, column.below()) || !enclosed(world, column.above(3))) return false;
             for (int height = 0; height < 3; height++) {
-                if (!HunterPortalSite.air(world, column.up(height)) || !enclosed(world, column.offset(side, direction).up(height))) return false;
+                if (!HunterPortalSite.air(world, column.above(height)) || !enclosed(world, column.relative(side, direction).above(height))) return false;
             }
         }
         for (int direction : SIDES) for (int end : ENDS) for (int height = 0; height < 3; height++) {
-            if (!enclosed(world, base.offset(along, end).offset(side, direction).up(height))) return false;
+            if (!enclosed(world, base.relative(along, end).relative(side, direction).above(height))) return false;
         }
         return true;
     }

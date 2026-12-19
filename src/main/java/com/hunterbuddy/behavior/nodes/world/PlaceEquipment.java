@@ -38,7 +38,7 @@ public final class PlaceEquipment extends Action {
             if (equipment.enderChest()) outputs.mining().trackTemporaryChest(equipment.pos());
             return Success.INSTANCE;
         }
-        if (!world.state(equipment.pos()).isReplaceable()) return fail(FailureCode.REFUSED, "temporary position occupied");
+        if (!world.state(equipment.pos()).canBeReplaced()) return fail(FailureCode.REFUSED, "temporary position occupied");
         if (!prepared) {
             equipment.preparePlacement(ctx);
             prepared = true;

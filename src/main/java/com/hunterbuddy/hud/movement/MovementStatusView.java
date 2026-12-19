@@ -7,14 +7,14 @@ import java.util.List;
 import java.util.Set;
 import com.hunterbuddy.hud.text.HudText;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 
 public final class MovementStatusView {
     private static final Size ACTION_BAR_SIZE = new Size(100.0, 16.0);
     private static final String ACTION_BAR_PREVIEW = "[ActionBar Mode]";
 
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
     private final MovementStatusOptions options;
     private final StatusEntries entries;
     private final ActionBarStatus actionBar;
@@ -36,7 +36,7 @@ public final class MovementStatusView {
     }
 
     public Size renderLive(HudRenderer renderer, int x, int y) {
-        if (mc.world == null || mc.player == null) return null;
+        if (mc.level == null || mc.player == null) return null;
         if (options.displayMode.get() == DisplayMode.ActionBar) {
             actionBar.update(mc.player);
             return ACTION_BAR_SIZE;
@@ -44,9 +44,9 @@ public final class MovementStatusView {
         return liveStatus(renderer, x, y, mc.player);
     }
 
-    private Size liveStatus(HudRenderer renderer, int x, int y, ClientPlayerEntity player) {
+    private Size liveStatus(HudRenderer renderer, int x, int y, LocalPlayer player) {
         Set<Status> active = EnumSet.noneOf(Status.class);
-        if (player.isSneaking()) {
+        if (player.isShiftKeyDown()) {
             active.add(Status.SNEAKING);
         }
         if (player.isSprinting()) {

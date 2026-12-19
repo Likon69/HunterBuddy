@@ -21,7 +21,7 @@ final class MapWorldLookup {
         try {
             MinimapWorldRootContainer root = session.getWorldManager().getCurrentRootContainer();
             for (MinimapWorld world : root.getWorlds()) {
-                if (OVERWORLD_PATH.equals(world.getDimId().getValue().getPath())) return world;
+                if (OVERWORLD_PATH.equals(world.getDimId().identifier().getPath())) return world;
             }
         } catch (Exception ignored) {
             return null;

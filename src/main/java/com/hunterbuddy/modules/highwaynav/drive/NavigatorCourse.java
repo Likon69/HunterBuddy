@@ -3,17 +3,17 @@ package com.hunterbuddy.modules.highwaynav.drive;
 import com.hunterbuddy.modules.highwaynav.network.HighwayNetwork;
 import com.hunterbuddy.modules.highwaynav.network.Vec2d;
 import com.hunterbuddy.modules.highwaynav.route.Route;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 
 final class NavigatorCourse {
-    private final MinecraftClient mc;
+    private final Minecraft mc;
     private final Route route;
     private final NavigatorProgress progress;
     private final NavigatorConfig config;
     private final StuckWatch stuck = new StuckWatch();
 
-    NavigatorCourse(MinecraftClient mc, Route route, NavigatorProgress progress, NavigatorConfig config) {
+    NavigatorCourse(Minecraft mc, Route route, NavigatorProgress progress, NavigatorConfig config) {
         this.mc = mc;
         this.route = route;
         this.progress = progress;
@@ -26,7 +26,7 @@ final class NavigatorCourse {
     }
 
     void faceToward(Vec2d target) {
-        mc.player.setYaw(yawToward(target));
+        mc.player.setYRot(yawToward(target));
     }
 
     boolean observeStuck(boolean walking) {

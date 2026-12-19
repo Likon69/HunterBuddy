@@ -1,6 +1,6 @@
 package com.hunterbuddy.util;
 
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.Mth;
 
 public final class TrailHeading {
     public enum Verdict { OUTSIDE, BEHIND, SIDE, AHEAD }
@@ -35,7 +35,7 @@ public final class TrailHeading {
     }
 
     public double turn(double maxDegPerTick) {
-        double diff = MathHelper.wrapDegrees(wanted - steady);
+        double diff = Mth.wrapDegrees(wanted - steady);
         if (Math.abs(diff) <= maxDegPerTick) {
             steady = wanted;
         } else {
@@ -45,7 +45,7 @@ public final class TrailHeading {
     }
 
     public double offset(double yaw) {
-        return MathHelper.wrapDegrees(steady - yaw);
+        return Mth.wrapDegrees(steady - yaw);
     }
 
     public Verdict judge(double chunkYaw, double maxDeviation, boolean ignoreBehind, double behindAngle) {

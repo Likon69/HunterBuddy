@@ -8,10 +8,10 @@ import meteordevelopment.meteorclient.events.entity.player.ClipAtLedgeEvent;
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
 import meteordevelopment.meteorclient.events.entity.player.SendMovementPacketsEvent;
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 public class GrimScaffold extends Module {
     private final ScaffoldSettings config = new ScaffoldSettings(settings);
@@ -48,9 +48,9 @@ public class GrimScaffold extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.world == null || mc.interactionManager == null || mc.getNetworkHandler() == null) return;
+        if (mc.player == null || mc.level == null || mc.gameMode == null || mc.getConnection() == null) return;
         scaffold.reconcile();
-        if (config.onlyOnClick.get() && !mc.options.useKey.isPressed()) return;
+        if (config.onlyOnClick.get() && !mc.options.keyUse.isDown()) return;
         scaffold.tick();
     }
 
@@ -66,7 +66,7 @@ public class GrimScaffold extends Module {
 
     @EventHandler
     private void onPacketSent(PacketEvent.Sent event) {
-        if (event.packet instanceof PlayerMoveC2SPacket packet) scaffold.movementSent(packet);
+        if (event.packet instanceof ServerboundMovePlayerPacket packet) scaffold.movementSent(packet);
     }
 
     @EventHandler

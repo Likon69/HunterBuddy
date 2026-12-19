@@ -2,11 +2,10 @@ package com.hunterbuddy.modules.visualrange;
 
 import com.hunterbuddy.util.HuntFeed;
 import meteordevelopment.meteorclient.MeteorClient;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -33,22 +32,22 @@ public final class GroundItemWatch {
         long cooldown = settings.itemCooldown.get() * MILLIS_PER_SECOND;
         lastNotified.values().removeIf(at -> now - at > cooldown);
         if (settings.trackedItems.get().isEmpty()) return;
-        for (Entity entity : MeteorClient.mc.world.getEntities()) {
+        for (Entity entity : MeteorClient.mc.level.entitiesForRendering()) {
             if (entity instanceof ItemEntity item && isNewSighting(item)) announce(item, now);
         }
     }
 
     private boolean isNewSighting(ItemEntity item) {
-        return settings.trackedItems.get().contains(item.getStack().getItem())
+        return settings.trackedItems.get().contains(item.getItem().getItem())
             && !lastNotified.containsKey(item.getId());
     }
 
     private void announce(ItemEntity item, long now) {
         lastNotified.put(item.getId(), now);
-        ItemStack stack = item.getStack();
-        String name = stack.getName().getString();
+        ItemStack stack = item.getItem();
+        String name = stack.getHoverName().getString();
         boolean stacked = stack.getCount() > 1;
-        BlockPos position = item.getBlockPos();
+        BlockPos position = item.blockPosition();
         alerts.feed(HuntFeed.Type.ITEM, stacked ? name + " ×" + stack.getCount() : name, position);
         String shown = stacked ? name + " x" + stack.getCount() : name;
         alerts.chat("§d" + shown + " §7found on ground at §f" + coordinates(position));

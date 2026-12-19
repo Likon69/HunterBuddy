@@ -10,8 +10,7 @@ import com.hunterbuddy.behavior.nodes.lifecycle.InventoryMilestone;
 import com.hunterbuddy.behavior.nodes.recovery.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import java.util.List;
-import net.minecraft.item.ItemStack;
-
+import net.minecraft.world.item.ItemStack;
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
 import com.hunterbuddy.behavior.farmer.logistics.LogisticsOperations;
 import com.hunterbuddy.behavior.nodes.flow.TreeOperations;

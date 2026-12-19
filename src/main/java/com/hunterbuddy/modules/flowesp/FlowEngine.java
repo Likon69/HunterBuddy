@@ -2,16 +2,16 @@ package com.hunterbuddy.modules.flowesp;
 
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.world.World;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 public final class FlowEngine {
     private static final int PALETTE_PERIOD = 100;
     private static final int EVICTION_PERIOD = 200;
 
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
     private final FlowOptions options;
     private final FlowScanner scanner;
     private final FlowPalette palette = new FlowPalette();
@@ -65,9 +65,9 @@ public final class FlowEngine {
         return "OW: " + cache.overworld().size() + " | Nether: " + cache.nether().size();
     }
 
-    public void onChunkData(WorldChunk chunk) {
-        if (mc.world == null || cache == null) return;
-        RegistryKey<World> dimension = mc.world.getRegistryKey();
+    public void onChunkData(LevelChunk chunk) {
+        if (mc.level == null || cache == null) return;
+        ResourceKey<Level> dimension = mc.level.dimension();
         long key = chunk.getPos().toLong();
         if (!scanner.scansDimension(dimension) || cache.of(dimension).isScanned(key) || !cache.beginScan(key)) return;
         try {
@@ -77,20 +77,20 @@ public final class FlowEngine {
         }
     }
 
-    private void storeIfInteresting(FlowChunk scanned, RegistryKey<World> dimension) {
+    private void storeIfInteresting(FlowChunk scanned, ResourceKey<Level> dimension) {
         if (scanned == null || !scanner.shouldCache(scanned)) return;
         cache.of(dimension).add(scanned);
         cache.markDirty();
     }
 
     public void tick() {
-        if (mc.world == null || mc.player == null || cache == null) return;
+        if (mc.level == null || mc.player == null || cache == null) return;
         ticks++;
         if (ticks % PALETTE_PERIOD == 0) {
             palette.refresh(options.general);
         }
         if (ticks % EVICTION_PERIOD == 0) {
-            cache.of(mc.world.getRegistryKey()).evictBeyond(mc.player.getChunkPos(), options.storage.evictDistance.get());
+            cache.of(mc.level.dimension()).evictBeyond(mc.player.chunkPosition(), options.storage.evictDistance.get());
         }
     }
 

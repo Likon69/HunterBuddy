@@ -6,10 +6,10 @@ import com.hunterbuddy.util.Rockets;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.IntSupplier;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public final class ConsumablePolicy {
     public static final int OBSIDIAN_RESERVE = 25;
@@ -62,7 +62,7 @@ public final class ConsumablePolicy {
     }
 
     public boolean pillar(ItemStack stack) {
-        return placement(stack) && (stack.isOf(Items.OBSIDIAN) || baritone.settings().acceptableThrowawayItems.value.contains(stack.getItem()));
+        return placement(stack) && (stack.is(Items.OBSIDIAN) || baritone.settings().acceptableThrowawayItems.value.contains(stack.getItem()));
     }
 
     public static int pillarBlocks(WorldReader world, BaritoneBridge baritone) {

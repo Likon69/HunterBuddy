@@ -2,7 +2,7 @@ package com.hunterbuddy.behavior.hunter.flight.following;
 
 import com.hunterbuddy.behavior.nodes.flight.BaritoneElytraTo;
 import java.util.function.Consumer;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class HunterGoalPending {
     static final int LONG_TICKS = 100;
@@ -35,7 +35,7 @@ final class HunterGoalPending {
     void watch(long tick, BlockPos destinationBeforeSettling) {
         if (destinationBeforeSettling == null) return;
         if (seen == null || !seen.equals(destinationBeforeSettling)) {
-            seen = destinationBeforeSettling.toImmutable();
+            seen = destinationBeforeSettling.immutable();
             seenSince = tick;
         }
     }
@@ -44,7 +44,7 @@ final class HunterGoalPending {
         if (began < 0) {
             began = tick;
             inRange = completed = touchedDown = released = longLogged = false;
-            held = destinationBeforeSettling == null ? null : new Held(destinationBeforeSettling.toImmutable(), seenSince);
+            held = destinationBeforeSettling == null ? null : new Held(destinationBeforeSettling.immutable(), seenSince);
             log.accept("GOAL_PENDING begin reason=" + reason + " kept=" + (held != null) + (held == null ? "" : " dest=" + held.position().toShortString()
                 + " sentTicksAgo=" + (tick - held.sentTick()) + " launched=" + probe.launched(held.position())));
         }

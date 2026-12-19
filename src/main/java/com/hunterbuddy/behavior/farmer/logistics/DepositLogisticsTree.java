@@ -4,7 +4,7 @@ import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.nodes.recovery.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import java.util.function.Predicate;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 
 public final class DepositLogisticsTree {
     private DepositLogisticsTree() {}

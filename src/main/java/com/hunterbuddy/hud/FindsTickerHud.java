@@ -23,8 +23,8 @@ import com.hunterbuddy.hud.text.HudText;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 
 public class FindsTickerHud extends HudElement {
     public static final HudElementInfo<FindsTickerHud> INFO = new HudElementInfo<>(
@@ -392,7 +392,7 @@ public class FindsTickerHud extends HudElement {
 
     private static double enterProgress(Slot slot, long nowMs, boolean anim) {
         if (!anim) return 1.0;
-        return easeOutCubic(MathHelper.clamp((nowMs - slot.bornAt) / (double) ENTER_MS, 0.0, 1.0));
+        return easeOutCubic(Mth.clamp((nowMs - slot.bornAt) / (double) ENTER_MS, 0.0, 1.0));
     }
 
     private boolean placeIsFree(Slot waiting) {
@@ -497,13 +497,13 @@ public class FindsTickerHud extends HudElement {
         boolean exiting = slot.exitAt >= 0L;
 
         double enterEase = enterProgress(slot, nowMs, anim);
-        double exitT = exiting ? MathHelper.clamp((nowMs - slot.exitAt) / (double) EXIT_MS, 0.0, 1.0) : 0.0;
+        double exitT = exiting ? Mth.clamp((nowMs - slot.exitAt) / (double) EXIT_MS, 0.0, 1.0) : 0.0;
 
         double rankSpan = Math.max(1, maxLines.get() - 1);
-        double rank = 1.0 - 0.4 * MathHelper.clamp(slot.y, 0.0, rankSpan) / rankSpan;
-        double highlight = exiting ? 0.0 : MathHelper.clamp(1.0 - slot.y, 0.0, 1.0);
+        double rank = 1.0 - 0.4 * Mth.clamp(slot.y, 0.0, rankSpan) / rankSpan;
+        double highlight = exiting ? 0.0 : Mth.clamp(1.0 - slot.y, 0.0, 1.0);
 
-        double cover = MathHelper.clamp(heightLines - slot.y, 0.0, 1.0);
+        double cover = Mth.clamp(heightLines - slot.y, 0.0, 1.0);
         double fade = ageFade(age) * rank * enterEase * (1.0 - exitT) * cover;
         if (fade <= 0.004) return;
 
@@ -605,7 +605,7 @@ public class FindsTickerHud extends HudElement {
     }
 
     private static int alpha(double value) {
-        return MathHelper.clamp((int) value, 0, 255);
+        return Mth.clamp((int) value, 0, 255);
     }
 
     private static String displayText(HuntFeed.Entry entry) {
@@ -623,9 +623,9 @@ public class FindsTickerHud extends HudElement {
 
         if (showCoords.get()) return entry.pos().getX() + ", " + entry.pos().getZ();
 
-        if (MeteorClient.mc.player == null || MeteorClient.mc.world == null) return "-";
+        if (MeteorClient.mc.player == null || MeteorClient.mc.level == null) return "-";
 
-        String here = MeteorClient.mc.world.getRegistryKey().getValue().toString();
+        String here = MeteorClient.mc.level.dimension().identifier().toString();
         if (entry.dimension() != null && !entry.dimension().equals(here)) return "-";
 
         double dx = entry.pos().getX() - MeteorClient.mc.player.getX();
@@ -698,7 +698,7 @@ public class FindsTickerHud extends HudElement {
         if (age <= 30_000L) return 1.0;
 
         if (lastFifthStart <= 30_000L) {
-            double t = MathHelper.clamp((age - 30_000L) / (double) Math.max(1L, maxAgeMs - 30_000L), 0.0, 1.0);
+            double t = Mth.clamp((age - 30_000L) / (double) Math.max(1L, maxAgeMs - 30_000L), 0.0, 1.0);
             return plateauFloor * (1.0 - t);
         }
 
@@ -707,7 +707,7 @@ public class FindsTickerHud extends HudElement {
             return 1.0 + (plateauFloor - 1.0) * t;
         }
 
-        double t = MathHelper.clamp((age - lastFifthStart) / (double) Math.max(1L, maxAgeMs - lastFifthStart), 0.0, 1.0);
+        double t = Mth.clamp((age - lastFifthStart) / (double) Math.max(1L, maxAgeMs - lastFifthStart), 0.0, 1.0);
         return plateauFloor * (1.0 - t);
     }
 
@@ -736,9 +736,9 @@ public class FindsTickerHud extends HudElement {
         long now = System.currentTimeMillis();
         List<HuntFeed.Entry> out = new ArrayList<>();
 
-        String here = MeteorClient.mc.world == null
+        String here = MeteorClient.mc.level == null
             ? null
-            : MeteorClient.mc.world.getRegistryKey().getValue().toString();
+            : MeteorClient.mc.level.dimension().identifier().toString();
 
         out.add(new HuntFeed.Entry(HuntFeed.Type.STASH, now - 2_000L, "Stash · 26 chests", demoPos(240, -240), here));
         out.add(new HuntFeed.Entry(HuntFeed.Type.ITEM, now - 45_000L, "Netherite Ingot ×2", demoPos(60, 30), here));
@@ -757,7 +757,7 @@ public class FindsTickerHud extends HudElement {
     private static BlockPos demoPos(int dx, int dz) {
         if (MeteorClient.mc.player == null) return null;
 
-        return BlockPos.ofFloored(
+        return BlockPos.containing(
             MeteorClient.mc.player.getX() + dx, MeteorClient.mc.player.getY(), MeteorClient.mc.player.getZ() + dz);
     }
 }

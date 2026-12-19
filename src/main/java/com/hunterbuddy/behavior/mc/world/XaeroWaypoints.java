@@ -3,8 +3,8 @@ package com.hunterbuddy.behavior.mc.world;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import xaero.common.minimap.waypoints.Waypoint;
 import xaero.hud.minimap.BuiltInHudModules;
 import xaero.hud.minimap.module.MinimapSession;
@@ -41,13 +41,13 @@ public final class XaeroWaypoints {
     }
 
     private MinimapWorld resolveWorld() {
-        MinecraftClient client = world.client();
-        if (client.world == null) return null;
+        Minecraft client = world.client();
+        if (client.level == null) return null;
         try {
             MinimapSession session = (MinimapSession) BuiltInHudModules.MINIMAP.getCurrentSession();
-            if (session == null) return WaypointAPI.getMinimapWorld(client.world.getRegistryKey());
+            if (session == null) return WaypointAPI.getMinimapWorld(client.level.dimension());
             MinimapWorld current = session.getWorldManager().getCurrentWorld();
-            return current != null ? current : WaypointAPI.getMinimapWorld(client.world.getRegistryKey());
+            return current != null ? current : WaypointAPI.getMinimapWorld(client.level.dimension());
         } catch (RuntimeException ex) {
             return null;
         }

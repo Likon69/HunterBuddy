@@ -14,13 +14,12 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.Heightmap;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
 
 public class RocketFly extends Module {
    private long lastRocketUse = 0L;
@@ -139,7 +138,7 @@ public class RocketFly extends Module {
          return;
       }
 
-      if (this.mc.player.isGliding()) {
+      if (this.mc.player.isFallFlying()) {
          return;
       }
 
@@ -154,17 +153,17 @@ public class RocketFly extends Module {
 
    public void onDeactivate() {
       this.takeoff.cancel();
-      Utils.setPressed(this.mc.options.jumpKey, false);
+      Utils.setPressed(this.mc.options.keyJump, false);
    }
 
    private boolean hasElytraEquipped() {
-      return this.mc.player.getEquippedStack(EquipmentSlot.CHEST).getItem() == Items.ELYTRA;
+      return this.mc.player.getItemBySlot(EquipmentSlot.CHEST).getItem() == Items.ELYTRA;
    }
 
    private void startTakeoff() {
       this.takeoffTicks = 0;
 
-      this.mc.player.setPitch(-75.0F);
+      this.mc.player.setXRot(-75.0F);
       this.ensureRocketsInHotbar();
 
       this.takeoff.start(-1, new ElytraTakeoff.Listener() {
@@ -197,7 +196,7 @@ public class RocketFly extends Module {
    public void tickFlyLogic() {
       if (this.mc.player != null) {
          double currentY = this.mc.player.getY();
-         if (this.mc.player.isGliding()) {
+         if (this.mc.player.isFallFlying()) {
             if (this.yTarget == -1.0 || !this.launched) {
                if ((Boolean)this.useManualY.get()) {
                   this.yTarget = ((Integer)this.manualYLevel.get()).intValue();
@@ -208,8 +207,8 @@ public class RocketFly extends Module {
                this.launched = true;
             }
 
-            if ((Boolean)this.obstacleLookahead.get() && this.mc.world != null && !this.mc.world.getDimension().hasCeiling()) {
-               if (this.mc.player.age % 5 == 0) this.scanAhead();
+            if ((Boolean)this.obstacleLookahead.get() && this.mc.level != null && !this.mc.level.dimensionType().hasCeiling()) {
+               if (this.mc.player.tickCount % 5 == 0) this.scanAhead();
             } else {
                this.obstacleTargetY = -1.0;
                this.obstacleHoldTicks = 0;
@@ -237,9 +236,9 @@ public class RocketFly extends Module {
                this.targetPitch = 0.0F;
             }
 
-            float currentPitch = this.mc.player.getPitch();
+            float currentPitch = this.mc.player.getXRot();
             float pitchDiff = this.targetPitch - currentPitch;
-            this.mc.player.setPitch(currentPitch + pitchDiff * 0.1F);
+            this.mc.player.setXRot(currentPitch + pitchDiff * 0.1F);
             if (System.currentTimeMillis() - this.lastRocketUse > ((Integer)this.fireworkDelay.get()).intValue()) {
                this.tryUseFirework();
             }
@@ -253,7 +252,7 @@ public class RocketFly extends Module {
             if ((Boolean)this.takeoffFromGround.get() && !this.takeoffGaveUp && this.hasElytraEquipped()) {
                this.startTakeoff();
             } else if (!this.launched) {
-               this.mc.player.jump();
+               this.mc.player.jumpFromGround();
                this.launched = true;
             } else if (System.currentTimeMillis() - this.lastRocketUse > 1000L) {
                this.tryUseFirework();
@@ -268,7 +267,7 @@ public class RocketFly extends Module {
    }
 
    private void scanAhead() {
-      Vec3d velocity = this.mc.player.getVelocity();
+      Vec3 velocity = this.mc.player.getDeltaMovement();
       double dirX = velocity.x;
       double dirZ = velocity.z;
       double speed = Math.hypot(dirX, dirZ);
@@ -276,7 +275,7 @@ public class RocketFly extends Module {
          dirX /= speed;
          dirZ /= speed;
       } else {
-         double yaw = Math.toRadians(this.mc.player.getYaw());
+         double yaw = Math.toRadians(this.mc.player.getYRot());
          dirX = -Math.sin(yaw);
          dirZ = Math.cos(yaw);
       }
@@ -284,8 +283,8 @@ public class RocketFly extends Module {
       int margin = this.obstacleMargin.get();
       double currentY = this.mc.player.getY();
       double effTarget = this.obstacleTargetY > 0.0 ? Math.max(this.yTarget, this.obstacleTargetY) : this.yTarget;
-      int bottomY = this.mc.world.getBottomY();
-      int topY = this.mc.world.getTopYInclusive();
+      int bottomY = this.mc.level.getMinY();
+      int topY = this.mc.level.getMaxY();
       int low = Math.max(bottomY, Math.min(topY, (int)Math.floor(Math.min(currentY, this.yTarget)) - margin));
       int high = Math.max(bottomY, Math.min(topY, (int)Math.ceil(Math.max(currentY, effTarget)) + margin));
       double required = this.yTarget;
@@ -296,7 +295,7 @@ public class RocketFly extends Module {
          double pz = this.mc.player.getZ() + dirZ * distance;
          int x = (int)Math.floor(px);
          int z = (int)Math.floor(pz);
-         if (!this.mc.world.getChunkManager().isChunkLoaded(x >> 4, z >> 4)) break;
+         if (!this.mc.level.getChunkSource().hasChunk(x >> 4, z >> 4)) break;
          int top = this.findObstacleTop(x, z, low, high, margin);
          top = Math.max(top, this.findObstacleTop((int)Math.floor(px + dirZ * 3.0), (int)Math.floor(pz - dirX * 3.0), low, high, margin));
          top = Math.max(top, this.findObstacleTop((int)Math.floor(px - dirZ * 3.0), (int)Math.floor(pz + dirX * 3.0), low, high, margin));
@@ -310,7 +309,7 @@ public class RocketFly extends Module {
 
       if (required > this.yTarget) {
          boolean starting = this.obstacleTargetY == -1.0;
-         this.obstacleTargetY = Math.min(Math.max(this.obstacleTargetY, required), this.mc.world.getTopYInclusive() - 10);
+         this.obstacleTargetY = Math.min(Math.max(this.obstacleTargetY, required), this.mc.level.getMaxY() - 10);
          this.obstacleHoldTicks = 60;
          if (starting && this.obstacleTargetY > 0.0) {
             this.info("Obstacle ahead: top=" + requiredTop + " at " + requiredDistance + "m, climbing to " + this.obstacleTargetY, new Object[0]);
@@ -329,8 +328,8 @@ public class RocketFly extends Module {
    }
 
    private int findObstacleTop(int x, int z, int low, int high, int margin) {
-      int top = this.mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING, x, z);
-      int bottomY = this.mc.world.getBottomY();
+      int top = this.mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
+      int bottomY = this.mc.level.getMinY();
       if (top <= bottomY) return Integer.MIN_VALUE;
       if (top + margin <= this.yTarget) return top;
 
@@ -341,10 +340,10 @@ public class RocketFly extends Module {
       int lowerAir = 0;
       int maxAir = 0;
       boolean lowerRun = true;
-      BlockPos.Mutable pos = new BlockPos.Mutable();
+      BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
       for (int y = low; y <= end; y++) {
-         BlockState state = this.mc.world.getBlockState(pos.set(x, y, z));
-         if (state.blocksMovement() || !state.getFluidState().isEmpty()) {
+         BlockState state = this.mc.level.getBlockState(pos.set(x, y, z));
+         if (state.blocksMotion() || !state.getFluidState().isEmpty()) {
             firstBlocking = y;
             break;
          }
@@ -362,13 +361,13 @@ public class RocketFly extends Module {
          if (maxAir >= skyGap) return Integer.MIN_VALUE;
          int downAir = lowerAir;
          for (int y = low - 1; y >= bottomY && downAir < skyGap; y--) {
-            if (!this.mc.world.getBlockState(pos.set(x, y, z)).isAir()) break;
+            if (!this.mc.level.getBlockState(pos.set(x, y, z)).isAir()) break;
             downAir++;
          }
          if (downAir >= skyGap) return Integer.MIN_VALUE;
          if (lowerAir == end - low + 1) air += downAir - lowerAir;
          for (int y = end + 1; y < top && air < skyGap; y++) {
-            if (!this.mc.world.getBlockState(pos.set(x, y, z)).isAir()) break;
+            if (!this.mc.level.getBlockState(pos.set(x, y, z)).isAir()) break;
             air++;
          }
          return air >= skyGap ? Integer.MIN_VALUE : top;
@@ -377,8 +376,8 @@ public class RocketFly extends Module {
       int lastBlocking = firstBlocking;
       air = 0;
       for (int y = firstBlocking + 1; y < top; y++) {
-         BlockState state = this.mc.world.getBlockState(pos.set(x, y, z));
-         if (state.blocksMovement() || !state.getFluidState().isEmpty()) {
+         BlockState state = this.mc.level.getBlockState(pos.set(x, y, z));
+         if (state.blocksMotion() || !state.getFluidState().isEmpty()) {
             lastBlocking = y;
             air = 0;
          } else if (state.isAir()) {
@@ -407,8 +406,8 @@ public class RocketFly extends Module {
       // out of its way — pitch steering during the jump is what drops you back
       // onto the ground before the elytra ever opens.
       if (this.takeoff.isActive()) {
-         if (this.mc.player != null && !this.mc.player.isGliding()) {
-            this.mc.player.setPitch(-75.0F);
+         if (this.mc.player != null && !this.mc.player.isFallFlying()) {
+            this.mc.player.setXRot(-75.0F);
          }
          this.takeoff.tickPre();
          return;
@@ -416,7 +415,7 @@ public class RocketFly extends Module {
 
       // Flight regained by any means clears the give-up latch, so losing it again
       // later gets a fresh set of attempts rather than silence.
-      if (this.takeoffGaveUp && this.mc.player != null && this.mc.player.isGliding()) {
+      if (this.takeoffGaveUp && this.mc.player != null && this.mc.player.isFallFlying()) {
          this.takeoffGaveUp = false;
       }
 
@@ -429,7 +428,7 @@ public class RocketFly extends Module {
          return;
       }
 
-      if (this.mc.world != null && this.takeoff.isActive()) {
+      if (this.mc.level != null && this.takeoff.isActive()) {
          this.takeoff.tickPost();
 
          if (++this.takeoffTicks > TAKEOFF_TIMEOUT_TICKS) {
@@ -478,7 +477,7 @@ public class RocketFly extends Module {
 
    private int findEmptyHotbarSlot() {
       for (int i = 0; i < 9; i++) {
-         if (this.mc.player.getInventory().getStack(i).isEmpty()) {
+         if (this.mc.player.getInventory().getItem(i).isEmpty()) {
             return i;
          }
       }

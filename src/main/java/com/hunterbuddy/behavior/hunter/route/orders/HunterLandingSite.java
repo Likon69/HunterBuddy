@@ -5,7 +5,7 @@ import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterLandingSite {
     private static final int SEARCH_INTERVAL_TICKS = 20;
@@ -29,7 +29,7 @@ public final class HunterLandingSite {
     private boolean flightAnnounced;
 
     public HunterLandingSite(HunterRoute route, BooleanSupplier wanted) {
-        this(route, wanted, () -> route.world().client().player.getBlockPos(), () -> {}, () -> HunterLandingFloorSearch.RADIUS);
+        this(route, wanted, () -> route.world().client().player.blockPosition(), () -> {}, () -> HunterLandingFloorSearch.RADIUS);
     }
 
     public HunterLandingSite(HunterRoute route, BooleanSupplier wanted, Supplier<BlockPos> centre, Runnable noFloor, IntSupplier reach) {
@@ -98,11 +98,11 @@ public final class HunterLandingSite {
     }
 
     private void refresh() {
-        var level = route.world().client().world;
+        var level = route.world().client().level;
         var player = route.world().client().player;
         if (floor != null || level == null || player == null) return;
         if (scan == null) {
-            long now = level.getTime();
+            long now = level.getGameTime();
             if (searchedAt != NEVER && Math.abs(now - searchedAt) < SEARCH_INTERVAL_TICKS) return;
             searchedAt = now;
             if (pinned == null) pinned = centre.get();
@@ -123,8 +123,8 @@ public final class HunterLandingSite {
                 return;
             }
         }
-        if (floor != null) route.runtime().log("LAND_FLOOR cell=" + floor.getX() + "," + floor.getY() + "," + floor.getZ() + " dy=" + (floor.getY() - player.getBlockPos().getY())
-            + " dist=" + Math.round(Math.sqrt(floor.getSquaredDistance(player.getBlockPos()))) + " reason=land");
+        if (floor != null) route.runtime().log("LAND_FLOOR cell=" + floor.getX() + "," + floor.getY() + "," + floor.getZ() + " dy=" + (floor.getY() - player.blockPosition().getY())
+            + " dist=" + Math.round(Math.sqrt(floor.distSqr(player.blockPosition()))) + " reason=land");
         if (floor == null && !waitingLogged) {
             waitingLogged = true;
             route.runtime().log("LAND_ORDER state=waiting reason=no dry floor within " + searched + " blocks");

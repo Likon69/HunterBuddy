@@ -26,7 +26,7 @@ import java.util.List;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import java.util.OptionalInt;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterChooseCrossingTarget extends Action {
     private static final int NETHER_MIN_BUILD_Y = 80;

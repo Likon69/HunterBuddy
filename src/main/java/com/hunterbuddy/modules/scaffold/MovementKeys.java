@@ -1,8 +1,8 @@
 package com.hunterbuddy.modules.scaffold;
 
 import com.hunterbuddy.modules.regear.util.Utils;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Options;
+import net.minecraft.world.phys.Vec3;
 
 final class MovementKeys {
     private static final double QUARTER_TURN = 90.0;
@@ -11,17 +11,17 @@ final class MovementKeys {
     private MovementKeys() {
     }
 
-    static boolean anyPressed(GameOptions options) {
-        return options.forwardKey.isPressed() || options.backKey.isPressed()
-            || options.leftKey.isPressed() || options.rightKey.isPressed();
+    static boolean anyPressed(Options options) {
+        return options.keyUp.isDown() || options.keyDown.isDown()
+            || options.keyLeft.isDown() || options.keyRight.isDown();
     }
 
-    static Vec3d direction(GameOptions options, double yaw) {
-        Vec3d sum = Vec3d.ZERO;
-        if (options.forwardKey.isPressed()) sum = sum.add(Utils.yawToDirection(yaw));
-        if (options.backKey.isPressed()) sum = sum.add(Utils.yawToDirection(yaw + HALF_TURN));
-        if (options.leftKey.isPressed()) sum = sum.add(Utils.yawToDirection(yaw - QUARTER_TURN));
-        if (options.rightKey.isPressed()) sum = sum.add(Utils.yawToDirection(yaw + QUARTER_TURN));
+    static Vec3 direction(Options options, double yaw) {
+        Vec3 sum = Vec3.ZERO;
+        if (options.keyUp.isDown()) sum = sum.add(Utils.yawToDirection(yaw));
+        if (options.keyDown.isDown()) sum = sum.add(Utils.yawToDirection(yaw + HALF_TURN));
+        if (options.keyLeft.isDown()) sum = sum.add(Utils.yawToDirection(yaw - QUARTER_TURN));
+        if (options.keyRight.isDown()) sum = sum.add(Utils.yawToDirection(yaw + QUARTER_TURN));
         return sum.normalize();
     }
 }

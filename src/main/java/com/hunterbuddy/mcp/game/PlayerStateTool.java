@@ -2,14 +2,14 @@ package com.hunterbuddy.mcp.game;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
 import com.hunterbuddy.mcp.server.McpClientThread;
 import com.hunterbuddy.mcp.server.McpInputs;
 import com.hunterbuddy.mcp.server.McpTool;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public final class PlayerStateTool implements McpTool {
     private final McpClientThread client;
@@ -23,22 +23,22 @@ public final class PlayerStateTool implements McpTool {
         return client.world(this::state);
     }
     private String state() {
-        var player = MinecraftClient.getInstance().player;
-        var world = MinecraftClient.getInstance().world;
+        var player = Minecraft.getInstance().player;
+        var world = Minecraft.getInstance().level;
         if (player == null || world == null) throw new IllegalArgumentException("no player");
-        String dimension = McpDimension.key(world.getRegistryKey().getValue().toString());
+        String dimension = McpDimension.key(world.dimension().identifier().toString());
         JsonObject result = new JsonObject();
         result.addProperty("dimension", dimension);
         result.add("position", coords.position(dimension, player.getX(), player.getY(), player.getZ()));
         result.addProperty("health", player.getHealth());
-        result.addProperty("hunger", player.getHungerManager().getFoodLevel());
-        result.addProperty("gliding", player.isGliding());
-        ItemStack worn = player.getEquippedStack(EquipmentSlot.CHEST);
+        result.addProperty("hunger", player.getFoodData().getFoodLevel());
+        result.addProperty("gliding", player.isFallFlying());
+        ItemStack worn = player.getItemBySlot(EquipmentSlot.CHEST);
         result.add("wornElytra", elytra(worn));
         JsonArray spares = new JsonArray();
         for (int slot = 0; slot < 36; slot++) {
-            ItemStack stack = player.getInventory().getStack(slot);
-            if (stack.isOf(Items.ELYTRA)) spares.add(elytra(stack));
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (stack.is(Items.ELYTRA)) spares.add(elytra(stack));
         }
         result.add("spareElytras", spares);
         result.addProperty("rockets", count(Items.FIREWORK_ROCKET));
@@ -48,16 +48,16 @@ public final class PlayerStateTool implements McpTool {
     }
     private JsonObject elytra(ItemStack stack) {
         JsonObject result = new JsonObject();
-        result.addProperty("present", stack.isOf(Items.ELYTRA));
-        result.addProperty("remainingDurability", stack.isOf(Items.ELYTRA) ? stack.getMaxDamage() - stack.getDamage() : 0);
+        result.addProperty("present", stack.is(Items.ELYTRA));
+        result.addProperty("remainingDurability", stack.is(Items.ELYTRA) ? stack.getMaxDamage() - stack.getDamageValue() : 0);
         return result;
     }
     private int count(Item item) {
-        var player = MinecraftClient.getInstance().player;
+        var player = Minecraft.getInstance().player;
         int count = 0;
-        for (int slot = 0; slot < player.getInventory().size(); slot++) {
-            ItemStack stack = player.getInventory().getStack(slot);
-            if (stack.isOf(item)) count += stack.getCount();
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (stack.is(item)) count += stack.getCount();
         }
         return count;
     }

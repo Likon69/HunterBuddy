@@ -1,6 +1,6 @@
 package com.hunterbuddy.events;
 
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 /**
  * Fired when the connection ends, whatever ended it.
@@ -11,5 +11,5 @@ import net.minecraft.text.Text;
  * {@code [AutoLogPlus]}, so the text says why without any coupling between the
  * two modules.
  */
-public record ServerDisconnectEvent(Text reason) {
+public record ServerDisconnectEvent(Component reason) {
 }

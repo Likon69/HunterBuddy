@@ -6,12 +6,12 @@ import com.hunterbuddy.behavior.mc.flight.FlightTerrain;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.OptionalDouble;
 import java.util.OptionalInt;
-import net.minecraft.block.Block;
-import net.minecraft.block.Blocks;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 public final class HunterGroundBelow {
     private static final int PLATFORM_SCAN_MIN = -2;
@@ -27,8 +27,8 @@ public final class HunterGroundBelow {
             BlockPos probe = new BlockPos(feet.getX(), y, feet.getZ());
             if (!world.inBounds(probe) || !world.loaded(probe)) return null;
             var state = world.state(probe);
-            if (!state.getFluidState().isEmpty()) return new Floor(probe, state.isOf(Blocks.LAVA) || state.getFluidState().isIn(FluidTags.LAVA), false);
-            if (!state.isReplaceable()) return new Floor(probe, false, true);
+            if (!state.getFluidState().isEmpty()) return new Floor(probe, state.is(Blocks.LAVA) || state.getFluidState().is(FluidTags.LAVA), false);
+            if (!state.canBeReplaced()) return new Floor(probe, false, true);
         }
         return null;
     }
@@ -39,22 +39,22 @@ public final class HunterGroundBelow {
             if (!world.inBounds(probe)) return "out-of-bounds";
             if (!world.loaded(probe)) return "not-loaded";
             var state = world.state(probe);
-            if (!state.getFluidState().isEmpty() || !state.isReplaceable()) return "known";
+            if (!state.getFluidState().isEmpty() || !state.canBeReplaced()) return "known";
         }
         return "void-below";
     }
 
     public static BlockPos floorUnderfoot(WorldReader world) {
         var player = world.client().player;
-        BlockPos floor = FlightTerrain.floorBelow(new Vec3d(player.getX(), player.getY(), player.getZ()));
-        boolean full = world.state(floor).isFullCube(world.client().world, floor) && !world.state(floor).getCollisionShape(world.client().world, floor).isEmpty();
-        return full ? floor : world.feet().down();
+        BlockPos floor = FlightTerrain.floorBelow(new Vec3(player.getX(), player.getY(), player.getZ()));
+        boolean full = world.state(floor).isCollisionShapeFullBlock(world.client().level, floor) && !world.state(floor).getCollisionShape(world.client().level, floor).isEmpty();
+        return full ? floor : world.feet().below();
     }
 
     public static boolean dryFloorUnderfoot(WorldReader world) {
         BlockPos floor = floorUnderfoot(world);
-        return drySupportUnderfoot(world) && (!floor.equals(world.feet().down())
-            || Block.isShapeFullCube(world.state(floor).getCollisionShape(world.client().world, floor)));
+        return drySupportUnderfoot(world) && (!floor.equals(world.feet().below())
+            || Block.isShapeFullBlock(world.state(floor).getCollisionShape(world.client().level, floor)));
     }
 
     public static boolean drySupportUnderfoot(WorldReader world) {
@@ -113,7 +113,7 @@ public final class HunterGroundBelow {
 
     public static String floorBlock(WorldReader world, BlockPos point) {
         Floor floor = world.loaded(point) ? scan(world, point) : null;
-        return floor == null ? "none" : Registries.BLOCK.getId(world.state(floor.cell()).getBlock()).toString();
+        return floor == null ? "none" : BuiltInRegistries.BLOCK.getKey(world.state(floor.cell()).getBlock()).toString();
     }
 
     public static String floorKind(WorldReader world, BlockPos point) {
@@ -168,7 +168,7 @@ public final class HunterGroundBelow {
         for (int dx = PLATFORM_SCAN_MIN; dx <= PLATFORM_SCAN_MAX; dx++) {
             for (int dz = PLATFORM_SCAN_MIN; dz <= PLATFORM_SCAN_MAX; dz++) {
                 for (int dy = 0; dy <= PLATFORM_SCAN_HEIGHT; dy++) {
-                    if (world.state(platform.add(dx, dy, dz)).getFluidState().isIn(FluidTags.LAVA)) return true;
+                    if (world.state(platform.offset(dx, dy, dz)).getFluidState().is(FluidTags.LAVA)) return true;
                 }
             }
         }

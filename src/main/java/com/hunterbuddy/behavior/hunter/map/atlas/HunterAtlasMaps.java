@@ -19,7 +19,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public final class HunterAtlasMaps {
     static final int OBSERVE_TICKS = 20;
@@ -50,13 +50,13 @@ public final class HunterAtlasMaps {
     public static void mcpRelease() { SERVERS.values().forEach(maps -> maps.values().forEach(HunterAtlas::mcpRelease)); }
 
     public static void observe(HunterWorldSession world, HunterRegionMemory regions, HunterRoute route, long tick) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         for (HunterDimension dimension : HunterDimension.values()) {
             HunterAtlas map = atlas(world.server(), dimension);
             HunterGrid grid = regions.grid(dimension);
             double projection = dimension == world.dimension() ? 1 : world.dimension().project(1);
             map.terrain().observe(grid, route, (int) Math.floor(client.player.getX() * projection / BLOCKS_PER_CHUNK),
-                (int) Math.floor(client.player.getZ() * projection / BLOCKS_PER_CHUNK), client.options.getClampedViewDistance() + 2, tick);
+                (int) Math.floor(client.player.getZ() * projection / BLOCKS_PER_CHUNK), client.options.getEffectiveRenderDistance() + 2, tick);
             if (grid != null && tick % OBSERVE_TICKS == 0) {
                 map.observe(grid);
                 markers(world.server(), grid, dimension, route);
@@ -105,7 +105,7 @@ public final class HunterAtlasMaps {
 
     public static CompletableFuture<Void> reset(String server) {
         CompletableFuture<Void> result = new CompletableFuture<>();
-        MinecraftClient.getInstance().execute(() -> {
+        Minecraft.getInstance().execute(() -> {
             try {
                 List<CompletableFuture<Void>> resets = new ArrayList<>();
                 for (HunterDimension dimension : HunterDimension.values()) resets.add(atlas(server, dimension).reset());
@@ -120,7 +120,7 @@ public final class HunterAtlasMaps {
 
     public static CompletableFuture<Void> dropRoute(String server) {
         CompletableFuture<Void> result = new CompletableFuture<>();
-        MinecraftClient.getInstance().execute(() -> {
+        Minecraft.getInstance().execute(() -> {
             try {
                 for (HunterDimension dimension : HunterDimension.values()) atlas(server, dimension).dropRouteMarks();
                 result.complete(null);
@@ -130,8 +130,8 @@ public final class HunterAtlasMaps {
     }
 
     public static void resetCurrent() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.world == null || client.getNetworkHandler() == null) return;
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null || client.getConnection() == null) return;
         String server = HunterWorldSession.serverOf(client);
         for (HunterDimension dimension : HunterDimension.values()) atlas(server, dimension).reset();
     }

@@ -1,8 +1,8 @@
 package com.hunterbuddy.chatdock;
 
 import com.hunterbuddy.util.LegacyNames;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -10,74 +10,74 @@ import static org.junit.jupiter.api.Assertions.*;
 final class DockMigrationTest {
     @Test
     void preservesPositionAndWindowSettingsWithoutChangingTheOldProfile() {
-        NbtCompound old = new NbtCompound();
+        CompoundTag old = new CompoundTag();
         old.putString("name", "log");
         old.putBoolean("active", true);
-        NbtList general = new NbtList();
+        ListTag general = new ListTag();
         general.add(number("dock-x", 0.73));
         general.add(number("dock-y", 0.28));
         general.add(number("scale", 1.3));
         general.add(number("text-scale", 0.9));
-        NbtList colors = new NbtList();
-        NbtCompound background = new NbtCompound();
+        ListTag colors = new ListTag();
+        CompoundTag background = new CompoundTag();
         background.putString("name", "background");
         background.putInt("value", 12345);
         colors.add(background);
-        NbtList groups = new NbtList();
+        ListTag groups = new ListTag();
         groups.add(group("General", general));
         groups.add(group("Colors", colors));
-        NbtCompound settings = new NbtCompound();
+        CompoundTag settings = new CompoundTag();
         settings.put("groups", groups);
         old.put("settings", settings);
-        NbtCompound original = old.copy();
+        CompoundTag original = old.copy();
 
-        NbtCompound migrated = DockMigration.convert(old);
+        CompoundTag migrated = DockMigration.convert(old);
         assertEquals(original, old);
         assertEquals("hunterbuddy-menu", LegacyNames.module("log"));
-        assertEquals("hunterbuddy-menu", migrated.getString("name", ""));
-        assertTrue(migrated.getBoolean("active", false));
-        NbtList result = migrated.getCompoundOrEmpty("settings").getListOrEmpty("groups");
-        NbtCompound menu = result.getCompoundOrEmpty(0);
-        NbtCompound log = result.getCompoundOrEmpty(1);
-        assertEquals("Menu", menu.getString("name", ""));
-        assertEquals("Log", log.getString("name", ""));
-        assertEquals(0.73, find(menu, "dock-x").getDouble("value", 0));
-        assertEquals(0.28, find(menu, "dock-y").getDouble("value", 0));
-        assertEquals(1.3, find(menu, "scale").getDouble("value", 0));
-        assertEquals(1.3, find(log, "window-scale").getDouble("value", 0));
-        assertEquals(0.9, find(log, "text-scale").getDouble("value", 0));
-        assertEquals(12345, find(menu, "background").getInt("value", 0));
-        assertEquals(12345, find(log, "window-background").getInt("value", 0));
+        assertEquals("hunterbuddy-menu", migrated.getStringOr("name", ""));
+        assertTrue(migrated.getBooleanOr("active", false));
+        ListTag result = migrated.getCompoundOrEmpty("settings").getListOrEmpty("groups");
+        CompoundTag menu = result.getCompoundOrEmpty(0);
+        CompoundTag log = result.getCompoundOrEmpty(1);
+        assertEquals("Menu", menu.getStringOr("name", ""));
+        assertEquals("Log", log.getStringOr("name", ""));
+        assertEquals(0.73, find(menu, "dock-x").getDoubleOr("value", 0));
+        assertEquals(0.28, find(menu, "dock-y").getDoubleOr("value", 0));
+        assertEquals(1.3, find(menu, "scale").getDoubleOr("value", 0));
+        assertEquals(1.3, find(log, "window-scale").getDoubleOr("value", 0));
+        assertEquals(0.9, find(log, "text-scale").getDoubleOr("value", 0));
+        assertEquals(12345, find(menu, "background").getIntOr("value", 0));
+        assertEquals(12345, find(log, "window-background").getIntOr("value", 0));
         assertFalse(log.getListOrEmpty("settings").stream()
-            .anyMatch(value -> value instanceof NbtCompound setting && setting.getString("name", "").equals("dock-x")));
+            .anyMatch(value -> value instanceof CompoundTag setting && setting.getStringOr("name", "").equals("dock-x")));
     }
 
     @Test
     void absentSettingsKeepAutomaticPlacementAndAllNewDefaults() {
-        NbtCompound old = new NbtCompound();
+        CompoundTag old = new CompoundTag();
         old.putString("name", "log");
-        NbtCompound converted = DockMigration.convert(old);
-        assertFalse(converted.getBoolean("active", false));
+        CompoundTag converted = DockMigration.convert(old);
+        assertFalse(converted.getBooleanOr("active", false));
         for (var group : converted.getCompoundOrEmpty("settings").getListOrEmpty("groups"))
-            assertTrue(((NbtCompound) group).getListOrEmpty("settings").isEmpty());
+            assertTrue(((CompoundTag) group).getListOrEmpty("settings").isEmpty());
     }
 
-    private static NbtCompound number(String name, double value) {
-        NbtCompound setting = new NbtCompound();
+    private static CompoundTag number(String name, double value) {
+        CompoundTag setting = new CompoundTag();
         setting.putString("name", name);
         setting.putDouble("value", value);
         return setting;
     }
 
-    private static NbtCompound group(String name, NbtList settings) {
-        NbtCompound group = new NbtCompound();
+    private static CompoundTag group(String name, ListTag settings) {
+        CompoundTag group = new CompoundTag();
         group.putString("name", name);
         group.put("settings", settings);
         return group;
     }
 
-    private static NbtCompound find(NbtCompound group, String name) {
-        return group.getListOrEmpty("settings").stream().filter(value -> value instanceof NbtCompound setting
-            && setting.getString("name", "").equals(name)).map(NbtCompound.class::cast).findFirst().orElseThrow();
+    private static CompoundTag find(CompoundTag group, String name) {
+        return group.getListOrEmpty("settings").stream().filter(value -> value instanceof CompoundTag setting
+            && setting.getStringOr("name", "").equals(name)).map(CompoundTag.class::cast).findFirst().orElseThrow();
     }
 }

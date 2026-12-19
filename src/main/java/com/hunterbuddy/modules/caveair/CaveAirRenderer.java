@@ -1,7 +1,7 @@
 package com.hunterbuddy.modules.caveair;
 
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class CaveAirRenderer {
     private final CaveAirOptions options;

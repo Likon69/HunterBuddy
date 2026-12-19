@@ -1,8 +1,8 @@
 package com.hunterbuddy.modules.tradingsystem.stages;
 
-import net.minecraft.item.Items;
 import com.hunterbuddy.modules.tradingsystem.ExperienceTraderModule;
 import com.hunterbuddy.modules.tradingsystem.utilites.Stage;
+import net.minecraft.world.item.Items;
 
 public class EmeraldCheckStage extends Stage {
     public EmeraldCheckStage(ExperienceTraderModule main) {
@@ -11,7 +11,7 @@ public class EmeraldCheckStage extends Stage {
 
     @Override
     public boolean work() {
-        int emeraldCount = getPlayer().getInventory().count(Items.EMERALD);
+        int emeraldCount = getPlayer().getInventory().countItem(Items.EMERALD);
 
         if (emeraldCount <= super.mainModule.minEmeraldsCount.get()) {
             super.mainModule.setTimeToClear(true);

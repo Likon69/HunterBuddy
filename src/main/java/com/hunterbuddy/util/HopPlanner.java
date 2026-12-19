@@ -1,9 +1,9 @@
 package com.hunterbuddy.util;
 
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.world.World;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 
 public final class HopPlanner {
     public record Body(double gravity, float jumpPower, boolean sprinting, boolean slowFalling, float width, float glideHeight) {
@@ -55,13 +55,13 @@ public final class HopPlanner {
     private HopPlanner() {
     }
 
-    public static double roomAbove(PlayerEntity player, World world) {
+    public static double roomAbove(Player player, Level world) {
         Body body = Body.DEFAULT;
         double half = body.width() / 2.0;
-        Box base = new Box(player.getX() - half, player.getY(), player.getZ() - half,
+        AABB base = new AABB(player.getX() - half, player.getY(), player.getZ() - half,
                 player.getX() + half, player.getY() + body.glideHeight(), player.getZ() + half);
         int steps = 0;
-        while ((steps + 1) * STEP <= MAX_HEADROOM && world.isSpaceEmpty(base.offset(0, (steps + 1) * STEP, 0))) {
+        while ((steps + 1) * STEP <= MAX_HEADROOM && world.noCollision(base.move(0, (steps + 1) * STEP, 0))) {
             steps++;
         }
         return steps * STEP;
@@ -173,7 +173,7 @@ public final class HopPlanner {
                 }
                 float pitch = table[Math.min(since, TABLE_SIZE - 1)];
                 float r = pitch * (float) Math.PI / 180.0F;
-                float c = MathHelper.cos(r);
+                float c = Mth.cos(r);
                 double cosR = Math.cos(r);
                 double lift = cosR * cosR;
                 double g = body.slowFalling() && v <= 0 ? Math.min(body.gravity(), 0.01) : body.gravity();
@@ -185,7 +185,7 @@ public final class HopPlanner {
                     v += k;
                 }
                 if (r < 0 && c > 0) {
-                    double k = h0 * -MathHelper.sin(r) * 0.04;
+                    double k = h0 * -Mth.sin(r) * 0.04;
                     f -= k;
                     v += 3.2 * k;
                 }

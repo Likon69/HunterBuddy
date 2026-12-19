@@ -7,10 +7,10 @@ final class Clipboard {
     }
 
     static void copy(String text) {
-        MeteorClient.mc.keyboard.setClipboard(text);
+        MeteorClient.mc.keyboardHandler.setClipboard(text);
     }
 
     static String paste() {
-        return MeteorClient.mc.keyboard.getClipboard();
+        return MeteorClient.mc.keyboardHandler.getClipboard();
     }
 }

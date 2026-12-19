@@ -5,6 +5,13 @@ import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.common.ServerboundPongPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import net.minecraft.world.entity.PositionMoveRotation;
+import net.minecraft.world.entity.Relative;
+import net.minecraft.world.phys.Vec3;
 import meteordevelopment.meteorclient.events.game.GameLeftEvent;
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
@@ -14,14 +21,6 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.entity.EntityPosition;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.common.CommonPongC2SPacket;
-import net.minecraft.network.packet.s2c.play.EntitiesDestroyS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-import net.minecraft.network.packet.s2c.play.PositionFlag;
-import net.minecraft.util.math.Vec3d;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -197,8 +196,8 @@ public class FireworkDelay extends Module {
       trackedRocketId = -1;
 
       int pongsToFlush = pongQueue.size();
-      if (mc.getNetworkHandler() != null) {
-         for (Packet<?> p : pongQueue) mc.getNetworkHandler().sendPacket(p);
+      if (mc.getConnection() != null) {
+         for (Packet<?> p : pongQueue) mc.getConnection().send(p);
       }
       pongQueue.clear();
 
@@ -209,7 +208,7 @@ public class FireworkDelay extends Module {
       if (idToRemove != -1) {
          final int rocketId = idToRemove;
          mc.execute(() -> {
-            if (mc.world != null) mc.world.removeEntity(rocketId, net.minecraft.entity.Entity.RemovalReason.KILLED);
+            if (mc.level != null) mc.level.removeEntity(rocketId, net.minecraft.world.entity.Entity.RemovalReason.KILLED);
          });
       }
 
@@ -226,27 +225,27 @@ public class FireworkDelay extends Module {
     * than a tick of gliding, so it is never missed. Axes flagged relative carry a delta rather
     * than a destination, so they are read as one.
     */
-   private boolean isSetbackTeleport(PlayerPositionLookS2CPacket packet) {
+   private boolean isSetbackTeleport(ClientboundPlayerPositionPacket packet) {
       if (mc.player == null) return true;
 
-      EntityPosition change = packet.change();
-      Set<PositionFlag> relatives = packet.relatives();
-      Vec3d target = change.position();
-      Vec3d current = mc.player.getEntityPos();
+      PositionMoveRotation change = packet.change();
+      Set<Relative> relatives = packet.relatives();
+      Vec3 target = change.position();
+      Vec3 current = mc.player.position();
 
-      double dx = relatives.contains(PositionFlag.X) ? target.x : target.x - current.x;
-      double dy = relatives.contains(PositionFlag.Y) ? target.y : target.y - current.y;
-      double dz = relatives.contains(PositionFlag.Z) ? target.z : target.z - current.z;
+      double dx = relatives.contains(Relative.X) ? target.x : target.x - current.x;
+      double dy = relatives.contains(Relative.Y) ? target.y : target.y - current.y;
+      double dz = relatives.contains(Relative.Z) ? target.z : target.z - current.z;
 
       return dx * dx + dy * dy + dz * dz > SETBACK_MIN_DISTANCE_SQ;
    }
 
    @EventHandler(priority = EventPriority.HIGHEST)
    private void onReceivePacket(PacketEvent.Receive event) {
-      if (mc.getNetworkHandler() == null) return;
+      if (mc.getConnection() == null) return;
       if (mc.player == null) return;
 
-      boolean setback = event.packet instanceof PlayerPositionLookS2CPacket teleport && isSetbackTeleport(teleport);
+      boolean setback = event.packet instanceof ClientboundPlayerPositionPacket teleport && isSetbackTeleport(teleport);
 
       if (!boosting) return;
       if (setbackDetector.get() && setback) {
@@ -254,7 +253,7 @@ public class FireworkDelay extends Module {
          flushAndStop();
          return;
       }
-      if (!(event.packet instanceof EntitiesDestroyS2CPacket packet)) return;
+      if (!(event.packet instanceof ClientboundRemoveEntitiesPacket packet)) return;
 
       IntList remaining = new IntArrayList();
       boolean found = false;
@@ -269,9 +268,9 @@ public class FireworkDelay extends Module {
       }
       if (found && !remaining.isEmpty()) {
          // Same thread, same list: onEntitiesDestroy takes entities straight out of it.
-         EntitiesDestroyS2CPacket rest = new EntitiesDestroyS2CPacket(remaining);
+         ClientboundRemoveEntitiesPacket rest = new ClientboundRemoveEntitiesPacket(remaining);
          mc.execute(() -> {
-            if (mc.getNetworkHandler() != null) mc.getNetworkHandler().onEntitiesDestroy(rest);
+            if (mc.getConnection() != null) mc.getConnection().handleRemoveEntities(rest);
          });
       }
    }
@@ -296,9 +295,9 @@ public class FireworkDelay extends Module {
 
    @EventHandler
    private void onSendPacket(PacketEvent.Send event) {
-      if (mc.player == null || !mc.player.isGliding()) return;
+      if (mc.player == null || !mc.player.isFallFlying()) return;
       if (!boosting || boostStartMs == -1) return;
-      if (!(event.packet instanceof CommonPongC2SPacket packet)) return;
+      if (!(event.packet instanceof ServerboundPongPacket packet)) return;
 
       long elapsed = System.currentTimeMillis() - boostStartMs;
       if (elapsed < boostDuration.get()) {
@@ -352,6 +351,6 @@ public class FireworkDelay extends Module {
             + "\n§7+" + remaining + "ms left | pongs: " + pongQueue.size() + setbackTag;
       }
 
-      mc.player.sendMessage(net.minecraft.text.Text.literal(msg), true);
+      mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal(msg), true);
    }
 }

@@ -9,7 +9,6 @@ import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
-import net.minecraft.util.math.BlockPos;
 
 public final class HunterReturnPlan {
     public enum Kind { PORTAL, GROUND, ARRIVAL }

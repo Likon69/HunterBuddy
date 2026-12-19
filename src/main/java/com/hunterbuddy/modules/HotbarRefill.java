@@ -14,21 +14,21 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.item.ArrowItem;
-import net.minecraft.item.AxeItem;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.BowItem;
-import net.minecraft.item.CrossbowItem;
-import net.minecraft.item.HoeItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.item.PotionItem;
-import net.minecraft.item.ShovelItem;
-import net.minecraft.registry.Registries;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.text.Text;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ArrowItem;
+import net.minecraft.world.item.AxeItem;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.HoeItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.PotionItem;
+import net.minecraft.world.item.ShovelItem;
 
 public class HotbarRefill extends Module {
     private static final int HOTBAR_SIZE = 9;
@@ -231,7 +231,7 @@ public class HotbarRefill extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
 
         if (waitTicks > 0) {
             waitTicks--;
@@ -266,7 +266,7 @@ public class HotbarRefill extends Module {
         int limit = perTickLimit.get();
 
         for (int h = 0; h < HOTBAR_SIZE && refills < limit; h++) {
-            ItemStack stack = mc.player.getInventory().getStack(h);
+            ItemStack stack = mc.player.getInventory().getItem(h);
 
             if (stack.isEmpty()) {
                 trackedNames[h] = null;
@@ -294,20 +294,20 @@ public class HotbarRefill extends Module {
             return dropped;
         }
 
-        return count <= topUpAt.get() && count < stack.getMaxCount();
+        return count <= topUpAt.get() && count < stack.getMaxStackSize();
     }
 
     private boolean isConcerned(ItemStack stack) {
         Item item = stack.getItem();
-        String path = Registries.ITEM.getId(item).getPath();
+        String path = BuiltInRegistries.ITEM.getKey(item).getPath();
 
-        if (anyStackable.get() && stack.getMaxCount() > 1) return true;
+        if (anyStackable.get() && stack.getMaxStackSize() > 1) return true;
         if (wantTotems.get() && item == Items.TOTEM_OF_UNDYING) return true;
         if (wantPearls.get() && item == Items.ENDER_PEARL) return true;
         if (wantApples.get() && (item == Items.GOLDEN_APPLE || item == Items.ENCHANTED_GOLDEN_APPLE)) return true;
         if (wantRockets.get() && item == Items.FIREWORK_ROCKET) return true;
         if (wantBlocks.get() && item instanceof BlockItem) return true;
-        if (wantFood.get() && stack.contains(DataComponentTypes.FOOD)) return true;
+        if (wantFood.get() && stack.has(DataComponents.FOOD)) return true;
         if (wantTools.get() && isTool(item, path)) return true;
         if (wantWeapons.get() && isWeapon(item, path)) return true;
         if (wantProjectiles.get() && (item instanceof ArrowItem || item == Items.FIREWORK_ROCKET)) return true;
@@ -325,7 +325,7 @@ public class HotbarRefill extends Module {
     private boolean tryRefill(int h, ItemStack stack) {
         int source = findSource(stack);
 
-        if (keepNames.get() && stack.getMaxCount() > 1) {
+        if (keepNames.get() && stack.getMaxStackSize() > 1) {
             String current = displayName(stack);
             if (trackedNames[h] == null) trackedNames[h] = current;
 
@@ -334,7 +334,7 @@ public class HotbarRefill extends Module {
                 return false;
             }
 
-            String sourceName = displayName(mc.player.getInventory().getStack(source));
+            String sourceName = displayName(mc.player.getInventory().getItem(source));
             if (!sourceName.equals(trackedNames[h])) {
                 if (stack.getCount() > 1) return false;
                 trackedNames[h] = sourceName;
@@ -366,15 +366,15 @@ public class HotbarRefill extends Module {
     }
 
     private void quickMove(int source) {
-        mc.interactionManager.clickSlot(mc.player.playerScreenHandler.syncId, source, 0, SlotActionType.QUICK_MOVE, mc.player);
+        mc.gameMode.handleInventoryMouseClick(mc.player.inventoryMenu.containerId, source, 0, ClickType.QUICK_MOVE, mc.player);
     }
 
     private boolean inPlayerMenu() {
-        return mc.player.currentScreenHandler == mc.player.playerScreenHandler;
+        return mc.player.containerMenu == mc.player.inventoryMenu;
     }
 
     private String displayName(ItemStack stack) {
-        Text custom = stack.get(DataComponentTypes.CUSTOM_NAME);
+        Component custom = stack.get(DataComponents.CUSTOM_NAME);
         return custom != null ? custom.getString() : stack.getItem().getName().getString();
     }
 
@@ -382,7 +382,7 @@ public class HotbarRefill extends Module {
         int best = -1;
 
         for (int i = MAIN_FIRST; i <= MAIN_LAST; i++) {
-            ItemStack candidate = mc.player.getInventory().getStack(i);
+            ItemStack candidate = mc.player.getInventory().getItem(i);
             if (!isCandidate(target, candidate)) continue;
 
             if (best == -1) {
@@ -391,7 +391,7 @@ public class HotbarRefill extends Module {
                 continue;
             }
 
-            int bestCount = mc.player.getInventory().getStack(best).getCount();
+            int bestCount = mc.player.getInventory().getItem(best).getCount();
             if (isBetter(candidate.getCount(), bestCount)) best = i;
         }
 
@@ -408,8 +408,8 @@ public class HotbarRefill extends Module {
 
     private boolean isCandidate(ItemStack target, ItemStack candidate) {
         if (candidate.isEmpty() || candidate.getItem() != target.getItem()) return false;
-        if (target.isOf(Items.FIREWORK_ROCKET) && Rockets.isPlain(target) && !Rockets.isPlain(candidate)) return false;
-        if (target.getMaxCount() <= 1) return true;
-        return !keepNames.get() || ItemStack.areItemsAndComponentsEqual(target, candidate);
+        if (target.is(Items.FIREWORK_ROCKET) && Rockets.isPlain(target) && !Rockets.isPlain(candidate)) return false;
+        if (target.getMaxStackSize() <= 1) return true;
+        return !keepNames.get() || ItemStack.isSameItemSameComponents(target, candidate);
     }
 }

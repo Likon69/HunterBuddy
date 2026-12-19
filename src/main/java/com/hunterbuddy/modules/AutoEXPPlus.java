@@ -16,12 +16,12 @@ import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.player.Rotations;
 import meteordevelopment.meteorclient.utils.player.SlotUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.component.type.AttributeModifierSlot;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.Hand;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 
 public class AutoEXPPlus extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -135,7 +135,7 @@ public class AutoEXPPlus extends Module {
         .build()
     );
 
-    private static final int CHEST_INDEX = SlotUtils.ARMOR_START + EquipmentSlot.CHEST.getEntitySlotId();
+    private static final int CHEST_INDEX = SlotUtils.ARMOR_START + EquipmentSlot.CHEST.getIndex();
 
     private int repairingI;
     private int swapTimer;
@@ -180,8 +180,8 @@ public class AutoEXPPlus extends Module {
 
         if (repairingI == -1) {
             if (mode.get() != Mode.Hands) {
-                for (EquipmentSlot slot : AttributeModifierSlot.ARMOR) {
-                    ItemStack stack = mc.player.getEquippedStack(slot);
+                for (EquipmentSlot slot : EquipmentSlotGroup.ARMOR) {
+                    ItemStack stack = mc.player.getItemBySlot(slot);
                     if (elytraRotationActive() && stack.getItem() == Items.ELYTRA) {
                         // The rotation repairs up to swap-at instead of max-threshold, otherwise a
                         // freshly worn broken elytra would stop short and never be stored away.
@@ -191,18 +191,18 @@ public class AutoEXPPlus extends Module {
                         }
                         continue;
                     }
-                    if (ignoreElytra.get() && stack.getItem() == net.minecraft.item.Items.ELYTRA) continue;
+                    if (ignoreElytra.get() && stack.getItem() == net.minecraft.world.item.Items.ELYTRA) continue;
                     if (needsRepair(stack, minThreshold.get())) {
-                        repairingI = SlotUtils.ARMOR_START + slot.getEntitySlotId();
+                        repairingI = SlotUtils.ARMOR_START + slot.getIndex();
                         break;
                     }
                 }
             }
 
             if (mode.get() != Mode.Armor && repairingI == -1) {
-                for (Hand hand : Hand.values()) {
-                    if (needsRepair(mc.player.getStackInHand(hand), minThreshold.get())) {
-                        repairingI = hand == Hand.MAIN_HAND ? mc.player.getInventory().getSelectedSlot() : SlotUtils.OFFHAND;
+                for (InteractionHand hand : InteractionHand.values()) {
+                    if (needsRepair(mc.player.getItemInHand(hand), minThreshold.get())) {
+                        repairingI = hand == InteractionHand.MAIN_HAND ? mc.player.getInventory().getSelectedSlot() : SlotUtils.OFFHAND;
                         break;
                     }
                 }
@@ -228,7 +228,7 @@ public class AutoEXPPlus extends Module {
         }
 
         if (repairingI != -1) {
-            ItemStack repairing = mc.player.getInventory().getStack(repairingI);
+            ItemStack repairing = mc.player.getInventory().getItem(repairingI);
             double target;
 
             if (elytraRotationActive() && repairingI == CHEST_INDEX && repairing.getItem() == Items.ELYTRA) {
@@ -246,7 +246,7 @@ public class AutoEXPPlus extends Module {
                 // reach the end. Tested on the damage itself rather than through
                 // needsRepair, which reads "at or below the threshold" and would call
                 // an undamaged item repairable forever at a hundred percent.
-                if (repairing.getDamage() == 0) {
+                if (repairing.getDamageValue() == 0) {
                     repairingI = -1;
                     slowTimer = 0;
                     return;
@@ -284,13 +284,13 @@ public class AutoEXPPlus extends Module {
                     InvUtils.move().from(exp.slot()).toHotbar(slot.get() - 1);
                 }
 
-                Rotations.rotate(mc.player.getYaw(), 90, () -> {
+                Rotations.rotate(mc.player.getYRot(), 90, () -> {
                     if (exp.getHand() != null) {
-                        mc.interactionManager.interactItem(mc.player, exp.getHand());
+                        mc.gameMode.useItem(mc.player, exp.getHand());
                     }
                     else {
                         InvUtils.swap(exp.slot(), true);
-                        mc.interactionManager.interactItem(mc.player, Hand.MAIN_HAND);
+                        mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
                         InvUtils.swapBack();
                     }
                 });
@@ -318,7 +318,7 @@ public class AutoEXPPlus extends Module {
     }
 
     private boolean rotateElytra() {
-        ItemStack worn = mc.player.getEquippedStack(EquipmentSlot.CHEST);
+        ItemStack worn = mc.player.getItemBySlot(EquipmentSlot.CHEST);
         if (worn.getItem() != Items.ELYTRA) return false;
 
         double wornPercent = durabilityPercent(worn);
@@ -327,21 +327,21 @@ public class AutoEXPPlus extends Module {
         // The swap writes straight into the armor slot, and that slot only has a known id while
         // the player inventory is the open handler. With a chest or a shulker open the id comes
         // back as -1, which the server reads as a throw, so the elytra would land on the ground.
-        if (mc.player.currentScreenHandler != mc.player.playerScreenHandler) return false;
-        if (!mc.player.currentScreenHandler.getCursorStack().isEmpty()) return false;
+        if (mc.player.containerMenu != mc.player.inventoryMenu) return false;
+        if (!mc.player.containerMenu.getCarried().isEmpty()) return false;
         // Trading a working elytra for a broken one mid air drops you out of the sky.
-        if (mc.player.isGliding()) return false;
+        if (mc.player.isFallFlying()) return false;
 
         int candidate = findRotationCandidate(wornPercent);
         if (candidate == -1) return false;
 
-        double candidatePercent = durabilityPercent(mc.player.getInventory().getStack(candidate));
+        double candidatePercent = durabilityPercent(mc.player.getInventory().getItem(candidate));
 
         // Pickup on the source, pickup on the armor slot, pickup back on the source: the broken
         // elytra ends up worn and the repaired one lands in the slot it came from.
         if (!QuietClicks.readyOrSettle()) return false;
 
-        InvUtils.move().from(candidate).toArmor(EquipmentSlot.CHEST.getEntitySlotId());
+        InvUtils.move().from(candidate).toArmor(EquipmentSlot.CHEST.getIndex());
 
         repairingI = -1;
         swapTimer = swapDelay.get();
@@ -358,7 +358,7 @@ public class AutoEXPPlus extends Module {
         double bestPercent = Double.MAX_VALUE;
 
         for (int i = 0; i < 36; i++) {
-            ItemStack stack = mc.player.getInventory().getStack(i);
+            ItemStack stack = mc.player.getInventory().getItem(i);
             if (!isRotatableElytra(stack)) continue;
 
             double percent = durabilityPercent(stack);
@@ -377,7 +377,7 @@ public class AutoEXPPlus extends Module {
         int count = 0;
 
         for (int i = 0; i < 36; i++) {
-            if (isRotatableElytra(mc.player.getInventory().getStack(i))) count++;
+            if (isRotatableElytra(mc.player.getInventory().getItem(i))) count++;
         }
 
         return count;
@@ -390,8 +390,8 @@ public class AutoEXPPlus extends Module {
     }
 
     private double durabilityPercent(ItemStack stack) {
-        if (stack.isEmpty() || !stack.isDamageable() || stack.getMaxDamage() <= 0) return 100.0;
-        return (stack.getMaxDamage() - stack.getDamage()) / (double) stack.getMaxDamage() * 100.0;
+        if (stack.isEmpty() || !stack.isDamageableItem() || stack.getMaxDamage() <= 0) return 100.0;
+        return (stack.getMaxDamage() - stack.getDamageValue()) / (double) stack.getMaxDamage() * 100.0;
     }
 
     public enum Mode {

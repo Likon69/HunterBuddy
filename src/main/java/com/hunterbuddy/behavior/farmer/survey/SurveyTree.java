@@ -59,7 +59,7 @@ public final class SurveyTree {
 
     private static Node flight(SurveyContext survey) {
         survey.outcome().chooseSite(survey.best());
-        if (survey.outcome().selected() != null && survey.world().client().player.isOnGround()
+        if (survey.outcome().selected() != null && survey.world().client().player.onGround()
             && Math.hypot(survey.outcome().selected().x() - survey.world().feet().getX(), survey.outcome().selected().z() - survey.world().feet().getZ()) <= 32
             && survey.zone().contains(survey.world().client().player.getX(), survey.world().client().player.getZ())) return new Succeed();
         FlightPlan plan = new FlightPlan(survey.route()::initial, () -> survey.home(), false,

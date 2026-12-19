@@ -1,9 +1,9 @@
 package com.hunterbuddy.modules.scaffold;
 
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.phys.Vec3;
 
 final class NormalPlacer {
     private final ScaffoldSettings settings;
@@ -27,7 +27,7 @@ final class NormalPlacer {
         long now = System.currentTimeMillis();
         PlacementTarget candidate = target.find(now);
         if (candidate == null) return;
-        FindItemResult block = ScaffoldBlocks.forTarget(candidate.position(), settings, candidate.hit().isInsideBlock());
+        FindItemResult block = ScaffoldBlocks.forTarget(candidate.position(), settings, candidate.hit().isInside());
         placement.place(candidate, block, () -> {
             target.sent(System.currentTimeMillis());
             tower();
@@ -35,11 +35,11 @@ final class NormalPlacer {
     }
 
     private void tower() {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        boolean climbing = mc.options.jumpKey.isPressed() && !mc.options.sneakKey.isPressed();
+        Minecraft mc = Minecraft.getInstance();
+        boolean climbing = mc.options.keyJump.isDown() && !mc.options.keyShift.isDown();
         if (!settings.tower.get() || !climbing || MovementKeys.anyPressed(mc.options)) return;
-        ClientPlayerEntity player = mc.player;
-        Vec3d velocity = player.getVelocity();
-        player.setVelocity(velocity.x, settings.towerSpeed.get(), velocity.z);
+        LocalPlayer player = mc.player;
+        Vec3 velocity = player.getDeltaMovement();
+        player.setDeltaMovement(velocity.x, settings.towerSpeed.get(), velocity.z);
     }
 }

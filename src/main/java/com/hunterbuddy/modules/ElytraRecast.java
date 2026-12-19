@@ -15,7 +15,7 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.player.LocalPlayer;
 
 public class ElytraRecast extends Module {
     private static final int NETHER_CLIMB_TICKS = 10;
@@ -109,15 +109,15 @@ public class ElytraRecast extends Module {
     public void onDeactivate() {
         wearer.clearPending();
         takeoff.cancel();
-        Utils.setPressed(mc.options.jumpKey, false);
+        Utils.setPressed(mc.options.keyJump, false);
         state = null;
     }
 
     @EventHandler
     private void onPreTick(TickEvent.Pre event) {
         if (mc.player != null) wearer.retryPendingWear(mc.player);
-        if (!canRun() || preTickGate.alreadySeen(mc.player.age)) return;
-        preTickGate.record(mc.player.age);
+        if (!canRun() || preTickGate.alreadySeen(mc.player.tickCount)) return;
+        preTickGate.record(mc.player.tickCount);
         if (takeoff.isActive()) {
             takeoff.tickPre();
             return;
@@ -129,28 +129,28 @@ public class ElytraRecast extends Module {
 
     @EventHandler
     private void onPostTick(TickEvent.Post event) {
-        if (mc.player == null || !takeoff.isActive() || postTickGate.alreadySeen(mc.player.age)) return;
-        postTickGate.record(mc.player.age);
+        if (mc.player == null || !takeoff.isActive() || postTickGate.alreadySeen(mc.player.tickCount)) return;
+        postTickGate.record(mc.player.tickCount);
         takeoff.tickPost();
     }
 
     private boolean canRun() {
-        return mc.player != null && mc.world != null && state != null && FlightGear.hasElytra(mc.player);
+        return mc.player != null && mc.level != null && state != null && FlightGear.hasElytra(mc.player);
     }
 
     private void tickMonitoring() {
-        ClientPlayerEntity player = mc.player;
+        LocalPlayer player = mc.player;
         if (counters.isPaused()) {
             counters.countPauseDown();
             return;
         }
         if (GliderSwap.rocketAttached(player)) return;
-        if (FlightGear.isNether(mc.world)) watchNetherFlight(player);
+        if (FlightGear.isNether(mc.level)) watchNetherFlight(player);
         else watchAltitude(player);
     }
 
-    private void watchNetherFlight(ClientPlayerEntity player) {
-        if (player.isGliding()) {
+    private void watchNetherFlight(LocalPlayer player) {
+        if (player.isFallFlying()) {
             counters.clearNotGliding();
             return;
         }
@@ -160,9 +160,9 @@ public class ElytraRecast extends Module {
         counters.clearNotGliding();
     }
 
-    private void watchAltitude(ClientPlayerEntity player) {
+    private void watchAltitude(LocalPlayer player) {
         if (player.getY() >= minimumAltitude()) return;
-        if (player.isGliding() && isPitch40Active()) return;
+        if (player.isFallFlying() && isPitch40Active()) return;
         debug("Below minimum altitude Y=" + (int) player.getY());
         beginRecovery("below minimum altitude");
     }
@@ -190,7 +190,7 @@ public class ElytraRecast extends Module {
         counters.restartTicks();
         counters.primeRocketTimer(config.rocketDelay.get());
         wearer.wearForRecovery(mc.player);
-        if (mc.player.isGliding()) enterAscending();
+        if (mc.player.isFallFlying()) enterAscending();
         else startTakeoff();
     }
 
@@ -212,12 +212,12 @@ public class ElytraRecast extends Module {
     }
 
     private void tickAscending() {
-        ClientPlayerEntity player = mc.player;
-        if (!player.isGliding()) {
+        LocalPlayer player = mc.player;
+        if (!player.isFallFlying()) {
             recoverLostFlight();
         } else if (isPitch40Active()) {
             returnToMonitoring();
-        } else if (FlightGear.isNether(mc.world)) {
+        } else if (FlightGear.isNether(mc.level)) {
             ascendInNether(player);
         } else {
             ascendInOverworld(player);
@@ -232,7 +232,7 @@ public class ElytraRecast extends Module {
         startTakeoff();
     }
 
-    private void ascendInNether(ClientPlayerEntity player) {
+    private void ascendInNether(LocalPlayer player) {
         PitchSteering.steer(player, config.targetPitch.get(), config.rotationSpeed.get());
         if (!counters.netherRocketUsed()) {
             RocketOutcome outcome = useRocketOrDisable("No rockets for Nether recovery! Disabling.");
@@ -245,7 +245,7 @@ public class ElytraRecast extends Module {
         }
     }
 
-    private void ascendInOverworld(ClientPlayerEntity player) {
+    private void ascendInOverworld(LocalPlayer player) {
         if (player.getY() >= config.targetAltitude.get()) {
             debug("Target altitude Y=" + config.targetAltitude.get() + " reached! Resuming monitoring.");
             returnToMonitoring();
@@ -278,15 +278,15 @@ public class ElytraRecast extends Module {
         if (config.debugMessages.get()) warning(message);
     }
 
-    private String monitoringInfo(ClientPlayerEntity player) {
+    private String monitoringInfo(LocalPlayer player) {
         String altitude = String.format("Y=%.0f", player.getY());
-        if (FlightGear.isNether(mc.world)) return altitude;
+        if (FlightGear.isNether(mc.level)) return altitude;
         return altitude + String.format(" (min:%.0f)", minimumAltitude());
     }
 
-    private String ascendingInfo(ClientPlayerEntity player) {
+    private String ascendingInfo(LocalPlayer player) {
         String altitude = UP_ARROW + String.format("%.0f", player.getY());
-        if (FlightGear.isNether(mc.world)) return altitude;
+        if (FlightGear.isNether(mc.level)) return altitude;
         return altitude + "/" + config.targetAltitude.get();
     }
 

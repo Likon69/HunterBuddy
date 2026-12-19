@@ -54,7 +54,7 @@ public class TimerGaugeHud extends HudElement {
 
     @Override
     public void render(HudRenderer renderer) {
-        boolean inGame = MeteorClient.mc.player != null && MeteorClient.mc.world != null;
+        boolean inGame = MeteorClient.mc.player != null && MeteorClient.mc.level != null;
         if (!inGame && !HudEditing.active()) {
             setSize(0.0, 0.0);
             return;

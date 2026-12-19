@@ -3,7 +3,7 @@ package com.hunterbuddy.behavior.hunter.crossing.approach;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterCrossingSiteRule {
     private HunterCrossingSiteRule() {}

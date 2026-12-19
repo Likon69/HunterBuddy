@@ -17,11 +17,11 @@ import com.hunterbuddy.behavior.resource.SlotIntent;
 import com.hunterbuddy.behavior.mc.inventory.EquipmentSwapLine;
 import com.hunterbuddy.util.GliderSwap;
 import java.util.function.Predicate;
-import net.minecraft.component.EnchantmentEffectComponentTypes;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Hand;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 public final class HunterSwapAirEquipment extends Action {
     private final HunterRoute route;
@@ -74,14 +74,14 @@ public final class HunterSwapAirEquipment extends Action {
             route.outputs().movement(ctx.owner(), new MovementIntent(false, false, false, false, false, false, false));
             var player = route.world().client().player;
             boolean glider = equipment.glider();
-            ItemStack worn = player.getEquippedStack(EquipmentSlot.CHEST);
+            ItemStack worn = player.getItemBySlot(EquipmentSlot.CHEST);
             if (expected != null) {
                 boolean unsafeChestplateExchange = (!glider && !crossing && !HunterGroundBelow.safeDuringFall(route.world(), ctx.sensors(),
                     route.settings().integer("lava-anchor-margin")));
                 if (unsafeChestplateExchange) return fail(FailureCode.REFUSED, "lava appeared during the chestplate exchange");
                 ItemStack comparable = worn.copy();
-                if (expected.isDamageable()) comparable.setDamage(expected.getDamage());
-                if ((glider || !ctx.sensors().gliding()) && ItemStack.areEqual(comparable, expected)
+                if (expected.isDamageableItem()) comparable.setDamageValue(expected.getDamageValue());
+                if ((glider || !ctx.sensors().gliding()) && ItemStack.matches(comparable, expected)
                     && route.outputs().inventory().playerVersion() > version && route.outputs().inventory().confirmedChest(worn)) return Success.INSTANCE;
                 return new Running("waiting for confirmed air equipment exchange");
             }
@@ -89,7 +89,7 @@ public final class HunterSwapAirEquipment extends Action {
             if (!glider && (!cutAllowed(ctx.sensors()) || (!crossing && !ready.test(ctx.sensors())))) {
                 return fail(FailureCode.REFUSED, refusal(ctx.sensors()));
             }
-            if (!player.isCreative() && EnchantmentHelper.hasAnyEnchantmentsWith(worn, EnchantmentEffectComponentTypes.PREVENT_ARMOR_CHANGE)) {
+            if (!player.isCreative() && EnchantmentHelper.has(worn, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE)) {
                 return fail(FailureCode.REFUSED, "chest equipment cannot be exchanged");
             }
             int slot = route.world().findSlot(equipment::wearable);
@@ -99,12 +99,12 @@ public final class HunterSwapAirEquipment extends Action {
                 || ctx.sensors().usingItem()) return new Running("settling wearable before the air exchange");
             if (!glider) drop.begin(ctx.sensors());
             usedSlot = slot;
-            expected = player.getInventory().getStack(slot).copy();
+            expected = player.getInventory().getItem(slot).copy();
             HunterEquipmentWatch.clicked(route.runtime()::log, ctx.tick(), ctx.sensors(), route.world().client(), route.outputs().inventory(), by);
             route.outputs().inventory().observePlayer();
             version = route.outputs().inventory().playerVersion();
             EquipmentSwapLine.write(by, worn, expected);
-            GliderSwap.swapSilently(Hand.MAIN_HAND);
+            GliderSwap.swapSilently(InteractionHand.MAIN_HAND);
             return new Running("confirming the air equipment exchange");
         } catch (OperationFailure ex) { return fail(ex.code(), ex.getMessage()); }
         catch (RuntimeException ex) { return fail(FailureCode.REFUSED, java.util.Objects.toString(ex.getMessage(), ex.getClass().getSimpleName())); }

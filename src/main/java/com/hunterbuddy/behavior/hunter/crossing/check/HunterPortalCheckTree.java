@@ -35,9 +35,9 @@ import com.hunterbuddy.behavior.trees.inventory.EquipmentTree;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.block.Blocks;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 
 public final class HunterPortalCheckTree {
     private static final int OBSIDIAN_SLOT = 6;
@@ -57,7 +57,7 @@ public final class HunterPortalCheckTree {
         var route = check.route();
         Key<BlockPos> key = new Key<>("hunter-frame-block", BlockPos.class, Scope.OWNER, false);
         var actions = new ArrayList<Node>();
-        actions.add(EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world()), stack -> stack.isOf(Items.OBSIDIAN), OBSIDIAN_SLOT,
+        actions.add(EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(route.world()), stack -> stack.is(Items.OBSIDIAN), OBSIDIAN_SLOT,
             route.outputs(), route.journal()));
         actions.add(supportUnlessSolid(check, approachSupport(check)));
         actions.add(bodyClearOfTheFrame(check));
@@ -109,9 +109,9 @@ public final class HunterPortalCheckTree {
     private static void noteIgniteTerms(HunterCheckContext check, Sensors sensors) {
         var world = check.route().world();
         var frame = check.portalState().site().frame();
-        long inWorld = frame.stream().filter(pos -> world.state(pos).isOf(Blocks.OBSIDIAN)).count();
+        long inWorld = frame.stream().filter(pos -> world.state(pos).is(Blocks.OBSIDIAN)).count();
         check.route().runtime().log("IGNITE_FRAME check=" + check.id() + " frameInWorld=" + inWorld + "/" + frame.size() + " placed=" + check.portalState().placed().size()
-            + " support=" + HunterAnchorSupport.solidSupport(world, approachSupport(check).up()) + " bodyClear=" + bodyClear(check, sensors) + " standCell=" + (clearStandCell(check) != null));
+            + " support=" + HunterAnchorSupport.solidSupport(world, approachSupport(check).above()) + " bodyClear=" + bodyClear(check, sensors) + " standCell=" + (clearStandCell(check) != null));
     }
 
     private static boolean bodyClear(HunterCheckContext check, Sensors sensors) {
@@ -119,7 +119,7 @@ public final class HunterPortalCheckTree {
     }
 
     private static boolean standable(WorldReader world, BlockPos cell) {
-        return HunterPortalGeometry.supported(world, cell) && HunterPortalSite.air(world, cell) && HunterPortalSite.air(world, cell.up());
+        return HunterPortalGeometry.supported(world, cell) && HunterPortalSite.air(world, cell) && HunterPortalSite.air(world, cell.above());
     }
 
     private static BlockPos clearStandCell(HunterCheckContext check) {
@@ -128,19 +128,19 @@ public final class HunterPortalCheckTree {
     }
 
     private static BlockPos approachSupport(HunterCheckContext check) {
-        return check.portalState().site().stand().offset(check.portalState().site().front().getOpposite()).down();
+        return check.portalState().site().stand().relative(check.portalState().site().front().getOpposite()).below();
     }
 
     private static boolean frameComplete(HunterCheckContext check) {
         return check.frameInWorld()
-            && HunterAnchorSupport.solidSupport(check.route().world(), approachSupport(check).up());
+            && HunterAnchorSupport.solidSupport(check.route().world(), approachSupport(check).above());
     }
 
     private static List<Node> placeFrameBlock(HunterCheckContext check, Key<BlockPos> key, BlockPos pos) {
         var route = check.route();
         return List.of(new SetValue<>(key, ctx -> pos),
             new Timeout(PLACE_TICKS, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
-                PlaceBlock.againstAir(key, stack -> stack.isOf(Items.OBSIDIAN), route.world(), route.outputs()))),
+                PlaceBlock.againstAir(key, stack -> stack.is(Items.OBSIDIAN), route.world(), route.outputs()))),
             new HunterNotePlacedBlock(check, pos));
     }
 
@@ -148,13 +148,13 @@ public final class HunterPortalCheckTree {
         Key<BlockPos> key = new Key<>("hunter-portal-support", BlockPos.class, Scope.OWNER, false);
         return new Sequence("place-aerial-support", new SetValue<>(key, ctx -> pos),
             new Timeout(PLACE_TICKS, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
-                PlaceBlock.boxAgainstAir(key, stack -> stack.isOf(Items.OBSIDIAN), check.route().world(), check.route().outputs()))),
+                PlaceBlock.boxAgainstAir(key, stack -> stack.is(Items.OBSIDIAN), check.route().world(), check.route().outputs()))),
             new HunterNotePlacedBlock(check, pos));
     }
 
     private static Node supportUnlessSolid(HunterCheckContext check, BlockPos pos) {
         return new Selector("solid-ground-or-placed-support",
-            new Condition("approach-support-is-solid", sensors -> HunterAnchorSupport.solidSupport(check.route().world(), pos.up())),
+            new Condition("approach-support-is-solid", sensors -> HunterAnchorSupport.solidSupport(check.route().world(), pos.above())),
             support(check, pos));
     }
 
@@ -165,7 +165,7 @@ public final class HunterPortalCheckTree {
                 new WaitUntil(new Condition("frame-reaches-the-world", sensors -> frameComplete(check)), PLACE_TICKS),
                 new Deferred("rebuild-frame", () -> rebuildOrExplain(check))),
             EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(check.route().world()),
-                stack -> stack.isOf(Items.FLINT_AND_STEEL) && !stack.willBreakNextUse(), TOOL_SLOT, check.route().outputs(), check.route().journal()),
+                stack -> stack.is(Items.FLINT_AND_STEEL) && !stack.nextDamageWillBreak(), TOOL_SLOT, check.route().outputs(), check.route().journal()),
             new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT, new HunterIgniteFrame(check)))));
     }
 }

@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.atlas;
 
+import com.mojang.blaze3d.platform.NativeImage;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
@@ -9,7 +10,6 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
-import net.minecraft.client.texture.NativeImage;
 
 final class HunterTerrainTileBuilder {
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(task -> {

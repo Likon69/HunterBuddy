@@ -13,8 +13,8 @@ import com.hunterbuddy.behavior.resource.Lease;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Objects;
 import java.util.function.Predicate;
+import net.minecraft.world.item.ItemStack;
 import com.hunterbuddy.behavior.mc.inventory.HotbarSwapLine;
-import net.minecraft.item.ItemStack;
 
 public final class PrepareInventory extends Action {
     private static final int INVENTORY_WAIT_TICKS = 300;

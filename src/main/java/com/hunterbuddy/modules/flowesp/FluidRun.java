@@ -1,6 +1,6 @@
 package com.hunterbuddy.modules.flowesp;
 
-import net.minecraft.fluid.FluidState;
+import net.minecraft.world.level.material.FluidState;
 
 final class FluidRun {
     private final int bottomY;
@@ -20,11 +20,11 @@ final class FluidRun {
     void add(int y, FluidState fluid, boolean roofCell) {
         topY = y;
         roof |= roofCell;
-        if (fluid.isStill()) {
+        if (fluid.isSource()) {
             sources++;
         } else {
             flows++;
-            lowestFlowLevel = Math.min(lowestFlowLevel, fluid.getLevel());
+            lowestFlowLevel = Math.min(lowestFlowLevel, fluid.getAmount());
         }
     }
 

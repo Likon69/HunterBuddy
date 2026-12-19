@@ -19,7 +19,7 @@ import com.hunterbuddy.behavior.resource.MovementIntent;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Set;
 import java.util.function.Supplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterHoldOnSupport extends Action {
     private final HunterRoute route;
@@ -105,8 +105,8 @@ public final class HunterHoldOnSupport extends Action {
     private void noteBlock(String phase, Sensors sensors, BlockPos cell) {
         if (cell == null) return;
         var state = route.world().state(cell);
-        route.runtime().log("PLATFORM_BLOCK phase=" + phase + " air=" + walk.airPlatform() + " block=" + net.minecraft.registry.Registries.BLOCK.getId(state.getBlock()).getPath()
-            + " solid=" + state.isSolidBlock(route.world().client().world, cell) + " setbacks=" + walk.setbacksSince(sensors.setbacks())
+        route.runtime().log("PLATFORM_BLOCK phase=" + phase + " air=" + walk.airPlatform() + " block=" + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath()
+            + " solid=" + state.isRedstoneConductor(route.world().client().level, cell) + " setbacks=" + walk.setbacksSince(sensors.setbacks())
             + " dx=" + String.format(java.util.Locale.ROOT, "%.2f", cell.getX() + 0.5 - sensors.x())
             + " dz=" + String.format(java.util.Locale.ROOT, "%.2f", cell.getZ() + 0.5 - sensors.z()));
     }

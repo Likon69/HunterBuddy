@@ -3,7 +3,7 @@ package com.hunterbuddy.behavior.hunter.flight.anchor;
 import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.util.GliderSwap;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 
 public enum HunterAirEquipment {
     ELYTRA("equip-elytra-for-redeployment", "restore-air-drop-elytra", Exchange.SLOT),
@@ -32,6 +32,6 @@ public enum HunterAirEquipment {
 
     boolean wearable(ItemStack stack) {
         return stack.getCount() == 1 && (glider() ? GliderSwap.isGlider(stack) && FlightPlan.remaining(stack) > MIN_ELYTRA_DURABILITY
-            : GliderSwap.isChestPiece(stack) && !stack.willBreakNextUse());
+            : GliderSwap.isChestPiece(stack) && !stack.nextDamageWillBreak());
     }
 }

@@ -7,9 +7,9 @@ import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 final class VaultScheduler {
     private static final int NEW_CHUNK_DELAY_TICKS = 10;
@@ -17,7 +17,7 @@ final class VaultScheduler {
     private static final long RESCAN_PERIOD_MS = 3000;
     private static final int INITIAL_SCAN_TICKS = 70;
 
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
     private final VaultRegistry registry;
     private final Deque<Long> initialQueue = new ArrayDeque<>();
     private final Map<Long, Integer> pending = new HashMap<>();
@@ -40,7 +40,7 @@ final class VaultScheduler {
     }
 
     void startInitialScan() {
-        if (mc.world == null || mc.player == null) return;
+        if (mc.level == null || mc.player == null) return;
         initialQueue.clear();
         initialQueue.addAll(viewSquare());
         quota = Math.max(1, (int) Math.ceil(initialQueue.size() / (double) INITIAL_SCAN_TICKS));
@@ -48,7 +48,7 @@ final class VaultScheduler {
     }
 
     void tick() {
-        if (mc.world == null || mc.player == null) return;
+        if (mc.level == null || mc.player == null) return;
         runInitialScan();
         Set<Long> square = viewSquare();
         forgetLeftChunks(square);
@@ -67,12 +67,12 @@ final class VaultScheduler {
     }
 
     private Set<Long> viewSquare() {
-        int view = mc.options.getViewDistance().getValue();
-        ChunkPos centre = mc.player.getChunkPos();
+        int view = mc.options.renderDistance().get();
+        ChunkPos centre = mc.player.chunkPosition();
         Set<Long> square = new HashSet<>();
         for (int dx = -view; dx <= view; dx++) {
             for (int dz = -view; dz <= view; dz++) {
-                square.add(ChunkPos.toLong(centre.x + dx, centre.z + dz));
+                square.add(ChunkPos.asLong(centre.x + dx, centre.z + dz));
             }
         }
         return square;
@@ -111,7 +111,7 @@ final class VaultScheduler {
         long now = System.currentTimeMillis();
         if (now - lastRecheckAt >= RECHECK_PERIOD_MS) {
             lastRecheckAt = now;
-            registry.recheck(mc.world);
+            registry.recheck(mc.level);
         }
         if (now - lastRescanAt >= RESCAN_PERIOD_MS) {
             lastRescanAt = now;
@@ -120,7 +120,7 @@ final class VaultScheduler {
     }
 
     private void scanIfLoaded(long chunkKey) {
-        WorldChunk chunk = mc.world.getChunkManager().getWorldChunk(ChunkPos.getPackedX(chunkKey), ChunkPos.getPackedZ(chunkKey));
+        LevelChunk chunk = mc.level.getChunkSource().getChunkNow(ChunkPos.getX(chunkKey), ChunkPos.getZ(chunkKey));
         if (chunk != null) {
             registry.scan(chunk);
         }

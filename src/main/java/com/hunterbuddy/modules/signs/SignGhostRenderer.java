@@ -6,19 +6,19 @@ import meteordevelopment.meteorclient.renderer.ShapeMode;
 import meteordevelopment.meteorclient.renderer.text.TextRenderer;
 import meteordevelopment.meteorclient.utils.render.NametagUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
 
 public final class SignGhostRenderer {
     private static final double LABEL_LIFT = 0.75;
 
-    public void boxes(Render3DEvent event, List<SignRecord> ghosts, Vec3d viewer, double range, Color side, Color line, ShapeMode mode) {
+    public void boxes(Render3DEvent event, List<SignRecord> ghosts, Vec3 viewer, double range, Color side, Color line, ShapeMode mode) {
         for (SignRecord ghost : ghosts) {
             if (inRange(ghost.key(), viewer, range)) event.renderer.box(ghost.key().pos(), side, line, mode, 0);
         }
     }
 
-    public void labels(List<SignRecord> ghosts, Vec3d viewer, double range, Color color) {
+    public void labels(List<SignRecord> ghosts, Vec3 viewer, double range, Color color) {
         TextRenderer font = TextRenderer.get();
         Vector3d point = new Vector3d();
         font.begin(1, false, true);
@@ -40,7 +40,7 @@ public final class SignGhostRenderer {
         }
     }
 
-    private static boolean inRange(SignKey key, Vec3d viewer, double range) {
+    private static boolean inRange(SignKey key, Vec3 viewer, double range) {
         double dx = key.x() + 0.5 - viewer.x;
         double dy = key.y() + 0.5 - viewer.y;
         double dz = key.z() + 0.5 - viewer.z;

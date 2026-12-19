@@ -8,7 +8,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.LongConsumer;
-import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.level.ChunkPos;
 
 final class ScanDispatcher {
     private static final int WORKER_THREADS = 2;
@@ -80,8 +80,8 @@ final class ScanDispatcher {
     }
 
     private static double squaredDistance(long chunkKey, ChunkPos playerChunk) {
-        double dx = ChunkPos.getPackedX(chunkKey) - playerChunk.x;
-        double dz = ChunkPos.getPackedZ(chunkKey) - playerChunk.z;
+        double dx = ChunkPos.getX(chunkKey) - playerChunk.x;
+        double dz = ChunkPos.getZ(chunkKey) - playerChunk.z;
         return dx * dx + dz * dz;
     }
 }

@@ -15,9 +15,8 @@ import meteordevelopment.meteorclient.gui.widgets.containers.WWindow;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.input.MouseButtonEvent;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -121,7 +120,7 @@ public class HbModulesScreen extends ModulesScreen {
     }
 
     @Override
-    public boolean mouseClicked(Click click, boolean doubled) {
+    public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
         if (!locked) {
             prune();
             for (HbModuleEntry entry : expanded) {
@@ -137,7 +136,7 @@ public class HbModulesScreen extends ModulesScreen {
     }
 
     @Override
-    public void renderCustom(DrawContext context, int mouseX, int mouseY, float delta) {
+    public void renderCustom(GuiGraphics context, int mouseX, int mouseY, float delta) {
         ((HbGuiTheme) theme).inClickGui(() -> super.renderCustom(context, mouseX, mouseY, delta));
     }
 
@@ -209,7 +208,7 @@ public class HbModulesScreen extends ModulesScreen {
         }
 
         @Override
-        public boolean mouseClicked(Click click, boolean doubled) {
+        public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
             captured = hit(click.x(), click.y());
             if (captured != null) raise(captured);
             mouseMoved(click.x(), click.y(), click.x(), click.y());
@@ -222,7 +221,7 @@ public class HbModulesScreen extends ModulesScreen {
         }
 
         @Override
-        public boolean mouseReleased(Click click) {
+        public boolean mouseReleased(MouseButtonEvent click) {
             if (captured == null) return false;
             WWindow window = captured;
             captured = null;

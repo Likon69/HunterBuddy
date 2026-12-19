@@ -1,15 +1,15 @@
 package com.hunterbuddy.modules.tradingsystem.stages;
 
 import baritone.api.pathing.goals.GoalBlock;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.command.argument.EntityAnchorArgumentType;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
 import com.hunterbuddy.modules.tradingsystem.ExperienceTraderModule;
 import com.hunterbuddy.modules.tradingsystem.utilites.Stage;
 import com.hunterbuddy.modules.tradingsystem.utilites.TraderUtils;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 
 public class SprintStage extends Stage {
     private BlockPos targetPosition;
@@ -21,8 +21,8 @@ public class SprintStage extends Stage {
 
     @Override
     public boolean work() {
-        if (client.currentScreen instanceof HandledScreen<?>) {
-            client.player.closeHandledScreen();
+        if (client.screen instanceof AbstractContainerScreen<?>) {
+            client.player.closeContainer();
             return false;
         }
         if (super.mainModule.getTarget() == null) {
@@ -36,7 +36,7 @@ public class SprintStage extends Stage {
             }
 
             if (super.mainModule.doOutput()) {
-                super.mainModule.info("Villager found at: " + super.mainModule.getTarget().getBlockPos().toShortString());
+                super.mainModule.info("Villager found at: " + super.mainModule.getTarget().blockPosition().toShortString());
             }
         }
 
@@ -52,8 +52,8 @@ public class SprintStage extends Stage {
             }
         }
 
-        boolean isAlreadyWithin = targetPosition.isWithinDistance(
-            getPlayer().getEntityPos(),
+        boolean isAlreadyWithin = targetPosition.closerToCenterThan(
+            getPlayer().position(),
             super.mainModule.baritoneStopDistance.get()
         );
 
@@ -64,8 +64,8 @@ public class SprintStage extends Stage {
                 BlockPos lookAtOffset = super.mainModule.lookAtOffset.get();
 
                 getPlayer().lookAt(
-                    EntityAnchorArgumentType.EntityAnchor.EYES,
-                    super.mainModule.getTarget().getBlockPos().toCenterPos().add(new Vec3d(lookAtOffset.getX(), lookAtOffset.getY(), lookAtOffset.getZ()))
+                    EntityAnchorArgument.Anchor.EYES,
+                    super.mainModule.getTarget().blockPosition().getCenter().add(new Vec3(lookAtOffset.getX(), lookAtOffset.getY(), lookAtOffset.getZ()))
                 );
 
                 reset();
@@ -93,10 +93,10 @@ public class SprintStage extends Stage {
 
     private BlockPos findStandingSpot() {
         var target = super.mainModule.getTarget();
-        BlockPos origin = target.getBlockPos();
-        var world = client.world;
+        BlockPos origin = target.blockPosition();
+        var world = client.level;
         var box = target.getBoundingBox();
-        Vec3d playerPosition = getPlayer().getEntityPos();
+        Vec3 playerPosition = getPlayer().position();
         BlockPos best = null;
         double bestDistance = Double.POSITIVE_INFINITY;
         for (int x = -2; x <= 2; x++) {
@@ -104,19 +104,19 @@ public class SprintStage extends Stage {
                 if (x == 0 && z == 0) continue;
                 for (int y = origin.getY() + 1; y <= origin.getY() + 5; y++) {
                     BlockPos pos = new BlockPos(origin.getX() + x, y, origin.getZ() + z);
-                    BlockPos below = pos.down();
-                    BlockPos above = pos.up();
-                    if (!world.getBlockState(below).isSideSolidFullSquare(world, below, Direction.UP)
+                    BlockPos below = pos.below();
+                    BlockPos above = pos.above();
+                    if (!world.getBlockState(below).isFaceSturdy(world, below, Direction.UP)
                         || !world.getBlockState(pos).getCollisionShape(world, pos).isEmpty()
                         || !world.getBlockState(above).getCollisionShape(world, above).isEmpty()) continue;
-                    Vec3d eye = new Vec3d(pos.getX() + 0.5, y + 1.62, pos.getZ() + 0.5);
-                    Vec3d closestPoint = new Vec3d(
-                        MathHelper.clamp(eye.x, box.minX, box.maxX),
-                        MathHelper.clamp(eye.y, box.minY, box.maxY),
-                        MathHelper.clamp(eye.z, box.minZ, box.maxZ)
+                    Vec3 eye = new Vec3(pos.getX() + 0.5, y + 1.62, pos.getZ() + 0.5);
+                    Vec3 closestPoint = new Vec3(
+                        Mth.clamp(eye.x, box.minX, box.maxX),
+                        Mth.clamp(eye.y, box.minY, box.maxY),
+                        Mth.clamp(eye.z, box.minZ, box.maxZ)
                     );
-                    if (eye.squaredDistanceTo(closestPoint) <= 2.8 * 2.8) {
-                        double distance = playerPosition.squaredDistanceTo(Vec3d.ofBottomCenter(pos));
+                    if (eye.distanceToSqr(closestPoint) <= 2.8 * 2.8) {
+                        double distance = playerPosition.distanceToSqr(Vec3.atBottomCenterOf(pos));
                         if (distance < bestDistance) {
                             best = pos;
                             bestDistance = distance;

@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public final class HunterRouteReset {
     private static final String PENDING_MESSAGE = "ROUTE_RESET pending, applied at next join";
@@ -25,8 +25,8 @@ public final class HunterRouteReset {
     private HunterRouteReset() {}
 
     public static synchronized void request() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.world == null || client.getNetworkHandler() == null) {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null || client.getConnection() == null) {
             pending = true;
             pendingServer = null;
             report(PENDING_MESSAGE);

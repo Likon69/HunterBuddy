@@ -10,17 +10,17 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.topology.HunterBedrock112;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.FireBlock;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.biome.Biome;
-import net.minecraft.world.biome.BiomeKeys;
-import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.IdListPalette;
-import net.minecraft.world.chunk.PalettedContainer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FireBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.GlobalPalette;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.PalettedContainer;
 
 public final class HunterChunkClassifier {
     private static final Set<Block> OVERWORLD_MARKERS = Set.of(Blocks.COPPER_ORE, Blocks.DEEPSLATE_COPPER_ORE,
@@ -48,7 +48,7 @@ public final class HunterChunkClassifier {
             if (chunk.received() && chunk.timing().arrival() == HunterCell.Arrival.MEM) flags |= HunterCell.OLD_FIRST_LOAD_OTHER;
         }
         HunterBedrock112.Result bedrock = chunk.dimension() == HunterDimension.NETHER
-            ? new HunterBedrock112().compare(chunk.x(), chunk.z(), key -> state(chunk, key & 15, key >>> 8, key >>> 4 & 15).isOf(Blocks.BEDROCK))
+            ? new HunterBedrock112().compare(chunk.x(), chunk.z(), key -> state(chunk, key & 15, key >>> 8, key >>> 4 & 15).is(Blocks.BEDROCK))
             : new HunterBedrock112.Result(0, 0);
         HunterCell cell = new HunterCell(chunk.x(), chunk.z(), era, chunk.seenAt(), chunk.seenAt(), palette,
             (int) Math.min(Integer.MAX_VALUE, chunk.timing().delay()), chunk.timing().arrival(), flags);
@@ -60,12 +60,12 @@ public final class HunterChunkClassifier {
 
 
     private boolean agedFire(BlockState state) {
-        return state.isOf(Blocks.FIRE) && state.get(FireBlock.AGE) > 0;
+        return state.is(Blocks.FIRE) && state.getValue(FireBlock.AGE) > 0;
     }
 
     private BlockState state(HunterChunkSnapshot chunk, int x, int y, int z) {
         int index = Math.floorDiv(y - chunk.bottomY(), 16);
-        return index < 0 || index >= chunk.sections().size() ? Blocks.AIR.getDefaultState()
+        return index < 0 || index >= chunk.sections().size() ? Blocks.AIR.defaultBlockState()
             : chunk.sections().get(index).getBlockState(x, Math.floorMod(y, 16), z);
     }
 
@@ -79,15 +79,15 @@ public final class HunterChunkClassifier {
     private BiomeEvidence readBiomes(HunterChunkSnapshot chunk) {
         boolean modernBiome = false;
         boolean plains = false;
-        if (chunk.dimension() == HunterDimension.NETHER) for (ChunkSection section : chunk.sections()) {
-            if (section.getBiomeContainer() instanceof PalettedContainer<RegistryEntry<Biome>> biomes
-                && !(biomes.data.palette() instanceof IdListPalette<?>)) {
-                plains |= biomes.data.palette().hasAny(entry -> entry.matchesKey(BiomeKeys.PLAINS));
-                modernBiome |= biomes.data.palette().hasAny(entry -> !entry.matchesKey(BiomeKeys.NETHER_WASTES));
+        if (chunk.dimension() == HunterDimension.NETHER) for (LevelChunkSection section : chunk.sections()) {
+            if (section.getBiomes() instanceof PalettedContainer<Holder<Biome>> biomes
+                && !(biomes.data.palette() instanceof GlobalPalette<?>)) {
+                plains |= biomes.data.palette().maybeHas(entry -> entry.is(Biomes.PLAINS));
+                modernBiome |= biomes.data.palette().maybeHas(entry -> !entry.is(Biomes.NETHER_WASTES));
             } else for (int y = 0; y < 4; y++) for (int z = 0; z < 4; z++) for (int x = 0; x < 4; x++) {
-                RegistryEntry<Biome> biome = section.getBiome(x, y, z);
-                plains |= biome.matchesKey(BiomeKeys.PLAINS);
-                modernBiome |= !biome.matchesKey(BiomeKeys.NETHER_WASTES);
+                Holder<Biome> biome = section.getNoiseBiome(x, y, z);
+                plains |= biome.is(Biomes.PLAINS);
+                modernBiome |= !biome.is(Biomes.NETHER_WASTES);
             }
         }
         return new BiomeEvidence(modernBiome, plains);
@@ -99,20 +99,20 @@ public final class HunterChunkClassifier {
         BlockPos portal = null;
         int fires = 0;
         for (int index = 0; index < chunk.sections().size(); index++) {
-            ChunkSection section = chunk.sections().get(index);
-            if (section.isEmpty()) continue;
+            LevelChunkSection section = chunk.sections().get(index);
+            if (section.hasOnlyAir()) continue;
             int bottom = chunk.bottomY() + index * 16;
-            boolean marker = !modern && bottom + 15 >= 5 && section.hasAny(state -> markers.contains(state.getBlock()));
-            boolean portalCandidate = portal == null && section.hasAny(state -> state.isOf(Blocks.NETHER_PORTAL));
-            boolean fireCandidate = chunk.dimension() == HunterDimension.NETHER && section.hasAny(this::agedFire);
+            boolean marker = !modern && bottom + 15 >= 5 && section.maybeHas(state -> markers.contains(state.getBlock()));
+            boolean portalCandidate = portal == null && section.maybeHas(state -> state.is(Blocks.NETHER_PORTAL));
+            boolean fireCandidate = chunk.dimension() == HunterDimension.NETHER && section.maybeHas(this::agedFire);
             if (!marker && !portalCandidate && !fireCandidate) continue;
             for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
                 BlockState state = section.getBlockState(x, y, z);
                 if (marker && bottom + y >= 5 && markers.contains(state.getBlock())) modern = true;
-                if (portalCandidate && portal == null && state.isOf(Blocks.NETHER_PORTAL)) {
+                if (portalCandidate && portal == null && state.is(Blocks.NETHER_PORTAL)) {
                     portal = new BlockPos(chunk.x() * 16 + x, bottom + y, chunk.z() * 16 + z);
                 }
-                if (fireCandidate && agedFire(state) && state(chunk, x, bottom + y - 1, z).isOf(Blocks.NETHERRACK)) fires++;
+                if (fireCandidate && agedFire(state) && state(chunk, x, bottom + y - 1, z).is(Blocks.NETHERRACK)) fires++;
             }
         }
         return new BlockEvidence(modern, portal, fires);
@@ -123,8 +123,8 @@ public final class HunterChunkClassifier {
         boolean nonLinear = false;
         boolean ghosts = false;
         int positive = 0;
-        for (ChunkSection section : chunk.sections()) {
-            HunterPaletteScanner.Result result = scanner.scan(section.getBlockStateContainer());
+        for (LevelChunkSection section : chunk.sections()) {
+            HunterPaletteScanner.Result result = scanner.scan(section.getStates());
             readable |= result.readable();
             nonLinear |= result.nonLinear();
             ghosts |= result.ghosts();

@@ -2,16 +2,16 @@ package com.hunterbuddy.modules.tridentfly;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import net.minecraft.util.math.Vec3d;
 import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import net.minecraft.world.phys.Vec3;
 
 public final class TridentFlightMeasurements {
     private static final int MAX_SAMPLES = 256;
-    private final Vec3d origin;
-    private Vec3d previous;
+    private final Vec3 origin;
+    private Vec3 previous;
     private long previousNanos;
     private int previousTick = -1;
     private boolean previousGliding;
@@ -41,11 +41,11 @@ public final class TridentFlightMeasurements {
     private final Map<String, Integer> refusalTicks = new LinkedHashMap<>();
     private final Map<String, Map<String, Long>> refusals = new LinkedHashMap<>();
 
-    public TridentFlightMeasurements(Vec3d origin) {
+    public TridentFlightMeasurements(Vec3 origin) {
         this.origin = origin;
     }
 
-    public JsonArray relative(Vec3d position) {
+    public JsonArray relative(Vec3 position) {
         JsonArray result = new JsonArray();
         result.add(position.x - origin.x);
         result.add(position.y - origin.y);
@@ -106,7 +106,7 @@ public final class TridentFlightMeasurements {
         if (attempt == id) releaseObserved = true;
     }
 
-    public JsonObject sample(int tick, long nanos, Vec3d position, boolean gliding,
+    public JsonObject sample(int tick, long nanos, Vec3 position, boolean gliding,
                              boolean horizontalCollision, boolean verticalCollision, float yaw, float pitch) {
         if (tick == previousTick) return null;
         int elapsedTicks = tick - previousTick;

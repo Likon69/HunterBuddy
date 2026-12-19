@@ -12,7 +12,7 @@ import meteordevelopment.meteorclient.gui.widgets.containers.WHorizontalList;
 import meteordevelopment.meteorclient.gui.widgets.containers.WTable;
 import meteordevelopment.meteorclient.gui.widgets.containers.WVerticalList;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screens.Screen;
 
 public final class ChunkDetailScreen extends WindowScreen {
     private static final Color COUNT_COLOR = new Color(85, 255, 85);
@@ -71,6 +71,6 @@ public final class ChunkDetailScreen extends WindowScreen {
         ICommandManager commands = BaritoneAPI.getProvider().getPrimaryBaritone().getCommandManager();
         commands.execute("goal " + chunk.x + " " + chunk.z);
         commands.execute("elytra");
-        close();
+        onClose();
     }
 }

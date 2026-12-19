@@ -6,7 +6,7 @@ import com.hunterbuddy.behavior.core.result.NodeResult;
 import com.hunterbuddy.behavior.core.result.OperationFailure;
 import com.hunterbuddy.behavior.core.result.Running;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public class HunterRetargetNativePath extends Action {
     private static final int PENDING_LIMIT = 20;

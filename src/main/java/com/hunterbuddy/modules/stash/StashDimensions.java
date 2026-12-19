@@ -12,7 +12,7 @@ public final class StashDimensions {
     }
 
     public static String current() {
-        if (MeteorClient.mc.world == null) return UNKNOWN;
-        return MeteorClient.mc.world.getRegistryKey().getValue().getPath();
+        if (MeteorClient.mc.level == null) return UNKNOWN;
+        return MeteorClient.mc.level.dimension().identifier().getPath();
     }
 }

@@ -8,7 +8,7 @@ import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class FindOpenSkyPoint extends Action {
     private final Key<BlockPos> originKey;
@@ -30,7 +30,7 @@ public final class FindOpenSkyPoint extends Action {
         }
         boolean clear = true;
         for (int height = 1; height <= 6; height++) {
-            BlockPos pos = origin.up(height);
+            BlockPos pos = origin.above(height);
             if (!world.inBounds(pos) || !world.loaded(pos) || !world.state(pos).isAir()) { clear = false; break; }
         }
         cache = new BlockScan(world.identity(), origin, clear ? List.of(origin) : List.of());

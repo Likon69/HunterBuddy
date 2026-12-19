@@ -8,11 +8,10 @@ import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearBox;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.AABB;
 
 public final class HunterRequireLandedDry extends Action {
     private final HunterRoute route;
@@ -55,11 +54,11 @@ public final class HunterRequireLandedDry extends Action {
     }
 
     private static List<BlockPos> supportFootprint(HunterRoute route) {
-        Box box = route.world().client().player.getBoundingBox();
-        BlockPos below = route.world().feet().down();
+        AABB box = route.world().client().player.getBoundingBox();
+        BlockPos below = route.world().feet().below();
         List<BlockPos> floor = new ArrayList<>();
-        for (BlockPos pos : BlockPos.iterate(BlockPos.ofFloored(box.minX, below.getY(), box.minZ), BlockPos.ofFloored(box.maxX, below.getY(), box.maxZ))) {
-            if (box.intersects(new Box(pos.up()))) floor.add(pos.toImmutable());
+        for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(box.minX, below.getY(), box.minZ), BlockPos.containing(box.maxX, below.getY(), box.maxZ))) {
+            if (box.intersects(new AABB(pos.above()))) floor.add(pos.immutable());
         }
         return floor;
     }

@@ -8,9 +8,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import meteordevelopment.meteorclient.utils.Utils;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.SignBlockEntity;
-import net.minecraft.client.world.ClientWorld;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
 
 public final class SignWatch {
     private static final int FORGET_SCANS = 3;
@@ -28,14 +28,14 @@ public final class SignWatch {
         this.originals = originals;
     }
 
-    public void scan(ClientWorld world, String dimension) {
+    public void scan(ClientLevel world, String dimension) {
         Set<SignKey> present = new HashSet<>();
         for (BlockEntity entity : Utils.blockEntities()) {
             if (entity instanceof SignBlockEntity sign) present.add(observe(SignRecord.of(dimension, sign)));
         }
         for (SignKey key : originals.keySet()) {
             if (!key.dimension().equals(dimension) || present.contains(key)) continue;
-            if (!world.getChunkManager().isChunkLoaded(key.x() >> 4, key.z() >> 4)) continue;
+            if (!world.getChunkSource().hasChunk(key.x() >> 4, key.z() >> 4)) continue;
             destroyed.add(key);
             modified.remove(key);
         }

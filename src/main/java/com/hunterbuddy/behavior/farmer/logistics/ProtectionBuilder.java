@@ -24,14 +24,13 @@ import com.hunterbuddy.behavior.trees.inventory.EquipmentTree;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.block.FallingBlock;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import com.hunterbuddy.behavior.nodes.world.PlaceBlock;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.lifecycle.SetValue;
@@ -88,16 +87,16 @@ public final class ProtectionBuilder extends Node {
         if (!world.loaded(pos)) return new Running("waiting for protection chunk");
         if (state.building() != null && child == null) {
             if (!pos.equals(LogisticsFacts.position(state.building()))) return fail(FailureCode.REFUSED, "protection journal index changed");
-            if (Registries.ITEM.getId(world.state(pos).getBlock().asItem()).toString().equals(state.buildingItem())) return confirmed(ctx,
+            if (BuiltInRegistries.ITEM.getKey(world.state(pos).getBlock().asItem()).toString().equals(state.buildingItem())) return confirmed(ctx,
                 pos);
-            if (!world.state(pos).isReplaceable()) return fail(FailureCode.REFUSED, "protection placement is ambiguous at " +
+            if (!world.state(pos).canBeReplaced()) return fail(FailureCode.REFUSED, "protection placement is ambiguous at " +
                 pos.toShortString());
         }
         if (child == null && solid(pos)) {
             journal.save(ctx, state, "protection existing at=" + pos.toShortString());
             return new Running("using existing solid protection");
         }
-        if (child == null && world.client().player.getBoundingBox().intersects(new Box(pos))) {
+        if (child == null && world.client().player.getBoundingBox().intersects(new AABB(pos))) {
             BlockPos stand = safeStanding(pos);
             if (stand == null) return fail(FailureCode.UNREACHABLE, "no safe neighboring support outside the protection placement cell");
             child = GroundTravel.build(stand, 0, baritone, outputs);
@@ -118,13 +117,13 @@ public final class ProtectionBuilder extends Node {
         BlockPos best = null;
         double distance = Double.POSITIVE_INFINITY;
         for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = -1; y <= 1; y++) {
-            BlockPos feet = target.add(x, y, z);
-            if (feet.equals(target) || feet.up().equals(target) || !MineGeometry.standing(world, feet)
+            BlockPos feet = target.offset(x, y, z);
+            if (feet.equals(target) || feet.above().equals(target) || !MineGeometry.standing(world, feet)
                 || !world.state(feet).getFluidState().isEmpty()
                 || !state.activeZone().containsWithMargin(feet.getX() + 0.5, feet.getZ() + 0.5, 3)) continue;
-            Vec3d eyes = Vec3d.ofBottomCenter(feet).add(0, world.client().player.getStandingEyeHeight(), 0);
-            if (eyes.squaredDistanceTo(Vec3d.ofCenter(target)) > 4.5 * 4.5) continue;
-            double score = feet.getSquaredDistance(world.feet());
+            Vec3 eyes = Vec3.atBottomCenterOf(feet).add(0, world.client().player.getEyeHeight(), 0);
+            if (eyes.distanceToSqr(Vec3.atCenterOf(target)) > 4.5 * 4.5) continue;
+            double score = feet.distSqr(world.feet());
             if (score < distance) { distance = score; best = feet; }
         }
         return best;
@@ -135,12 +134,12 @@ public final class ProtectionBuilder extends Node {
     }
 
     private boolean solid(BlockPos pos) {
-        return world.state(pos).isFullCube(world.client().world, pos) && !(world.state(pos).getBlock() instanceof FallingBlock) &&
+        return world.state(pos).isCollisionShapeFullBlock(world.client().level, pos) && !(world.state(pos).getBlock() instanceof FallingBlock) &&
             world.state(pos).getFluidState().isEmpty();
     }
 
     private boolean block(ItemStack stack) {
-        return world.count(Items.OBSIDIAN) > 25 ? stack.isOf(Items.OBSIDIAN) : LogisticsInventory.shelterBlock(stack);
+        return world.count(Items.OBSIDIAN) > 25 ? stack.is(Items.OBSIDIAN) : LogisticsInventory.shelterBlock(stack);
     }
 
     private NodeResult confirmed(TickContext ctx, BlockPos pos) {
@@ -169,7 +168,7 @@ public final class ProtectionBuilder extends Node {
                 break;
             }
             if (candidate.getY() >= state.origin().getY() && !recorded(candidate)) {
-                state.recordWall(LogisticsFacts.coordinates(candidate), () -> Registries.ITEM.getId(world.state(candidate).getBlock().asItem()).toString());
+                state.recordWall(LogisticsFacts.coordinates(candidate), () -> BuiltInRegistries.ITEM.getKey(world.state(candidate).getBlock().asItem()).toString());
                 journal.save(ctx, state, "protection existing at=" + candidate.toShortString());
             }
         }
@@ -178,7 +177,7 @@ public final class ProtectionBuilder extends Node {
 
     private NodeResult prepareProtectionBlock(TickContext ctx, BlockPos pos) {
         if (world.countMatching(this::block) == 0) return fail(FailureCode.BUDGET, "shelter blocks exhausted above the obsidian reserve");
-        if (!world.state(pos).isReplaceable()) return fail(FailureCode.UNREACHABLE, "protection space needs excavation");
+        if (!world.state(pos).canBeReplaced()) return fail(FailureCode.UNREACHABLE, "protection space needs excavation");
         if (world.findSlot(this::block) < 0) {
             child = EquipmentTree.prepareHeld(new InventoryLayout(world, LogisticsInventory.toolTag(profile)), this::block, 5, outputs, mission);
             preparing = true;
@@ -186,13 +185,13 @@ public final class ProtectionBuilder extends Node {
             TreeValidator.bind(child, path() + "/prepare-block", ctx.owner(), hook());
             return new Running("bringing protection blocks to the hotbar");
         }
-        ItemStack chosen = world.client().player.getInventory().getStack(world.findSlot(this::block));
-        state.beginPlacement(LogisticsFacts.coordinates(pos), () -> Registries.ITEM.getId(chosen.getItem()).toString());
+        ItemStack chosen = world.client().player.getInventory().getItem(world.findSlot(this::block));
+        state.beginPlacement(LogisticsFacts.coordinates(pos), () -> BuiltInRegistries.ITEM.getKey(chosen.getItem()).toString());
         journal.save(ctx, state, "protection placing at=" + pos.toShortString());
         Key<BlockPos> key = new Key<>("logistics-protection-pos", BlockPos.class, Scope.OWNER, false);
         child = new Timeout(160, new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
             new Sequence("build-protection-block", new SetValue<>(key, tick -> pos), new PlaceBlock(key, stack -> block(stack)
-                && Registries.ITEM.getId(stack.getItem()).toString().equals(state.buildingItem()), !floorOnly, world, outputs))));
+                && BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals(state.buildingItem()), !floorOnly, world, outputs))));
         TreeValidator.validate(child);
         TreeValidator.bind(child, path() + "/block", ctx.owner(), hook());
 

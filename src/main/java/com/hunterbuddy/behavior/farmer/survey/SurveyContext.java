@@ -17,8 +17,7 @@ import com.hunterbuddy.behavior.resource.Outputs;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 

@@ -9,7 +9,7 @@ import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.settings.Settings;
-import net.minecraft.block.Block;
+import net.minecraft.world.level.block.Block;
 
 public final class ScaffoldSettings {
     public enum ListMode { Whitelist, Blacklist }

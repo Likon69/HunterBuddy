@@ -15,13 +15,12 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.SpawnEggItem;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 public class GrimAirPlace extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -97,8 +96,8 @@ public class GrimAirPlace extends Module {
     private void onTick(TickEvent.Post event) {
         if (mc.player == null) return;
         if (delay < placeDelay.get()) delay++;
-        double reach = customRange.get() ? range.get() : mc.player.getBlockInteractionRange();
-        hitResult = mc.getCameraEntity().raycast(reach, 0.0F, false);
+        double reach = customRange.get() ? range.get() : mc.player.blockInteractionRange();
+        hitResult = mc.getCameraEntity().pick(reach, 0.0F, false);
         if (hitResult instanceof BlockHitResult blockHit && isHoldingPlaceable()) {
             handleClick(blockHit);
         } else {
@@ -107,25 +106,25 @@ public class GrimAirPlace extends Module {
     }
 
     private void handleClick(BlockHitResult blockHit) {
-        boolean isPressed = mc.options.useKey.isPressed();
+        boolean isPressed = mc.options.keyUse.isDown();
         boolean fresh = isPressed && !wasPressed;
         wasPressed = isPressed;
-        if (mc.currentScreen != null || !fresh || delay < placeDelay.get()) return;
-        if (!mc.world.getBlockState(blockHit.getBlockPos()).isReplaceable()) return;
+        if (mc.screen != null || !fresh || delay < placeDelay.get()) return;
+        if (!mc.level.getBlockState(blockHit.getBlockPos()).canBeReplaced()) return;
         PlacementUtils.grimPlace(blockHit);
-        mc.player.swingHand(Hand.MAIN_HAND);
+        mc.player.swing(InteractionHand.MAIN_HAND);
         delay = 0;
     }
 
     private boolean isHoldingPlaceable() {
-        Item held = mc.player.getMainHandStack().getItem();
+        Item held = mc.player.getMainHandItem().getItem();
         return held instanceof BlockItem || held instanceof SpawnEggItem;
     }
 
     @EventHandler
     private void onRender(Render3DEvent event) {
         if (hitResult instanceof BlockHitResult blockHitResult
-            && mc.world.getBlockState(blockHitResult.getBlockPos()).isReplaceable()
+            && mc.level.getBlockState(blockHitResult.getBlockPos()).canBeReplaced()
             && isHoldingPlaceable()
             && render.get()) {
             event.renderer.box(blockHitResult.getBlockPos(), sideColor.get(), lineColor.get(), shapeMode.get(), 0);

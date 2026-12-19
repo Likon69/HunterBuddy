@@ -6,8 +6,7 @@ import com.hunterbuddy.behavior.farmer.mission.MissionJournal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.mc.world.MiningBridge;
 
 public final class ProtectionRegistry {

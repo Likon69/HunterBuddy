@@ -12,14 +12,14 @@ import com.hunterbuddy.behavior.hunter.journal.activity.HunterActivity;
 import com.hunterbuddy.behavior.hunter.flight.recovery.HunterRecoveryLanding;
 import com.hunterbuddy.behavior.nodes.flow.Condition;
 import com.hunterbuddy.behavior.nodes.flow.Guard;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.math.BlockPos;
 import java.util.List;
 import java.util.OptionalDouble;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 public final class HunterFallRescue {
     static final String NAME = "falling-without-glide";
@@ -173,7 +173,7 @@ public final class HunterFallRescue {
     private String footing(Sensors sensors) {
         try {
             BlockPos feet = route.world().feet();
-            return "onGround=" + sensors.onGround() + " feetBlock=" + name(feet) + " belowBlock=" + name(feet.down());
+            return "onGround=" + sensors.onGround() + " feetBlock=" + name(feet) + " belowBlock=" + name(feet.below());
         } catch (RuntimeException ex) {
             return "onGround=" + sensors.onGround() + " feetBlock=unknown belowBlock=unknown";
         }
@@ -206,7 +206,7 @@ public final class HunterFallRescue {
         }
     }
 
-    private String name(BlockPos pos) { return Registries.BLOCK.getId(route.world().state(pos).getBlock()).getPath(); }
+    private String name(BlockPos pos) { return BuiltInRegistries.BLOCK.getKey(route.world().state(pos).getBlock()).getPath(); }
 
     private boolean crossingDrop(Sensors sensors) {
         return route.crossingRun().plannedFallInProgress(sensors, clock.getAsLong());

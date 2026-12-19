@@ -31,7 +31,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.LongPredicate;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class HunterFlightCarrot {
     private static final long TRAIL_LOG_TICKS = 20;
@@ -199,11 +199,11 @@ final class HunterFlightCarrot {
         HunterGroundPoint end = path.getLast();
         int y = route.session().dimension() == HunterDimension.NETHER ? sensors.feetY() : route.movement().cruiseY(List.of(end), sensors.feetY());
         noteBlockage(sensors, y);
-        return BlockPos.ofFloored(end.x(), y, end.z());
+        return BlockPos.containing(end.x(), y, end.z());
     }
 
     private void noteBlockage(Sensors sensors, int goalY) {
-        HunterGroundBelow.Floor floor = HunterGroundBelow.scan(route.world(), BlockPos.ofFloored(sensors.x(), sensors.feetY(), sensors.z()));
+        HunterGroundBelow.Floor floor = HunterGroundBelow.scan(route.world(), BlockPos.containing(sensors.x(), sensors.feetY(), sensors.z()));
         route.runtime().blockage().observe(sensors.feetY(), floor == null ? -1 : sensors.feetY() - floor.cell().getY() - 1, goalY);
     }
 
@@ -401,7 +401,7 @@ final class HunterFlightCarrot {
     private BlockPos outOfBlocks(BlockPos carrot) {
         if (route.session().dimension() == HunterDimension.NETHER || !route.world().loaded(carrot) || open(carrot)) return carrot;
         BlockPos raised = carrot;
-        while (raised.getY() < route.world().topY() && !(open(raised) && open(raised.up()))) raised = raised.up();
+        while (raised.getY() < route.world().topY() && !(open(raised) && open(raised.above()))) raised = raised.above();
         logRaised(carrot, raised, "blocks");
         return raised;
     }

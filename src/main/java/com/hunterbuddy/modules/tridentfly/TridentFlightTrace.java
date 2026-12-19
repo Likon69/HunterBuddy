@@ -5,16 +5,22 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.hunterbuddy.HunterBuddyAddon;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.Packet;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.packet.c2s.play.*;
-import net.minecraft.network.packet.s2c.play.EntityVelocityUpdateS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
+import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 import java.io.InputStream;
 import java.util.IdentityHashMap;
 import java.util.Properties;
@@ -22,7 +28,7 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.atomic.AtomicLong;
 
 public final class TridentFlightTrace {
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
     private final ArrayBlockingQueue<Observation> events = new ArrayBlockingQueue<>(2048);
     private final IdentityHashMap<Packet<?>, Context> releases = new IdentityHashMap<>();
     private final AtomicLong dropped = new AtomicLong();
@@ -147,7 +153,7 @@ public final class TridentFlightTrace {
             phase = "release";
             publish();
             emit("TF_PUSH", data("stage", "before_local_impulse", "slot", slot, "yaw", yaw, "pitch", pitch,
-                "localVelocity", vector(mc.player.getVelocity()), "baritoneDriving", baritoneDriving,
+                "localVelocity", vector(mc.player.getDeltaMovement()), "baritoneDriving", baritoneDriving,
                 "acceptance", "not_evaluated"));
         });
     }
@@ -157,7 +163,7 @@ public final class TridentFlightTrace {
             if (!ensure()) return;
             drain();
             emit("TF_PUSH", data("stage", "after_local_impulse", "strength", strength,
-                "localVelocity", vector(mc.player.getVelocity()), "packetsObservedSoFar", packets.toString(),
+                "localVelocity", vector(mc.player.getDeltaMovement()), "packetsObservedSoFar", packets.toString(),
                 "packetListTruncated", truncated, "baritoneDriving", baritoneDriving, "acceptance", "not_evaluated"));
             phase = "released";
             publish();
@@ -186,8 +192,8 @@ public final class TridentFlightTrace {
                 "packetListTruncated", truncated, "columnRelativeY", columnRelativeY, "baritoneDriving", baritoneDriving));
             this.prepared = prepared;
             if (setback) measurements.confound("setback_pending");
-            emit("TF_PUSH_RESULT", measurements.sample(tick, System.nanoTime(), mc.player.getEntityPos(),
-                mc.player.isGliding(), mc.player.horizontalCollision, mc.player.verticalCollision, sentYaw, sentPitch));
+            emit("TF_PUSH_RESULT", measurements.sample(tick, System.nanoTime(), mc.player.position(),
+                mc.player.isFallFlying(), mc.player.horizontalCollision, mc.player.verticalCollision, sentYaw, sentPitch));
             postExpected = false;
             phase = "post";
             publish();
@@ -200,9 +206,9 @@ public final class TridentFlightTrace {
             if (!ensure()) return;
             finishTakeoff();
             pendingTakeoff = data("moduleTickAtAttempt", tick, "attemptNs", System.nanoTime() - started,
-                "reason", "auto_takeoff_not_gliding", "action", "none", "onGround", mc.player.isOnGround(),
-                "elytraEquipped", mc.player.getEquippedStack(EquipmentSlot.CHEST).isOf(Items.ELYTRA),
-                "touchingWater", mc.player.isTouchingWater(), "hasVehicle", mc.player.hasVehicle(),
+                "reason", "auto_takeoff_not_gliding", "action", "none", "onGround", mc.player.onGround(),
+                "elytraEquipped", mc.player.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA),
+                "touchingWater", mc.player.isInWater(), "hasVehicle", mc.player.isPassenger(),
                 "horizontalCollision", mc.player.horizontalCollision, "verticalCollision", mc.player.verticalCollision,
                 "baritoneDrivingAtPre", baritoneDriving);
         });
@@ -219,18 +225,18 @@ public final class TridentFlightTrace {
         long nanos = System.nanoTime();
         TridentSupportTrace current = support;
         if (current != null) safe(() -> current.receive(packet, nanos, value -> offer(new Observation(observed, packet, nanos, "support", value))));
-        if (packet instanceof PlayerPositionLookS2CPacket || packet instanceof EntityVelocityUpdateS2CPacket)
+        if (packet instanceof ClientboundPlayerPositionPacket || packet instanceof ClientboundSetEntityMotionPacket)
             offer(new Observation(observed, packet, nanos, "receive", null));
     }
 
     public void sending(Packet<?> packet, int tick, boolean queued, boolean prepared) {
-        if (!(packet instanceof PlayerInteractItemC2SPacket) && !(packet instanceof PlayerActionC2SPacket)) return;
-        if (!mc.isOnThread()) return;
+        if (!(packet instanceof ServerboundUseItemPacket) && !(packet instanceof ServerboundPlayerActionPacket)) return;
+        if (!mc.isSameThread()) return;
         safe(() -> {
             this.tick = tick;
             if (!ensure()) return;
             rememberRelease(packet);
-            if (packet instanceof PlayerInteractItemC2SPacket use) observeUse(use, queued, prepared);
+            if (packet instanceof ServerboundUseItemPacket use) observeUse(use, queued, prepared);
         });
     }
 
@@ -240,7 +246,7 @@ public final class TridentFlightTrace {
         synchronized (releases) {
             release = releases.remove(packet);
         }
-        if (packet instanceof UpdateSelectedSlotC2SPacket slot) sentSlot = slot.getSelectedSlot();
+        if (packet instanceof ServerboundSetCarriedItemPacket slot) sentSlot = slot.getSlot();
         offer(new Observation(release == null ? context : release, packet, System.nanoTime(),
             release == null ? "send_tail" : "release_tail", null));
     }
@@ -261,14 +267,14 @@ public final class TridentFlightTrace {
     }
 
     private boolean ensure() {
-        if (mc.player == null || mc.world == null) return false;
-        if (measurements != null && world != mc.world) end("world_changed");
+        if (mc.player == null || mc.level == null) return false;
+        if (measurements != null && world != mc.level) end("world_changed");
         if (measurements == null) beginSession();
         return true;
     }
 
     private void beginSession() {
-        world = mc.world;
+        world = mc.level;
         started = System.nanoTime();
         session++;
         nextAttempt = 0;
@@ -287,7 +293,7 @@ public final class TridentFlightTrace {
         sentPitch = Float.NaN;
         resetPackets();
         dropped.set(0);
-        Vec3d origin = mc.player.getEntityPos();
+        Vec3 origin = mc.player.position();
         measurements = new TridentFlightMeasurements(origin);
         support = new TridentSupportTrace(mc, origin, started);
         publish();
@@ -332,8 +338,8 @@ public final class TridentFlightTrace {
     }
 
     private void rememberRelease(Packet<?> packet) {
-        if (!(packet instanceof PlayerActionC2SPacket action)
-            || action.getAction() != PlayerActionC2SPacket.Action.RELEASE_USE_ITEM || !phase.equals("release")) return;
+        if (!(packet instanceof ServerboundPlayerActionPacket action)
+            || action.getAction() != ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM || !phase.equals("release")) return;
         synchronized (releases) {
             if (releases.size() >= 256) {
                 releases.clear();
@@ -343,17 +349,17 @@ public final class TridentFlightTrace {
         }
     }
 
-    private void observeUse(PlayerInteractItemC2SPacket use, boolean queued, boolean prepared) {
-        boolean known = use.getHand() == Hand.OFF_HAND || sentSlot >= 0;
+    private void observeUse(ServerboundUseItemPacket use, boolean queued, boolean prepared) {
+        boolean known = use.getHand() == InteractionHand.OFF_HAND || sentSlot >= 0;
         int slot = known ? sentSlot : mc.player.getInventory().getSelectedSlot();
-        var item = use.getHand() == Hand.OFF_HAND ? mc.player.getOffHandStack() : mc.player.getInventory().getStack(slot);
+        var item = use.getHand() == InteractionHand.OFF_HAND ? mc.player.getOffhandItem() : mc.player.getInventory().getItem(slot);
         String caller = fireworkCaller();
-        if (!item.isOf(Items.FIREWORK_ROCKET) && caller == null) return;
+        if (!item.is(Items.FIREWORK_ROCKET) && caller == null) return;
         JsonObject value = data("stage", "send_requested", "source", caller == null ? "unknown" : "baritone_elytra_firework_frame",
             "sourceMethod", caller, "moduleTickAtSend", tick, "queued", queued, "prepared", prepared,
             "sequence", use.getSequence(), "hand", use.getHand().name(),
-            "item", known ? (item.isOf(Items.FIREWORK_ROCKET) ? "firework" : "other") : "unknown",
-            "phaseAtSend", phase, "attemptAtSend", attempt, "clientAgeTick", mc.player.age,
+            "item", known ? (item.is(Items.FIREWORK_ROCKET) ? "firework" : "other") : "unknown",
+            "phaseAtSend", phase, "attemptAtSend", attempt, "clientAgeTick", mc.player.tickCount,
             "slotSource", known ? "send_tail_selection_or_offhand" : "client_selection_unconfirmed", "internalRequest", "unobservable");
         offer(new Observation(context, use, System.nanoTime(), "item_use", value));
     }
@@ -367,9 +373,9 @@ public final class TridentFlightTrace {
     }
 
     private boolean tracked(Packet<?> packet) {
-        return packet instanceof PlayerMoveC2SPacket || packet instanceof UpdateSelectedSlotC2SPacket
-            || packet instanceof PlayerInteractItemC2SPacket || packet instanceof PlayerInteractBlockC2SPacket
-            || packet instanceof ClientTickEndC2SPacket || packet instanceof PlayerActionC2SPacket;
+        return packet instanceof ServerboundMovePlayerPacket || packet instanceof ServerboundSetCarriedItemPacket
+            || packet instanceof ServerboundUseItemPacket || packet instanceof ServerboundUseItemOnPacket
+            || packet instanceof ServerboundClientTickEndPacket || packet instanceof ServerboundPlayerActionPacket;
     }
 
     private void offer(Observation event) {
@@ -403,25 +409,25 @@ public final class TridentFlightTrace {
     }
 
     private void receiveObserved(Observation event) {
-        if (event.packet instanceof PlayerPositionLookS2CPacket packet) {
+        if (event.packet instanceof ClientboundPlayerPositionPacket packet) {
             measurements.correction();
             emit("TF_SERVER_SETBACK", data("receivedNs", event.nanos - started,
                 "moduleTickAtReceive", event.context.tick, "attemptAtReceive", event.context.attempt,
                 "evidence", "position_correction_packet_received", "cause", "unknown", "supportObservation", support.setback(packet)));
-        } else if (mc.player != null && event.packet instanceof EntityVelocityUpdateS2CPacket velocity
-            && velocity.getEntityId() == mc.player.getId()) measurements.confound("server_velocity");
+        } else if (mc.player != null && event.packet instanceof ClientboundSetEntityMotionPacket velocity
+            && velocity.getId() == mc.player.getId()) measurements.confound("server_velocity");
     }
 
     private void sentObserved(Observation event) {
-        if (event.packet instanceof PlayerMoveC2SPacket move && move.changesLook()) {
-            sentYaw = move.getYaw(sentYaw);
-            sentPitch = move.getPitch(sentPitch);
+        if (event.packet instanceof ServerboundMovePlayerPacket move && move.hasRotation()) {
+            sentYaw = move.getYRot(sentYaw);
+            sentPitch = move.getXRot(sentPitch);
         }
         String prefix = event.context.tick + ":";
-        if (event.packet instanceof UpdateSelectedSlotC2SPacket slot) append(prefix + "slot:" + slot.getSelectedSlot());
-        if (event.packet instanceof PlayerInteractItemC2SPacket use) append(prefix + "use:" + use.getSequence());
-        if (event.packet instanceof PlayerInteractBlockC2SPacket block) append(prefix + "block:" + block.getSequence());
-        if (event.packet instanceof ClientTickEndC2SPacket) append(prefix + "tick_end");
+        if (event.packet instanceof ServerboundSetCarriedItemPacket slot) append(prefix + "slot:" + slot.getSlot());
+        if (event.packet instanceof ServerboundUseItemPacket use) append(prefix + "use:" + use.getSequence());
+        if (event.packet instanceof ServerboundUseItemOnPacket block) append(prefix + "block:" + block.getSequence());
+        if (event.packet instanceof ServerboundClientTickEndPacket) append(prefix + "tick_end");
         if (event.kind.equals("release_tail")) {
             measurements.releaseObserved(event.context.attempt);
             releaseCount++;
@@ -444,7 +450,7 @@ public final class TridentFlightTrace {
         packets.append(packet);
     }
 
-    private JsonElement vector(Vec3d value) {
+    private JsonElement vector(Vec3 value) {
         JsonArray result = new JsonArray();
         result.add(value.x);
         result.add(value.y);
@@ -468,8 +474,8 @@ public final class TridentFlightTrace {
         value.addProperty("tick", tick);
         value.addProperty("attemptContext", attempt);
         value.addProperty("ns", System.nanoTime() - started);
-        if (mc.player != null && mc.world == world && measurements != null)
-            value.add("relativePosition", measurements.relative(mc.player.getEntityPos()));
+        if (mc.player != null && mc.level == world && measurements != null)
+            value.add("relativePosition", measurements.relative(mc.player.position()));
         HunterBuddyAddon.LOG.info("{} {}", label, value);
     }
 

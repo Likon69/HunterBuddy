@@ -3,11 +3,11 @@ package com.hunterbuddy.pet;
 import java.util.Arrays;
 import java.util.Random;
 import meteordevelopment.meteorclient.MeteorClient;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gl.RenderPipelines;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Style;
+import net.minecraft.util.FormattedCharSequence;
 import org.joml.Matrix3x2fStack;
-import net.minecraft.text.OrderedText;
-import net.minecraft.text.Style;
 
 public final class PetEffects {
     private final PetSfx sfx;
@@ -36,13 +36,13 @@ public final class PetEffects {
     private boolean lastSitDrink;
     private float clock;
     private int nextParticle;
-    private static final OrderedText[] WORDS = {
-        OrderedText.styledForwardsVisitedString("*BURP*", Style.EMPTY),
-        OrderedText.styledForwardsVisitedString("*hic*", Style.EMPTY),
-        OrderedText.styledForwardsVisitedString("*pschht*", Style.EMPTY),
-        OrderedText.styledForwardsVisitedString("*cough*", Style.EMPTY),
-        OrderedText.styledForwardsVisitedString("Zzz", Style.EMPTY),
-        OrderedText.styledForwardsVisitedString("CLANG!", Style.EMPTY)
+    private static final FormattedCharSequence[] WORDS = {
+        FormattedCharSequence.forward("*BURP*", Style.EMPTY),
+        FormattedCharSequence.forward("*hic*", Style.EMPTY),
+        FormattedCharSequence.forward("*pschht*", Style.EMPTY),
+        FormattedCharSequence.forward("*cough*", Style.EMPTY),
+        FormattedCharSequence.forward("Zzz", Style.EMPTY),
+        FormattedCharSequence.forward("CLANG!", Style.EMPTY)
     };
 
     public PetEffects(PetSfx sfx) {
@@ -176,8 +176,8 @@ public final class PetEffects {
         }
     }
 
-    public void render(DrawContext context, PetResources.Rig rig, float size) {
-        Matrix3x2fStack matrices = context.getMatrices();
+    public void render(GuiGraphics context, PetResources.Rig rig, float size) {
+        Matrix3x2fStack matrices = context.pose();
         float scale = size / rig.height();
         for (int i = 0; i < BOTTLES; i++) {
             if (life[i] <= 0) continue;
@@ -185,7 +185,7 @@ public final class PetEffects {
             matrices.translate(bx[i], by[i]);
             matrices.rotate(rotation[i]);
             matrices.scale(scale, scale);
-            context.drawTexture(RenderPipelines.GUI_TEXTURED, rig.bottle(), -Math.round(rig.neckX()), -Math.round(rig.neckY()),
+            context.blit(RenderPipelines.GUI_TEXTURED, rig.bottle(), -Math.round(rig.neckX()), -Math.round(rig.neckY()),
                 0, 0, rig.bottleWidth(), rig.bottleHeight(), rig.bottleWidth(), rig.bottleHeight());
             matrices.popMatrix();
         }
@@ -198,7 +198,7 @@ public final class PetEffects {
                 int radius = 1 + (int) ((2.7f - remaining[i]) * 2);
                 context.fill(x - radius, y - radius, x + radius, y + radius, (alpha << 24) | 0x999999);
             } else if (kind[i] == 1) context.fill(x, y, x + 2, y + 3, (alpha << 24) | 0x7aab78);
-            else context.drawTextWithShadow(MeteorClient.mc.textRenderer,
+            else context.drawString(MeteorClient.mc.font,
                 WORDS[kind[i] - 2], x, y, (alpha << 24) | 0xffefbb);
         }
     }

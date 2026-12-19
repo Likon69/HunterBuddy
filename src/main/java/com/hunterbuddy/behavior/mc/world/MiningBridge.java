@@ -5,6 +5,7 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.resource.LeaseState;
 import com.hunterbuddy.behavior.resource.Resource;
 import com.hunterbuddy.modules.HMine;
+import com.hunterbuddy.modules.HMine.MiningData;
 import com.hunterbuddy.modules.mine.BreakMath;
 import java.util.List;
 import java.util.Objects;
@@ -16,15 +17,15 @@ import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.FluidBlock;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.network.packet.s2c.play.BlockUpdateS2CPacket;
-import net.minecraft.network.packet.s2c.play.ChunkDeltaUpdateS2CPacket;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import com.hunterbuddy.behavior.hunter.journal.trace.HunterDiagnostics;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
@@ -54,14 +55,14 @@ public final class MiningBridge {
     public Predicate<BlockPos> breakRule() {
         return breakRule;
     }
-    public void trackTemporaryBlock(BlockPos pos) { temporaryBlocks.put(pos.toImmutable(), world.identity()); }
+    public void trackTemporaryBlock(BlockPos pos) { temporaryBlocks.put(pos.immutable(), world.identity()); }
     public void forgetTemporaryBlock(BlockPos pos) { temporaryBlocks.remove(pos); }
     private boolean outsideBreakRule(BlockPos pos) {
         return breakRule != null && !breakRule.test(pos) && !world.identity().equals(temporaryBlocks.get(pos));
     }
 
-    public void protectShelter(BlockPos center) { shelters.put(center.toImmutable(), world.identity()); }
-    public void allowExit(BlockPos pos) { exit = pos.toImmutable(); }
+    public void protectShelter(BlockPos center) { shelters.put(center.immutable(), world.identity()); }
+    public void allowExit(BlockPos pos) { exit = pos.immutable(); }
     public void releaseExit() { exit = null; }
     private boolean protectedPosition(BlockPos pos) {
         return protectedPosition(pos, true);
@@ -80,11 +81,11 @@ public final class MiningBridge {
         return false;
     }
 
-    public void trackTemporaryChest(BlockPos pos) { temporaryChests.put(pos.toImmutable(), world.identity()); }
+    public void trackTemporaryChest(BlockPos pos) { temporaryChests.put(pos.immutable(), world.identity()); }
     public void forgetTemporaryChest(BlockPos pos) { temporaryChests.remove(pos); }
 
     public void holdTool(BlockPos pos, int slot) {
-        toolPos = pos.toImmutable();
+        toolPos = pos.immutable();
         heldTool = slot;
     }
 
@@ -120,7 +121,7 @@ public final class MiningBridge {
         String refusal = refusal();
         if (refusal != null) return refusal;
         Setting<?> setting = mine().settings.get("leave-to-vanilla");
-        return setting != null && setting.get() instanceof List<?> blocks && blocks.contains(net.minecraft.block.Blocks.ENDER_CHEST)
+        return setting != null && setting.get() instanceof List<?> blocks && blocks.contains(net.minecraft.world.level.block.Blocks.ENDER_CHEST)
             ? null : "add minecraft:ender_chest to HMine leave-to-vanilla";
     }
 
@@ -178,7 +179,7 @@ public final class MiningBridge {
         if (blocks != null && blocks.get() instanceof List<?> list && list.contains(state.getBlock())) return true;
         Setting<?> oneShot = mine.settings.get("vanilla-one-shot");
         return oneShot != null && Boolean.TRUE.equals(oneShot.get())
-            && state.calcBlockBreakingDelta(world.client().player, world.client().world, pos) >= 1;
+            && state.getDestroyProgress(world.client().player, world.client().level, pos) >= 1;
     }
 
     public int bestTool(BlockPos pos) {
@@ -196,17 +197,17 @@ public final class MiningBridge {
     public void queue(TickContext ctx, BlockPos pos, Direction face) {
         requireLease(ctx);
         if (!active() || !canQueue(pos)) throw new IllegalStateException("HMine is unavailable or busy");
-        if (job == null || !job.pos.equals(pos) || !job.world.equals(world.identity())) job = new Job(pos.toImmutable(), world.identity());
+        if (job == null || !job.pos.equals(pos) || !job.world.equals(world.identity())) job = new Job(pos.immutable(), world.identity());
         mine().queueMiningData(mine().new MiningData(pos, face));
     }
 
     public boolean holdVanilla(TickContext ctx, BlockPos pos) {
         requireLease(ctx);
-        if (!(world.client().crosshairTarget instanceof BlockHitResult hit) || !hit.getBlockPos().equals(pos)) {
+        if (!(world.client().hitResult instanceof BlockHitResult hit) || !hit.getBlockPos().equals(pos)) {
             releaseClick();
             return false;
         }
-        if (job == null || !job.pos.equals(pos) || !job.world.equals(world.identity())) job = new Job(pos.toImmutable(), world.identity());
+        if (job == null || !job.pos.equals(pos) || !job.world.equals(world.identity())) job = new Job(pos.immutable(), world.identity());
         var inputs = baritone.inputs().orElseThrow();
         if (!clicking && inputs.isInputForcedDown(Input.CLICK_LEFT)) return false;
         clicking = true;
@@ -221,7 +222,7 @@ public final class MiningBridge {
 
     public void prepare(TickContext ctx, BlockPos pos) {
         requireLease(ctx);
-        job = new Job(pos.toImmutable(), world.identity());
+        job = new Job(pos.immutable(), world.identity());
     }
 
     public void releaseClick() {
@@ -257,34 +258,34 @@ public final class MiningBridge {
 
     @EventHandler
     private void onSend(PacketEvent.Send event) {
-        boolean protectedMiningAction = (event.packet instanceof PlayerActionC2SPacket protectedAction && world.available()
-            && (protectedAction.getAction() == PlayerActionC2SPacket.Action.START_DESTROY_BLOCK || protectedAction.getAction() == PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK)
+        boolean protectedMiningAction = (event.packet instanceof ServerboundPlayerActionPacket protectedAction && world.available()
+            && (protectedAction.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK || protectedAction.getAction() == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK)
             && (ownBaritone.getAsBoolean() || ownsMining()) && (protectedPosition(protectedAction.getPos(),
                 !ownBaritone.getAsBoolean()) || outsideBreakRule(protectedAction.getPos())));
         if (protectedMiningAction) { event.cancel(); return; }
-        if (event.packet instanceof PlayerActionC2SPacket action
-            && action.getAction() == PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK
+        if (event.packet instanceof ServerboundPlayerActionPacket action
+            && action.getAction() == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK
             && world.available() && world.identity().equals(temporaryChests.get(action.getPos()))
-            && !InventoryLayout.silkPickaxe(world.client().player.getInventory().getStack(com.hunterbuddy.util.ServerSlot.get().slot()))) {
+            && !InventoryLayout.silkPickaxe(world.client().player.getInventory().getItem(com.hunterbuddy.util.ServerSlot.get().slot()))) {
             event.cancel();
             return;
         }
-        if (!ownBaritone.getAsBoolean() && event.packet instanceof PlayerActionC2SPacket action
-            && action.getAction() == PlayerActionC2SPacket.Action.START_DESTROY_BLOCK
+        if (!ownBaritone.getAsBoolean() && event.packet instanceof ServerboundPlayerActionPacket action
+            && action.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK
             && (job == null || !job.pos.equals(action.getPos()))) noteForeign("packet", action.getPos());
     }
 
     @EventHandler
     private void onPacket(PacketEvent.Receive event) {
-        if (event.isCancelled() || world.client().getNetworkHandler() == null
-            || event.connection != world.client().getNetworkHandler().getConnection()) return;
-        if (event.packet instanceof BlockUpdateS2CPacket update) confirm(update.getPos(), update.getState());
-        else if (event.packet instanceof ChunkDeltaUpdateS2CPacket update) update.visitUpdates(this::confirm);
+        if (event.isCancelled() || world.client().getConnection() == null
+            || event.connection != world.client().getConnection().getConnection()) return;
+        if (event.packet instanceof ClientboundBlockUpdatePacket update) confirm(update.getPos(), update.getBlockState());
+        else if (event.packet instanceof ClientboundSectionBlocksUpdatePacket update) update.runUpdates(this::confirm);
     }
 
     private void confirm(BlockPos pos, BlockState state) {
         Job current = job;
-        if (current != null && current.pos.equals(pos) && (state.isAir() || state.getBlock() instanceof FluidBlock)) current.confirmed.set(true);
+        if (current != null && current.pos.equals(pos) && (state.isAir() || state.getBlock() instanceof LiquidBlock)) current.confirmed.set(true);
     }
 
     private static final class Job {

@@ -6,9 +6,8 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.settings.Settings;
 import meteordevelopment.meteorclient.settings.SoundEventListSetting;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.sound.SoundEvents;
-
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import java.util.List;
 
 public final class RangeSoundSettings {
@@ -37,7 +36,7 @@ public final class RangeSoundSettings {
         return new SoundEventListSetting.Builder()
             .name("sound")
             .description("Sound played with the alerts.")
-            .defaultValue(SoundEvents.ENTITY_PLAYER_LEVELUP)
+            .defaultValue(SoundEvents.PLAYER_LEVELUP)
             .visible(soundEnabled::get)
             .build();
     }

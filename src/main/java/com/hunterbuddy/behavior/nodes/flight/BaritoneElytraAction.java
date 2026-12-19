@@ -10,7 +10,7 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import com.hunterbuddy.behavior.resource.ElytraTakeoff;
 import com.hunterbuddy.behavior.resource.Outputs;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 abstract class BaritoneElytraAction extends RocketAction {
     private static final int TAKEOFF_FAIL_RADIUS = 16;
@@ -54,7 +54,7 @@ abstract class BaritoneElytraAction extends RocketAction {
             if (!bridge.elytraAvailable()) return fail(FailureCode.UNSUPPORTED, "Baritone elytra is supported only in the Nether and the Overworld");
             String refusal = outputs.elytra(ctx.owner(), pos, true, ElytraTakeoff.BARITONE);
             if (refusal != null) return fail(FailureCode.REFUSED, refusal);
-            lastCommanded = pos.toImmutable();
+            lastCommanded = pos.immutable();
             if (ctx.sensors().gliding() && outputs.ownElytra()) flew = true;
             if (flew && !nearStart(ctx) && !takeoffReported) {
                 takeoffReported = true;

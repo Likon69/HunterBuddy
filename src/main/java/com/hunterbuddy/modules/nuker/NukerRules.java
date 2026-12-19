@@ -1,8 +1,8 @@
 package com.hunterbuddy.modules.nuker;
 
-import net.minecraft.block.Block;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 
 public final class NukerRules {
     public enum Shape {

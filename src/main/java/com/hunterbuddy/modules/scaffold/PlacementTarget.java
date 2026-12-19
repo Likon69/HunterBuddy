@@ -1,6 +1,6 @@
 package com.hunterbuddy.modules.scaffold;
 
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.BlockHitResult;
 
 record PlacementTarget(BlockPos position, BlockHitResult hit) {}

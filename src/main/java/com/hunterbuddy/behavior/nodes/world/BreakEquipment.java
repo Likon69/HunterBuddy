@@ -11,7 +11,7 @@ import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.mc.inventory.TemporaryEquipment;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.resource.Outputs;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class BreakEquipment extends Decorator {
     private final TemporaryEquipment equipment;
@@ -31,7 +31,7 @@ public final class BreakEquipment extends Decorator {
         if (!equipment.tracked()) return fail(FailureCode.REFUSED, "break requires tracked temporary position");
         if (!world.loaded(equipment.pos())) return fail(FailureCode.UNREACHABLE, "temporary equipment chunk unavailable");
         if (!world.cleared(equipment.pos()) && (equipment.enderChest()
-            ? !world.state(equipment.pos()).isOf(net.minecraft.block.Blocks.ENDER_CHEST)
+            ? !world.state(equipment.pos()).is(net.minecraft.world.level.block.Blocks.ENDER_CHEST)
             : !equipment.signature().matchesBlock(world.state(equipment.pos())))) return fail(FailureCode.REFUSED, "tracked equipment block changed");
         if (!prepared) {
             if (world.cleared(equipment.pos())) return fail(FailureCode.REFUSED, "tracked equipment disappeared before break");

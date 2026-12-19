@@ -20,7 +20,7 @@ import com.hunterbuddy.behavior.nodes.flow.Guard;
 import com.hunterbuddy.behavior.nodes.flow.ReactiveSelector;
 import java.util.Objects;
 import java.util.function.Supplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterTrailCourse extends HunterNativeCourse {
     static final double BARITONE_LANDING_BLOCKS = 48;

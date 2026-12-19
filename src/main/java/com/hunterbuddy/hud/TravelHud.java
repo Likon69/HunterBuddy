@@ -23,8 +23,7 @@ import com.hunterbuddy.hud.text.HudText;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.world.World;
+import net.minecraft.util.Mth;
 import xaero.common.minimap.waypoints.Waypoint;
 import xaero.hud.minimap.BuiltInHudModules;
 import xaero.hud.minimap.module.MinimapSession;
@@ -221,7 +220,7 @@ public class TravelHud extends HudElement {
         double scale = textScale.get();
         double lineHeight = HudText.textHeight(renderer, shadow, scale);
 
-        boolean live = MeteorClient.mc.player != null && MeteorClient.mc.world != null;
+        boolean live = MeteorClient.mc.player != null && MeteorClient.mc.level != null;
 
         if (live) tickMotion();
 
@@ -253,7 +252,7 @@ public class TravelHud extends HudElement {
         // Distances are expressed in the current dimension, so a baseline measured in one is
         // meaningless in the other — through a portal the bar would read as nearly complete or
         // barely begun depending on the direction.
-        String worldKey = MeteorClient.mc.world.getRegistryKey().getValue().toString();
+        String worldKey = MeteorClient.mc.level.dimension().identifier().toString();
         if (!worldKey.equals(baselineWorld)) {
             baselines.clear();
             baselineAt.clear();
@@ -343,7 +342,7 @@ public class TravelHud extends HudElement {
 
     /** Zero with no player, so the editor preview can ask before there is one. */
     private static float playerYaw() {
-        return MeteorClient.mc.player == null ? 0.0f : MeteorClient.mc.player.getYaw();
+        return MeteorClient.mc.player == null ? 0.0f : MeteorClient.mc.player.getYRot();
     }
 
     /**
@@ -374,7 +373,7 @@ public class TravelHud extends HudElement {
                 // right, but only on average, and every irregularity in frame pacing leans on
                 // it. The velocity vector is already a per-tick displacement and needs nothing
                 // but the factor twenty.
-                var velocity = MeteorClient.mc.player.getVelocity();
+                var velocity = MeteorClient.mc.player.getDeltaMovement();
                 double instant = Math.sqrt(velocity.x * velocity.x + velocity.z * velocity.z) * 20.0;
 
                 // Exponentially weighted, with the weight derived from the elapsed time rather
@@ -645,7 +644,7 @@ public class TravelHud extends HudElement {
         if (short_) return HudGlowPanel.Severity.CRITICAL;
 
         if (showHeading.get()) {
-            double off = Math.abs(MathHelper.wrapDegrees(
+            double off = Math.abs(Mth.wrapDegrees(
                 Math.toDegrees(Math.atan2(dz, dx)) - 90.0 - playerYaw()));
             if (off > 5.0) return HudGlowPanel.Severity.WARN;
         }
@@ -712,7 +711,7 @@ public class TravelHud extends HudElement {
      * distance exceeds the baseline, which without this would drive the bar past its own ends.
      */
     private static double progressOf(double distance, double baseline) {
-        return MathHelper.clamp(1.0 - distance / baseline, 0.0, 1.0);
+        return Mth.clamp(1.0 - distance / baseline, 0.0, 1.0);
     }
 
     /**
@@ -787,7 +786,7 @@ public class TravelHud extends HudElement {
 
     /** Bearing to the target relative to where you are looking. */
     private String headingArrow(double dx, double dz) {
-        double relative = MathHelper.wrapDegrees(
+        double relative = Mth.wrapDegrees(
             Math.toDegrees(Math.atan2(dz, dx)) - 90.0 - playerYaw());
         int sector = (int) Math.round(relative / 45.0) & 7;
 
@@ -809,7 +808,7 @@ public class TravelHud extends HudElement {
     }
 
     private SettingColor headingColor(double dx, double dz) {
-        double relative = Math.abs(MathHelper.wrapDegrees(
+        double relative = Math.abs(Mth.wrapDegrees(
             Math.toDegrees(Math.atan2(dz, dx)) - 90.0 - playerYaw()));
         return relative <= 5.0 ? goodColor.get() : warnColor.get();
     }

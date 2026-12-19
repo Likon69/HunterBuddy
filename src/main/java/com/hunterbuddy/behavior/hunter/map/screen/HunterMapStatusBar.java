@@ -14,11 +14,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 
 final class HunterMapStatusBar {
     private static final int MARGIN = HunterMapLayout.MARGIN;
@@ -26,17 +26,17 @@ final class HunterMapStatusBar {
     private static final long REFRESH_NANOS = 200_000_000L;
     private List<String> cached = List.of();
     private String summary = "";
-    private List<Text> tooltip = List.of();
+    private List<Component> tooltip = List.of();
     private long refreshed;
     private HunterAtlas sampledAtlas;
     private boolean censored;
     private final Screen screen;
-    private final Supplier<TextRenderer> text;
+    private final Supplier<Font> text;
     private final String server;
     private final HunterMapBranchSelection selection;
     private final HunterMapFooterBar footer;
 
-    HunterMapStatusBar(Screen screen, Supplier<TextRenderer> text, String server, HunterMapBranchSelection selection, HunterMapFooterBar footer) {
+    HunterMapStatusBar(Screen screen, Supplier<Font> text, String server, HunterMapBranchSelection selection, HunterMapFooterBar footer) {
         this.footer = footer;
         this.screen = screen;
         this.text = text;
@@ -51,7 +51,7 @@ final class HunterMapStatusBar {
         censored = CoordinateCensor.active();
         cached = build(atlas);
         summary = String.join(" | ", cached);
-        tooltip = cached.stream().map(line -> (Text) Text.literal(line)).toList();
+        tooltip = cached.stream().map(line -> (Component) Component.literal(line)).toList();
         refreshed = now;
     }
 
@@ -67,16 +67,16 @@ final class HunterMapStatusBar {
 
     private int top() { return screen.height - HunterMapFooterBar.HEIGHT; }
 
-    void draw(DrawContext context, HunterMapMouse pointer, int dockWidth) {
+    void draw(GuiGraphics context, HunterMapMouse pointer, int dockWidth) {
         footer.draw(context, text.get(), screen.width, screen.height, HunterJournal.get().tally().report(),
             sampledAtlas == null ? HunterAtlasPlan.NONE : sampledAtlas.plan(), HunterLavaFlowSwitch.label() + " | " + HunterSeenPortalSwitch.label() + " | " + HunterTrailKindSwitch.label(), pointer, dockWidth);
     }
 
-    boolean click(Click click) { return footer.click(click, screen.height); }
+    boolean click(MouseButtonEvent click) { return footer.click(click, screen.height); }
 
     HunterScreenBox dock(int height) { return footer.dock(screen.height, height); }
 
-    void tooltip(DrawContext context, HunterMapMouse pointer) {
+    void tooltip(GuiGraphics context, HunterMapMouse pointer) {
         if (pointer.y() >= top() && pointer.y() < screen.height) HunterMapTooltip.show(text.get(), tooltip, pointer.x(), pointer.y());
     }
 }

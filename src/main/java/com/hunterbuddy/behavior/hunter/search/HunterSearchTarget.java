@@ -2,7 +2,7 @@ package com.hunterbuddy.behavior.hunter.search;
 
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public record HunterSearchTarget(Kind kind, HunterDimension dimension, int chunkX, int chunkZ, String id, List<String> members) {
     static final int MAX_MEMBERS = 64;

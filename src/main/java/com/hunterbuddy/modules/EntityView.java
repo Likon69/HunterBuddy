@@ -33,20 +33,20 @@ import meteordevelopment.meteorclient.utils.render.RenderUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
 
 /**
@@ -466,7 +466,7 @@ public class EntityView extends Module {
     private final List<LivingEntity> tagged = new ArrayList<>();
     private final List<ItemEntity> droppedItems = new ArrayList<>();
     private final List<BlockPos> portalBlocks = new ArrayList<>();
-    private final List<Box> portalFrames = new ArrayList<>();
+    private final List<AABB> portalFrames = new ArrayList<>();
     private final List<LivingEntity> previouslyTagged = new ArrayList<>();
     /** Of those, the ones that still qualify. The rest are on their way out. */
     private final IntOpenHashSet activeIds = new IntOpenHashSet();
@@ -509,7 +509,7 @@ public class EntityView extends Module {
 
     /** Visual scale for a living entity, or 1.0 when nothing applies. */
     public float getScaleFor(LivingEntity entity) {
-        if (entity instanceof PlayerEntity) {
+        if (entity instanceof Player) {
             if (entity == mc.player) return playerScale.get().floatValue();
             return scaleOtherPlayers.get() ? otherPlayerScale.get().floatValue() : 1.0f;
         }
@@ -525,7 +525,7 @@ public class EntityView extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        if (mc.world == null || mc.player == null || mc.gameRenderer == null) {
+        if (mc.level == null || mc.player == null || mc.gameRenderer == null) {
             tagged.clear();
             activeIds.clear();
             occludedIds.clear();
@@ -540,7 +540,7 @@ public class EntityView extends Module {
             return;
         }
 
-        Vec3d camera = mc.gameRenderer.getCamera().getCameraPos();
+        Vec3 camera = mc.gameRenderer.getMainCamera().position();
 
         // In front of the gate below, not behind it: naming what is on the floor
         // and outlining portals have nothing to do with wanting gear tags, and
@@ -566,19 +566,19 @@ public class EntityView extends Module {
 
         double maxDistSq = range.get() * range.get();
 
-        for (Entity entity : mc.world.getEntities()) {
+        for (Entity entity : mc.level.entitiesForRendering()) {
             if (!(entity instanceof LivingEntity living)) continue;
             if (!living.isAlive()) continue;
             if (!tagEntities.get().contains(living.getType())) continue;
             if (ignoreSelf.get() && living == mc.player) continue;
-            if (living.squaredDistanceTo(camera) > maxDistSq) continue;
+            if (living.distanceToSqr(camera) > maxDistSq) continue;
             if (!hasAnythingToShow(living)) continue;
 
             tagged.add(living);
         }
 
         // Nearest first, so trimming to the cap keeps the closest entities.
-        tagged.sort(Comparator.comparingDouble(e -> e.squaredDistanceTo(camera)));
+        tagged.sort(Comparator.comparingDouble(e -> e.distanceToSqr(camera)));
         if (tagged.size() > maxCount.get()) tagged.subList(maxCount.get(), tagged.size()).clear();
 
         for (LivingEntity entity : tagged) activeIds.add(entity.getId());
@@ -623,24 +623,24 @@ public class EntityView extends Module {
      * behind a block, which on uneven Nether terrain is most of the time. Three
      * samples down the body, bailing out on the first one that gets through.
      */
-    private boolean isOccluded(Vec3d camera, LivingEntity entity) {
-        if (!blocked(camera, entity.getEyePos())) return false;
+    private boolean isOccluded(Vec3 camera, LivingEntity entity) {
+        if (!blocked(camera, entity.getEyePosition())) return false;
         if (!blocked(camera, entity.getBoundingBox().getCenter())) return false;
-        return blocked(camera, entity.getEntityPos().add(0.0, 0.1, 0.0));
+        return blocked(camera, entity.position().add(0.0, 0.1, 0.0));
     }
 
-    private boolean blocked(Vec3d from, Vec3d to) {
-        RaycastContext ctx = new RaycastContext(
-            from, to, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, mc.player);
-        return mc.world.raycast(ctx).getType() == HitResult.Type.BLOCK;
+    private boolean blocked(Vec3 from, Vec3 to) {
+        ClipContext ctx = new ClipContext(
+            from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player);
+        return mc.level.clip(ctx).getType() == HitResult.Type.BLOCK;
     }
 
     private boolean hasAnythingToShow(LivingEntity entity) {
-        if (showMainHand.get() && !entity.getMainHandStack().isEmpty()) return true;
-        if (showOffhand.get() && !entity.getOffHandStack().isEmpty()) return true;
+        if (showMainHand.get() && !entity.getMainHandItem().isEmpty()) return true;
+        if (showOffhand.get() && !entity.getOffhandItem().isEmpty()) return true;
         if (showArmor.get()) {
             for (EquipmentSlot slot : ARMOR_SLOTS) {
-                if (!entity.getEquippedStack(slot).isEmpty()) return true;
+                if (!entity.getItemBySlot(slot).isEmpty()) return true;
             }
         }
         return false;
@@ -650,7 +650,7 @@ public class EntityView extends Module {
 
     @EventHandler
     private void onRender2D(Render2DEvent event) {
-        if (mc.world == null || mc.gameRenderer == null) {
+        if (mc.level == null || mc.gameRenderer == null) {
             appearProgress.clear();
             return;
         }
@@ -667,7 +667,7 @@ public class EntityView extends Module {
         }
 
         float step = advanceAppearClock();
-        Vec3d camera = mc.gameRenderer.getCamera().getCameraPos();
+        Vec3 camera = mc.gameRenderer.getMainCamera().position();
 
         layoutCount = 0;
 
@@ -717,17 +717,17 @@ public class EntityView extends Module {
      * Measures one tag and projects it to screen. Nothing is drawn yet: the
      * declutter pass needs every tag's bounds before any of them is committed.
      */
-    private void collectPortals(Vec3d camera) {
+    private void collectPortals(Vec3 camera) {
         portalBlocks.clear();
         if (!portals.get()) return;
 
         double range = portalRange.get();
         double maxDistSq = range * range;
         int chunkRadius = (int) Math.ceil(range / 16.0);
-        ChunkPos centre = new ChunkPos(BlockPos.ofFloored(camera));
+        ChunkPos centre = new ChunkPos(BlockPos.containing(camera));
 
         PortalBlocks.forEach(centre.x, centre.z, chunkRadius, pos -> {
-            if (pos.getSquaredDistance(camera) <= maxDistSq) portalBlocks.add(pos);
+            if (pos.distToCenterSqr(camera) <= maxDistSq) portalBlocks.add(pos);
         });
 
         groupPortals();
@@ -740,16 +740,16 @@ public class EntityView extends Module {
         // One box for the whole portal rather than one per block. Per block, the
         // faces between two neighbours are drawn twice -- their fill stacks and
         // their edges turn the frame into a grid instead of an outline.
-        for (Box frame : portalFrames) {
+        for (AABB frame : portalFrames) {
             event.renderer.box(frame, portalSideColor.get(), portalLineColor.get(), ShapeMode.Both, 0);
         }
 
         if (!portalTracer.get()) return;
 
-        Vec3d origin = new Vec3d(RenderUtils.center.x, RenderUtils.center.y, RenderUtils.center.z);
+        Vec3 origin = new Vec3(RenderUtils.center.x, RenderUtils.center.y, RenderUtils.center.z);
 
-        for (Box frame : portalFrames) {
-            Vec3d target = frame.getCenter();
+        for (AABB frame : portalFrames) {
+            Vec3 target = frame.getCenter();
             event.renderer.line(origin.x, origin.y, origin.z, target.x, target.y, target.z, portalTracerColor.get());
         }
     }
@@ -788,12 +788,12 @@ public class EntityView extends Module {
                 maxZ = Math.max(maxZ, at.getZ());
 
                 for (Direction side : Direction.values()) {
-                    BlockPos next = at.offset(side);
+                    BlockPos next = at.relative(side);
                     if (remaining.remove(next)) queue.add(next);
                 }
             }
 
-            portalFrames.add(new Box(minX, minY, minZ, maxX + 1.0, maxY + 1.0, maxZ + 1.0));
+            portalFrames.add(new AABB(minX, minY, minZ, maxX + 1.0, maxY + 1.0, maxZ + 1.0));
         }
     }
 
@@ -804,21 +804,21 @@ public class EntityView extends Module {
      * stash floor holds hundreds of stacks and walking the entity list at frame
      * rate to find them costs more than drawing them.
      */
-    private void collectItems(Vec3d camera) {
+    private void collectItems(Vec3 camera) {
         droppedItems.clear();
         if (!itemNames.get()) return;
 
         double maxDistSq = itemRange.get() * itemRange.get();
 
-        for (Entity entity : mc.world.getEntities()) {
+        for (Entity entity : mc.level.entitiesForRendering()) {
             if (!(entity instanceof ItemEntity item)) continue;
-            if (!item.isAlive() || item.getStack().isEmpty()) continue;
-            if (item.squaredDistanceTo(camera) > maxDistSq) continue;
+            if (!item.isAlive() || item.getItem().isEmpty()) continue;
+            if (item.distanceToSqr(camera) > maxDistSq) continue;
 
             droppedItems.add(item);
         }
 
-        droppedItems.sort(Comparator.comparingDouble(e -> e.squaredDistanceTo(camera)));
+        droppedItems.sort(Comparator.comparingDouble(e -> e.distanceToSqr(camera)));
 
         if (droppedItems.size() > itemMaxCount.get()) {
             droppedItems.subList(itemMaxCount.get(), droppedItems.size()).clear();
@@ -840,10 +840,10 @@ public class EntityView extends Module {
 
         for (int i = droppedItems.size() - 1; i >= 0; i--) {
             ItemEntity item = droppedItems.get(i);
-            ItemStack stack = item.getStack();
+            ItemStack stack = item.getItem();
             if (stack.isEmpty()) continue;
 
-            String label = stack.getName().getString();
+            String label = stack.getHoverName().getString();
             if (itemCounts.get() && stack.getCount() > 1) label = label + " x" + stack.getCount();
 
             Utils.set(pos, item, tickDelta);
@@ -873,7 +873,7 @@ public class EntityView extends Module {
         }
     }
 
-    private void project(LivingEntity entity, Vec3d camera, float tickDelta, boolean shadow, float step) {
+    private void project(LivingEntity entity, Vec3 camera, float tickDelta, boolean shadow, float step) {
         int id = entity.getId();
 
         // Growing while it qualifies, shrinking once it stops.
@@ -886,7 +886,7 @@ public class EntityView extends Module {
         layout.collect(entity);
         if (layout.slots == 0) return;
 
-        double distance = Math.sqrt(entity.squaredDistanceTo(camera));
+        double distance = Math.sqrt(entity.distanceToSqr(camera));
 
         // Dead band around the cutoff. On a bare threshold, walking at exactly the
         // limit makes every label flicker on and off frame by frame.
@@ -900,7 +900,7 @@ public class EntityView extends Module {
         layout.measure(this);
 
         Utils.set(pos, entity, tickDelta);
-        pos.add(0.0, entity.getHeight() * getScaleFor(entity) + tagHeight.get(), 0.0);
+        pos.add(0.0, entity.getBbHeight() * getScaleFor(entity) + tagHeight.get(), 0.0);
 
         // Both the appear animation and the extra distance falloff ride on the
         // scale rather than on alpha, because item icons cannot be alpha-blended.
@@ -1056,11 +1056,11 @@ public class EntityView extends Module {
     }
 
     private void drawDurability(TextRenderer text, ItemStack stack, double x, double y, float alpha, boolean shadow) {
-        if (durability.get() == Durability.None || !stack.isDamageable()) return;
+        if (durability.get() == Durability.None || !stack.isDamageableItem()) return;
 
         int max = stack.getMaxDamage();
         if (max <= 0) return;
-        int left = max - stack.getDamage();
+        int left = max - stack.getDamageValue();
 
         String label = switch (durability.get()) {
             case Percentage -> String.format("%.0f%%", (left * 100f) / (float) max);
@@ -1068,7 +1068,7 @@ public class EntityView extends Module {
             default -> "";
         };
 
-        Color base = new Color(stack.getItemBarColor()).a(255);
+        Color base = new Color(stack.getBarColor()).a(255);
         text.begin(0.75 * iconScale.get(), false, true);
         text.render(label, x, y, fade(base, alpha), shadow);
         text.end();
@@ -1119,11 +1119,11 @@ public class EntityView extends Module {
         void collect(LivingEntity entity) {
             row.clear();
 
-            if (showMainHand.get()) add(entity.getMainHandStack());
+            if (showMainHand.get()) add(entity.getMainHandItem());
             if (showArmor.get()) {
-                for (EquipmentSlot slot : ARMOR_SLOTS) add(entity.getEquippedStack(slot));
+                for (EquipmentSlot slot : ARMOR_SLOTS) add(entity.getItemBySlot(slot));
             }
-            if (showOffhand.get()) add(entity.getOffHandStack());
+            if (showOffhand.get()) add(entity.getOffhandItem());
 
             // A run of placeholders at either end would just pad the row with dead space.
             if (keepEmptySlots.get()) {

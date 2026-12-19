@@ -26,10 +26,10 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
 import java.util.function.Predicate;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 import com.hunterbuddy.behavior.nodes.navigation.BaritoneGoTo;
 import com.hunterbuddy.behavior.nodes.lifecycle.TaskScope;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
@@ -100,15 +100,15 @@ public final class PickupItem extends Action {
             journal.milestone(ctx, label + " picked-up at=" + origin.toShortString());
             return Success.INSTANCE;
         }
-        ItemEntity found = world.client().world.getEntitiesByClass(ItemEntity.class,
-            new Box(origin).expand(8), entity -> entity.isAlive() && filter.test(entity.getStack())
-                && allowed.test(entity.getBlockPos())).stream()
-            .min(Comparator.comparingDouble(entity -> entity.squaredDistanceTo(world.client().player))).orElse(null);
+        ItemEntity found = world.client().level.getEntitiesOfClass(ItemEntity.class,
+            new AABB(origin).inflate(8), entity -> entity.isAlive() && filter.test(entity.getItem())
+                && allowed.test(entity.blockPosition())).stream()
+            .min(Comparator.comparingDouble(entity -> entity.distanceToSqr(world.client().player))).orElse(null);
         if (found == null) {
             return ++ticks >= 100 ? fail(FailureCode.MISSING_ITEM, "expected drop not found at " + origin.toShortString())
                 : new Running("waiting for expected drop or inventory receipt");
         }
-        BlockPos next = pickupPoint.apply(found.getBlockPos());
+        BlockPos next = pickupPoint.apply(found.blockPosition());
         if (next == null) return fail(FailureCode.UNREACHABLE, "no safe position near expected drop");
         if (!next.equals(target)) {
             travel.halt(ctx, ExitReason.PREEMPTED);

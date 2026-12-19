@@ -14,10 +14,10 @@ import com.hunterbuddy.behavior.nodes.flight.BaritoneElytraTo;
 import com.hunterbuddy.behavior.resource.ConsumablePolicy;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import net.minecraft.item.Items;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.item.Items;
 
 public class HunterNativeCourse {
     private static final Key<String> FAILURE = new Key<>("hunter-native-failure", String.class, Scope.OWNER, false);
@@ -107,27 +107,27 @@ public class HunterNativeCourse {
     }
     boolean pillarAvailable() {
         BlockPos feet = plan.world().feet();
-        if (!HunterRegearBox.floorFilled(plan.world(), feet.down())
-            || !plan.world().state(feet.down()).getFluidState().isEmpty()) return false;
+        if (!HunterRegearBox.floorFilled(plan.world(), feet.below())
+            || !plan.world().state(feet.below()).getFluidState().isEmpty()) return false;
         for (int above = 2; above <= TAKEOFF_PILLAR_BLOCKS + 1; above++) {
-            if (!plan.world().loaded(feet.up(above)) || !plan.world().cleared(feet.up(above))
-                || !plan.world().state(feet.up(above)).getFluidState().isEmpty()) return false;
+            if (!plan.world().loaded(feet.above(above)) || !plan.world().cleared(feet.above(above))
+                || !plan.world().state(feet.above(above)).getFluidState().isEmpty()) return false;
         }
         return pillarColumnDry();
     }
     private boolean pillarColumnDry() {
         if (takeoffState.takeoffPlatform() == null) return false;
         for (int above = 1; above <= TAKEOFF_PILLAR_BLOCKS; above++) {
-            BlockPos cell = takeoffState.takeoffPlatform().up(above);
+            BlockPos cell = takeoffState.takeoffPlatform().above(above);
             if (!pillarCellDry(cell)) return false;
-            for (Direction direction : Direction.Type.HORIZONTAL) {
-                if (!pillarCellDry(cell.offset(direction))) return false;
+            for (Direction direction : Direction.Plane.HORIZONTAL) {
+                if (!pillarCellDry(cell.relative(direction))) return false;
             }
         }
         return true;
     }
     private boolean pillarCellDry(BlockPos cell) {
-        return plan.world().inBounds(cell) && plan.world().loaded(cell) && !plan.world().state(cell).getFluidState().isIn(FluidTags.LAVA);
+        return plan.world().inBounds(cell) && plan.world().loaded(cell) && !plan.world().state(cell).getFluidState().is(FluidTags.LAVA);
     }
     boolean failed() { return flightState.failureCode() != null; }
     boolean settingsInvalid() { return settings.decimal("native-advance-distance") >= settings.decimal("native-path-distance"); }

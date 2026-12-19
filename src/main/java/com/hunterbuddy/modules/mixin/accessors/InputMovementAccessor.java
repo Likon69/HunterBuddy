@@ -1,15 +1,15 @@
 package com.hunterbuddy.modules.mixin.accessors;
 
-import net.minecraft.client.input.Input;
-import net.minecraft.util.math.Vec2f;
+import net.minecraft.client.player.ClientInput;
+import net.minecraft.world.phys.Vec2;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-@Mixin(Input.class)
+@Mixin(ClientInput.class)
 public interface InputMovementAccessor {
-   @Accessor("movementVector")
-   void hunterBuddy$setMovementVector(Vec2f vector);
+   @Accessor("moveVector")
+   void hunterBuddy$setMovementVector(Vec2 vector);
 
-   @Accessor("movementVector")
-   Vec2f hunterBuddy$getMovementVector();
+   @Accessor("moveVector")
+   Vec2 hunterBuddy$getMovementVector();
 }

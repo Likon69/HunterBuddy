@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hunter.flight.travel;
 
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public interface HunterPlayerView {
     boolean present();

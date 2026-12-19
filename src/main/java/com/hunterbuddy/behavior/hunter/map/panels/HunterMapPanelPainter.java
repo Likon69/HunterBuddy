@@ -6,8 +6,8 @@ import com.hunterbuddy.behavior.hunter.map.theme.HunterMapIcons;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapRound;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
 
 final class HunterMapPanelPainter {
     static final int PADDING = 8;
@@ -22,27 +22,27 @@ final class HunterMapPanelPainter {
     private static final int STRIPE_WIDTH = 3;
     private static final int SEPARATOR_COLOR = 0xff303e51;
 
-    record Canvas(DrawContext context, TextRenderer text, int mouseX, int mouseY) {}
+    record Canvas(GuiGraphics context, Font text, int mouseX, int mouseY) {}
 
-    static int height(HunterMapPanelRow row, TextRenderer text, int width) { return layout(row, text, width).height(); }
+    static int height(HunterMapPanelRow row, Font text, int width) { return layout(row, text, width).height(); }
 
-    private static HunterPanelRowLayout.Layout layout(HunterMapPanelRow row, TextRenderer text, int width) {
+    private static HunterPanelRowLayout.Layout layout(HunterMapPanelRow row, Font text, int width) {
         return HunterPanelRowLayout.of(row, width, HunterMapFont.height(text), measure(text), CoordinateCensor::apply);
     }
 
-    static java.util.List<HunterMapPanelCard.Row> children(HunterMapPanelRow.Controls controls, HunterMapPanelCard.Bounds bounds, TextRenderer text) {
+    static java.util.List<HunterMapPanelCard.Row> children(HunterMapPanelRow.Controls controls, HunterMapPanelCard.Bounds bounds, Font text) {
         return HunterMapPanelInline.place(controls, bounds, layout(controls, text, bounds.width()));
     }
 
-    private static HunterPanelRowLayout.Measure styled(TextRenderer text, net.minecraft.text.Style style) {
+    private static HunterPanelRowLayout.Measure styled(Font text, net.minecraft.network.chat.Style style) {
         return new HunterPanelRowLayout.Measure() {
-            @Override public double width(String string, double relative) { return HunterMapFont.width(text, net.minecraft.text.Text.literal(string).setStyle(style)); }
+            @Override public double width(String string, double relative) { return HunterMapFont.width(text, net.minecraft.network.chat.Component.literal(string).setStyle(style)); }
 
             @Override public double effective(double relative) { return HunterMapFont.effective(relative); }
         };
     }
 
-    static HunterPanelRowLayout.Measure measure(TextRenderer text) {
+    static HunterPanelRowLayout.Measure measure(Font text) {
         return new HunterPanelRowLayout.Measure() {
             @Override public double width(String string, double relative) { return HunterMapFont.width(text, string) * (relative == 1 ? 1 : HunterMapFont.effective(relative)); }
 
@@ -83,10 +83,10 @@ final class HunterMapPanelPainter {
             case ROW -> HunterMapTheme.TEXT;
             case CAPTION -> HEADER_CAPTION;
         };
-        net.minecraft.text.Text title = net.minecraft.text.Text.literal(CoordinateCensor.apply(panel.title()));
-        if (panel.look() == HunterMapSidePanel.Look.HEADLINE) title = title.copy().formatted(net.minecraft.util.Formatting.BOLD);
+        net.minecraft.network.chat.Component title = net.minecraft.network.chat.Component.literal(CoordinateCensor.apply(panel.title()));
+        if (panel.look() == HunterMapSidePanel.Look.HEADLINE) title = title.copy().withStyle(net.minecraft.ChatFormatting.BOLD);
         int reserved = panel.look() == HunterMapSidePanel.Look.HEADLINE ? (panel.closable() ? CLOSE_ZONE : 0) : HunterMapIcons.SIZE + (panel.addable() ? ADD_ZONE : 0);
-        HunterMapFont.draw(canvas.context(), canvas.text(), net.minecraft.text.Text.literal(HunterPanelRowLayout.ellipsize(title.getString(), Math.max(0, bounds.width() - INSET - PADDING - reserved), 1, styled(canvas.text(), title.getStyle()))).setStyle(title.getStyle()),
+        HunterMapFont.draw(canvas.context(), canvas.text(), net.minecraft.network.chat.Component.literal(HunterPanelRowLayout.ellipsize(title.getString(), Math.max(0, bounds.width() - INSET - PADDING - reserved), 1, styled(canvas.text(), title.getStyle()))).setStyle(title.getStyle()),
             bounds.x() + INSET, middle - HunterMapFont.height(canvas.text()) / 2 + 1, color);
         if (panel.look() == HunterMapSidePanel.Look.HEADLINE) {
             if (panel.closable()) HunterMapFont.draw(canvas.context(), canvas.text(), "\u00d7", right - HunterMapFont.width(canvas.text(), "\u00d7"), middle - HunterMapFont.height(canvas.text()) / 2 + 1, HunterMapTheme.CLOSE);
@@ -139,7 +139,7 @@ final class HunterMapPanelPainter {
         };
     }
 
-    private static void drawProgress(DrawContext context, HunterMapPanelCard.Row row) {
+    private static void drawProgress(GuiGraphics context, HunterMapPanelCard.Row row) {
         var bounds = row.bounds();
         int x = bounds.x(), right = bounds.x() + bounds.width();
         int y = bounds.y() + bounds.height() - PROGRESS_BAR - PROGRESS_GAP;

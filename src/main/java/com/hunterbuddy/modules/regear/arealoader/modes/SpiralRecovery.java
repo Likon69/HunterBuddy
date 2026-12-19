@@ -7,7 +7,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.function.Consumer;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class SpiralRecovery {
     private static final double ACCEPT_FRACTION = 0.5;

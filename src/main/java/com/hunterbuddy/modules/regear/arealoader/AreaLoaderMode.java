@@ -7,17 +7,17 @@ import com.hunterbuddy.modules.regear.util.Utils;
 import java.io.File;
 import java.util.List;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.GameOptions;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 public abstract class AreaLoaderMode {
     protected static final Gson GSON = AreaSaveFiles.GSON;
 
     protected final AreaLoader searchArea;
-    protected final MinecraftClient mc;
+    protected final Minecraft mc;
     protected long paused;
     protected CurrentDimension currentDimension = CurrentDimension.UNKNOWN;
     protected boolean isInNether;
@@ -33,7 +33,7 @@ public abstract class AreaLoaderMode {
     public AreaLoaderMode(AreaLoaderModes type) {
         this.type = type;
         this.searchArea = Modules.get().get(AreaLoader.class);
-        this.mc = MinecraftClient.getInstance();
+        this.mc = Minecraft.getInstance();
         this.debug = new AreaDebug(searchArea);
         this.goalMarker = new AreaGoalMarker(searchArea);
         this.baritoneGoals = new AreaBaritoneGoals(searchArea, debug);
@@ -132,25 +132,25 @@ public abstract class AreaLoaderMode {
     }
 
     protected boolean isNether() {
-        return mc.world != null && mc.world.getRegistryKey() == World.NETHER;
+        return mc.level != null && mc.level.dimension() == Level.NETHER;
     }
 
     protected boolean isEnd() {
-        return mc.world != null && mc.world.getRegistryKey() == World.END;
+        return mc.level != null && mc.level.dimension() == Level.END;
     }
 
     protected boolean isSurvival() {
-        return mc.interactionManager != null && mc.interactionManager.getCurrentGameMode().isSurvivalLike();
+        return mc.gameMode != null && mc.gameMode.getPlayerMode().isSurvival();
     }
 
     protected CurrentDimension getDimension() {
-        if (mc.world == null) return CurrentDimension.UNKNOWN;
+        if (mc.level == null) return CurrentDimension.UNKNOWN;
         if (isNether()) return CurrentDimension.NETHER;
         return isEnd() ? CurrentDimension.END : CurrentDimension.OVERWORLD;
     }
 
     protected void checkDimensionChange() {
-        if (mc.world == null || mc.player == null || mc.world.getRegistryKey().getValue() == null) return;
+        if (mc.level == null || mc.player == null || mc.level.dimension().identifier() == null) return;
         if (!flightModesInitialized) {
             initializeFlightModes();
             return;
@@ -165,7 +165,7 @@ public abstract class AreaLoaderMode {
     }
 
     protected void initializeFlightModes() {
-        if (mc.world == null || mc.player == null) {
+        if (mc.level == null || mc.player == null) {
             debugInfo("World is not ready, flight modes are not initialized");
             return;
         }
@@ -203,45 +203,45 @@ public abstract class AreaLoaderMode {
     }
 
     protected void stopForTurn() {
-        if (mc.player == null || mc.player.isGliding()) return;
-        mc.player.setVelocity(Vec3d.ZERO);
+        if (mc.player == null || mc.player.isFallFlying()) return;
+        mc.player.setDeltaMovement(Vec3.ZERO);
     }
 
     protected void steerYaw(float yaw) {
         if (mc.player == null) return;
-        mc.player.setYaw(yaw);
+        mc.player.setYRot(yaw);
         if (flightModes.drivesPitch()) return;
-        RotationUtils.getInstance().sustainRotation(yaw, mc.player.getPitch());
+        RotationUtils.getInstance().sustainRotation(yaw, mc.player.getXRot());
     }
 
-    protected void steerYawTowards(Vec3d target) {
+    protected void steerYawTowards(Vec3 target) {
         steerYaw(RotationUtils.getYaw(target));
     }
 
     protected void holdForward() {
-        Utils.setPressed(mc.options.forwardKey, true);
+        Utils.setPressed(mc.options.keyUp, true);
     }
 
     protected void releaseForward() {
-        Utils.setPressed(mc.options.forwardKey, false);
+        Utils.setPressed(mc.options.keyUp, false);
     }
 
     protected boolean flyTowards(BlockPos spot, double arrivalDistance) {
         updateGoalWaypoint(spot);
         if (AreaMath.horizontalDistance(spot, mc.player.getX(), mc.player.getZ()) < arrivalDistance) return true;
-        steerYawTowards(Vec3d.ofCenter(spot));
+        steerYawTowards(Vec3.atCenterOf(spot));
         holdForward();
         return false;
     }
 
     protected void releaseSteering() {
-        GameOptions options = mc.options;
-        Utils.setPressed(options.forwardKey, false);
-        Utils.setPressed(options.backKey, false);
-        Utils.setPressed(options.leftKey, false);
-        Utils.setPressed(options.rightKey, false);
-        Utils.setPressed(options.jumpKey, false);
-        Utils.setPressed(options.sneakKey, false);
+        Options options = mc.options;
+        Utils.setPressed(options.keyUp, false);
+        Utils.setPressed(options.keyDown, false);
+        Utils.setPressed(options.keyLeft, false);
+        Utils.setPressed(options.keyRight, false);
+        Utils.setPressed(options.keyJump, false);
+        Utils.setPressed(options.keyShift, false);
         RotationUtils.getInstance().clearRotations();
     }
 

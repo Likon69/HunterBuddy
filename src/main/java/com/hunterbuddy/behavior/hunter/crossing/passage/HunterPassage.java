@@ -18,10 +18,10 @@ public final class HunterPassage {
 
     public boolean expect(HunterDimension target) {
         if (expected != null) return false;
-        if (!world.available() || world.client().getNetworkHandler() == null) return false;
+        if (!world.available() || world.client().getConnection() == null) return false;
         if (HunterDimension.from(world.identity().dimensionKey()) != target.opposite()) return false;
         expected = target == HunterDimension.NETHER ? "minecraft:the_nether" : "minecraft:overworld";
-        connection = System.identityHashCode(world.client().getNetworkHandler().getConnection());
+        connection = System.identityHashCode(world.client().getConnection().getConnection());
         arrived = false;
         return true;
     }
@@ -35,9 +35,9 @@ public final class HunterPassage {
 
     public WorldIdentity follow(WorldIdentity previous, boolean entering) {
         if (expected == null || !entering && !armed()) return previous;
-        if (!world.available() || world.client().getNetworkHandler() == null) return previous;
+        if (!world.available() || world.client().getConnection() == null) return previous;
         WorldIdentity current = world.identity();
-        if (!current.dimensionKey().equals(expected) || connection != System.identityHashCode(world.client().getNetworkHandler().getConnection())) return previous;
+        if (!current.dimensionKey().equals(expected) || connection != System.identityHashCode(world.client().getConnection().getConnection())) return previous;
         expected = null;
         arrived = true;
         return current;

@@ -4,7 +4,7 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
 import java.nio.ByteBuffer;
-import net.minecraft.client.gl.DynamicUniformStorage;
+import net.minecraft.client.renderer.DynamicUniformStorage;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
@@ -25,16 +25,16 @@ public final class SkyboxUniforms {
     private SkyboxUniforms() {}
 
     public static void flipFrame() {
-        SKY.clear();
+        SKY.endFrame();
     }
 
     public static GpuBufferSlice sky(SkyData data) {
-        return SKY.write(data);
+        return SKY.writeUniform(data);
     }
 
     public record SkyData(Matrix4f inverseViewProjection, Vector4f params,
                           Vector4f color0, Vector4f color1, Vector4f color2,
-                          Vector4f misc, Vector4f fog) implements DynamicUniformStorage.Uploadable {
+                          Vector4f misc, Vector4f fog) implements DynamicUniformStorage.DynamicUniform {
         @Override
         public void write(ByteBuffer buffer) {
             Std140Builder.intoBuffer(buffer)

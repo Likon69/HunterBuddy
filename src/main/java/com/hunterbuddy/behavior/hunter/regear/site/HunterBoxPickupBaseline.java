@@ -7,7 +7,7 @@ import com.hunterbuddy.behavior.core.result.OperationFailure;
 import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
-import net.minecraft.item.Items;
+import net.minecraft.world.item.Items;
 
 public final class HunterBoxPickupBaseline extends Action {
     private final HunterRoute route;

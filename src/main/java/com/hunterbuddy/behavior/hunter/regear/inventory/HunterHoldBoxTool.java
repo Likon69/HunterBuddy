@@ -8,7 +8,7 @@ import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.regear.session.HunterRegear;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterHoldBoxTool extends Action {
     private final HunterRoute route;
@@ -17,7 +17,7 @@ public final class HunterHoldBoxTool extends Action {
     public HunterHoldBoxTool(HunterRoute route, BlockPos pos) {
         super("hold-box-tool");
         this.route = route;
-        this.pos = pos.toImmutable();
+        this.pos = pos.immutable();
     }
 
     @Override

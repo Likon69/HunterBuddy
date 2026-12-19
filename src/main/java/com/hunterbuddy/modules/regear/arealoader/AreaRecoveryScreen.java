@@ -72,7 +72,7 @@ public class AreaRecoveryScreen extends WindowScreen {
             new ButtonSpec("Snap to path", () -> current().snapToPath()));
         addButtonRow(actions, new ButtonSpec("Go to next corner", () -> current().goToNextCorner()),
             new ButtonSpec("Apply from corner", this::applyFromCorner));
-        addButtonRow(actions, new ButtonSpec("Apply and save", this::applyAndSave), new ButtonSpec("Cancel", this::close));
+        addButtonRow(actions, new ButtonSpec("Apply and save", this::applyAndSave), new ButtonSpec("Cancel", this::onClose));
     }
 
     private record ButtonSpec(String label, Runnable action) {
@@ -93,7 +93,7 @@ public class AreaRecoveryScreen extends WindowScreen {
         if (!current().applyFromCorner()) return;
         area.rowGap.set(form.gapChunks());
         ChatUtils.info("Recovery saved from the next corner, fly there and enable the module");
-        close();
+        onClose();
     }
 
     private void applyAndSave() {
@@ -103,7 +103,7 @@ public class AreaRecoveryScreen extends WindowScreen {
             area.chunkLoadMode.set(selected);
         }
         ChatUtils.info("Recovery saved, enable the module to resume");
-        close();
+        onClose();
     }
 
     public enum CardinalDirection {

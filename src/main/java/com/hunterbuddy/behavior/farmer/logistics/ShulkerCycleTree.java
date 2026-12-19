@@ -11,8 +11,7 @@ import com.hunterbuddy.behavior.nodes.flow.Selector;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.recovery.Succeed;
 import java.util.function.Supplier;
-import net.minecraft.item.ItemStack;
-
+import net.minecraft.world.item.ItemStack;
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
 
 public final class ShulkerCycleTree {

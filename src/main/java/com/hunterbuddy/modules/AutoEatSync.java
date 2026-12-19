@@ -12,12 +12,12 @@ import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.player.SlotUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 
 public class AutoEatSync extends Module {
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
@@ -186,7 +186,7 @@ public class AutoEatSync extends Module {
             holdBaritoneFireworks(false);
         }
 
-        if (mc.player == null || mc.world == null || mc.interactionManager == null || !mc.player.isAlive()) {
+        if (mc.player == null || mc.level == null || mc.gameMode == null || !mc.player.isAlive()) {
             if (eating) stopEating("disabled");
             return;
         }
@@ -266,7 +266,7 @@ public class AutoEatSync extends Module {
             holdBaritoneFireworks(false);
         }
 
-        if (mc.player.isUsingItem() && mc.player.getStackInHand(mc.player.getActiveHand()).get(DataComponentTypes.FOOD) != null) return;
+        if (mc.player.isUsingItem() && mc.player.getItemInHand(mc.player.getUsedItemHand()).get(DataComponents.FOOD) != null) return;
 
         boolean wantsToEat = shouldEat();
         if (wantsToEat && safeToStart() && (emergency() || (tickCounter >= noBiteRetryAfterTick && tickCounter >= handRetryAfterTick))) {
@@ -287,7 +287,7 @@ public class AutoEatSync extends Module {
     }
 
     private boolean shouldEat() {
-        boolean hungerLow = mc.player.getHungerManager().getFoodLevel() <= hungerThreshold.get();
+        boolean hungerLow = mc.player.getFoodData().getFoodLevel() <= hungerThreshold.get();
         boolean healthLow = mc.player.getHealth() <= healthThreshold.get() || emergency() || emergencyMeal;
         if (!hungerLow && !healthLow) return false;
 
@@ -313,11 +313,11 @@ public class AutoEatSync extends Module {
 
     private boolean elytraMustStop() {
         boolean bouncing = bouncing();
-        if (!mc.player.isGliding() && !bouncing) return false;
+        if (!mc.player.isFallFlying() && !bouncing) return false;
         if (!eatInFlight.get()) return true;
         if (bouncing) return mc.player.horizontalCollision;
 
-        Vec3d velocity = mc.player.getVelocity();
+        Vec3 velocity = mc.player.getDeltaMovement();
         double hSpeed = Math.hypot(velocity.x, velocity.z);
         return hSpeed < flightReleaseSpeed.get() || mc.player.horizontalCollision || mc.player.verticalCollision;
     }
@@ -329,10 +329,10 @@ public class AutoEatSync extends Module {
 
     private String mustStopReason() {
         boolean bouncing = bouncing();
-        if (mc.player.isGliding() || bouncing) {
+        if (mc.player.isFallFlying() || bouncing) {
             if (!eatInFlight.get()) return "disabled";
 
-            Vec3d velocity = mc.player.getVelocity();
+            Vec3 velocity = mc.player.getDeltaMovement();
             double hSpeed = Math.hypot(velocity.x, velocity.z);
             if (!bouncing && hSpeed < flightReleaseSpeed.get()) return "rocket-window";
             if (mc.player.horizontalCollision || (!bouncing && mc.player.verticalCollision)) return "collision";
@@ -347,7 +347,7 @@ public class AutoEatSync extends Module {
     private String currentContext() {
         if (regearRunning()) return "regear-survival";
         if (bouncing()) return "bounce";
-        if (mc.player.isGliding()) return "flight";
+        if (mc.player.isFallFlying()) return "flight";
 
         KillAuraPlus killAura = Modules.get().get(KillAuraPlus.class);
         if (killAura != null && killAura.isActive() && killAura.hasActiveTarget()) return "combat";
@@ -365,10 +365,10 @@ public class AutoEatSync extends Module {
         if (emergency()) return true;
 
         boolean bouncing = bouncing();
-        if (mc.player.isGliding() || bouncing) {
+        if (mc.player.isFallFlying() || bouncing) {
             if (!eatInFlight.get()) return false;
 
-            Vec3d velocity = mc.player.getVelocity();
+            Vec3 velocity = mc.player.getDeltaMovement();
             double hSpeed = Math.hypot(velocity.x, velocity.z);
             if (mc.player.horizontalCollision || (!bouncing && (hSpeed < flightMinSpeed.get() || mc.player.verticalCollision))) return false;
         }
@@ -387,8 +387,8 @@ public class AutoEatSync extends Module {
     }
 
     private ItemStack stackAt(int slot) {
-        if (slot == SlotUtils.OFFHAND) return mc.player.getOffHandStack();
-        return mc.player.getInventory().getStack(slot);
+        if (slot == SlotUtils.OFFHAND) return mc.player.getOffhandItem();
+        return mc.player.getInventory().getItem(slot);
     }
 
     private boolean isEdible(ItemStack stack) {
@@ -399,7 +399,7 @@ public class AutoEatSync extends Module {
             return item == Items.GOLDEN_APPLE || item == Items.ENCHANTED_GOLDEN_APPLE;
         }
 
-        return stack.get(DataComponentTypes.FOOD) != null;
+        return stack.get(DataComponents.FOOD) != null;
     }
 
     private int findSlot() {
@@ -408,7 +408,7 @@ public class AutoEatSync extends Module {
             if (gapSlot != -1) return gapSlot;
         }
 
-        if (isEdible(mc.player.getOffHandStack())) return SlotUtils.OFFHAND;
+        if (isEdible(mc.player.getOffhandItem())) return SlotUtils.OFFHAND;
 
         int slot = findInRange(SlotUtils.HOTBAR_START, SlotUtils.HOTBAR_END);
         if (slot != -1) return slot;
@@ -418,21 +418,21 @@ public class AutoEatSync extends Module {
 
     private int findInRange(int start, int end) {
         for (int i = start; i <= end; i++) {
-            if (isEdible(mc.player.getInventory().getStack(i))) return i;
+            if (isEdible(mc.player.getInventory().getItem(i))) return i;
         }
 
         return -1;
     }
 
     private int findEnchantedGap() {
-        if (mc.player.getOffHandStack().getItem() == Items.ENCHANTED_GOLDEN_APPLE) return SlotUtils.OFFHAND;
+        if (mc.player.getOffhandItem().getItem() == Items.ENCHANTED_GOLDEN_APPLE) return SlotUtils.OFFHAND;
 
         for (int i = SlotUtils.HOTBAR_START; i <= SlotUtils.HOTBAR_END; i++) {
-            if (mc.player.getInventory().getStack(i).getItem() == Items.ENCHANTED_GOLDEN_APPLE) return i;
+            if (mc.player.getInventory().getItem(i).getItem() == Items.ENCHANTED_GOLDEN_APPLE) return i;
         }
 
         for (int i = SlotUtils.MAIN_START; i <= SlotUtils.MAIN_END; i++) {
-            if (mc.player.getInventory().getStack(i).getItem() == Items.ENCHANTED_GOLDEN_APPLE) return i;
+            if (mc.player.getInventory().getItem(i).getItem() == Items.ENCHANTED_GOLDEN_APPLE) return i;
         }
 
         return -1;
@@ -478,7 +478,7 @@ public class AutoEatSync extends Module {
         if (prevSlot == -1) prevSlot = mc.player.getInventory().getSelectedSlot();
         if (!changeSlot(slot)) return;
 
-        mc.options.useKey.setPressed(true);
+        mc.options.keyUse.setDown(true);
         if (!mc.player.isUsingItem()) useFood();
 
         eating = true;
@@ -492,21 +492,21 @@ public class AutoEatSync extends Module {
         if (emergencyMeal) holdBaritoneFireworks(emergencyHoldWanted());
 
         if (debug.get()) {
-            Vec3d velocity = mc.player.getVelocity();
+            Vec3 velocity = mc.player.getDeltaMovement();
             double hSpeed = Math.hypot(velocity.x, velocity.z);
             info("[AutoEatSync] eating " + stackAt(eatSlot).getItem().getName().getString() + " — context " + currentContext()
                 + (emergencyMeal ? (fireworksHeld ? ", emergency, baritone rockets held" : ", emergency") : "")
-                + ", hunger " + mc.player.getHungerManager().getFoodLevel() + ", health " + mc.player.getHealth()
+                + ", hunger " + mc.player.getFoodData().getFoodLevel() + ", health " + mc.player.getHealth()
                 + ", speed " + String.format("%.2f", hSpeed) + " b/t");
         }
     }
 
     private void useFood() {
-        mc.interactionManager.interactItem(mc.player, eatSlot == SlotUtils.OFFHAND ? Hand.OFF_HAND : Hand.MAIN_HAND);
+        mc.gameMode.useItem(mc.player, eatSlot == SlotUtils.OFFHAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
     }
 
     private void continueEating() {
-        mc.options.useKey.setPressed(true);
+        mc.options.keyUse.setDown(true);
 
         if (mc.player.isUsingItem()) {
             wasUsingItem = true;
@@ -535,7 +535,7 @@ public class AutoEatSync extends Module {
     }
 
     private int useTimeOf(ItemStack stack) {
-        int useTime = stack.getMaxUseTime(mc.player);
+        int useTime = stack.getUseDuration(mc.player);
         return useTime > 0 ? useTime : FALLBACK_USE_TIME;
     }
 
@@ -565,7 +565,7 @@ public class AutoEatSync extends Module {
             prevSlot = -1;
         }
 
-        mc.options.useKey.setPressed(false);
+        mc.options.keyUse.setDown(false);
         eating = false;
         eatSlot = -1;
         eatTicks = 0;

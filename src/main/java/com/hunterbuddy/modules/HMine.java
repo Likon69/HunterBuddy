@@ -38,28 +38,28 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.FluidBlock;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.entity.EntityPose;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket;
-import net.minecraft.network.packet.s2c.play.BlockUpdateS2CPacket;
-import net.minecraft.network.packet.s2c.play.BundleS2CPacket;
-import net.minecraft.text.Text;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundBundlePacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LiquidBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 public class HMine extends Module {
     public enum SpeedmineMode {
@@ -201,7 +201,7 @@ public class HMine extends Module {
         .visible(this::packetMode)
         .onChanged(value -> {
             if (value && this.mc.player != null) {
-                this.mc.player.sendMessage(Text.literal("§7[§bh-mine§7] §aPersistent mode enabled! Module cannot be disabled until you turn this off or disconnect."), false);
+                this.mc.player.displayClientMessage(Component.literal("§7[§bh-mine§7] §aPersistent mode enabled! Module cannot be disabled until you turn this off or disconnect."), false);
             }
         })
         .build());
@@ -418,7 +418,7 @@ public class HMine extends Module {
     private long lastAutoAt;
     private long lastCrawlAt;
     private MiningSource source;
-    private ClientWorld sourceWorld;
+    private ClientLevel sourceWorld;
     private final Predicate<BlockPos> unavailable = pos -> this.busy(pos) || this.waitingHas(pos);
 
     public HMine() {
@@ -438,7 +438,7 @@ public class HMine extends Module {
         private int queueRetry;
 
         public MiningData(BlockPos pos, Direction direction) {
-            this.position = pos.toImmutable();
+            this.position = pos.immutable();
             this.face = direction;
         }
 
@@ -501,7 +501,7 @@ public class HMine extends Module {
         }
 
         private BlockState state() {
-            return HMine.this.mc.world.getBlockState(this.position);
+            return HMine.this.mc.level.getBlockState(this.position);
         }
 
         @Override
@@ -542,7 +542,7 @@ public class HMine extends Module {
     public ItemStack miningTool(BlockState state) {
         int slot = this.autoSwap.get() == Swap.OFF ? this.mc.player.getInventory().getSelectedSlot()
             : BreakMath.bestToolSlot(this.mc.player, state);
-        return this.mc.player.getInventory().getStack(slot);
+        return this.mc.player.getInventory().getItem(slot);
     }
 
     public boolean excludedFromAutomation(BlockState state) {
@@ -552,18 +552,18 @@ public class HMine extends Module {
     public boolean acquireSource(MiningSource request) {
         if (this.source == request && request != null) return true;
         if (request == null || !this.isActive() || !this.packetMode() || this.hunt.get() || this.source != null
-            || this.mc.player == null || this.mc.world == null || !request.ready()
+            || this.mc.player == null || this.mc.level == null || !request.ready()
             || this.solidLeft() || !this.waiting.isEmpty() || !this.doubleQueue.retries.isEmpty()) return false;
         this.doubleQueue.stop(false);
         this.active.clear();
         this.source = request;
-        this.sourceWorld = this.mc.world;
+        this.sourceWorld = this.mc.level;
         return true;
     }
 
     public void releaseSource(MiningSource request) {
         if (request == null || this.source != request) return;
-        boolean abort = this.sourceWorld == this.mc.world && this.mc.player != null && this.mc.world != null;
+        boolean abort = this.sourceWorld == this.mc.level && this.mc.player != null && this.mc.level != null;
         this.source = null;
         this.sourceWorld = null;
         if (this.doubleQueue.running) {
@@ -580,7 +580,7 @@ public class HMine extends Module {
 
     private void updateSource() {
         if (this.source == null) return;
-        if (this.sourceWorld != this.mc.world || !this.packetMode() || this.hunt.get() || !this.source.ready()) {
+        if (this.sourceWorld != this.mc.level || !this.packetMode() || this.hunt.get() || !this.source.ready()) {
             this.releaseSource(this.source);
             return;
         }
@@ -599,7 +599,7 @@ public class HMine extends Module {
         for (int i = occupied; i < this.miningCapacity(); i++) {
             BlockPos pos = this.source.next(this.unavailable);
             if (pos == null || this.unavailable.test(pos) || !this.source.accepts(pos)) return;
-            BlockState state = this.mc.world.getBlockState(pos);
+            BlockState state = this.mc.level.getBlockState(pos);
             if (this.isVanillaOneShot(state, pos)) {
                 if (!this.vanillaBrokenThisTick
                     && (!this.grim.get() || this.balance.canStart(GrimBreakBalance.FLAG, System.currentTimeMillis()))) {
@@ -614,9 +614,9 @@ public class HMine extends Module {
 
     private void vanillaBreak(BlockPos pos) {
         Direction side = EnemyBlocks.facing(pos);
-        this.mc.interactionManager.sendSequencedPacket(this.mc.world, sequence -> {
-            this.mc.interactionManager.breakBlock(pos);
-            return new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.START_DESTROY_BLOCK, pos, side, sequence);
+        this.mc.gameMode.startPrediction(this.mc.level, sequence -> {
+            this.mc.gameMode.destroyBlock(pos);
+            return new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, pos, side, sequence);
         });
         this.swingOnce();
         this.vanillaBrokenThisTick = true;
@@ -627,26 +627,26 @@ public class HMine extends Module {
     }
 
     private static boolean cleared(BlockState state) {
-        return state.isAir() || state.getBlock() instanceof FluidBlock;
+        return state.isAir() || state.getBlock() instanceof LiquidBlock;
     }
 
     private void chat(String text) {
         if (this.mc.player != null) {
-            this.mc.player.sendMessage(Text.literal(PREFIX + text), false);
+            this.mc.player.displayClientMessage(Component.literal(PREFIX + text), false);
         }
     }
 
     private void send(Packet<?> packet) {
-        if (this.mc.getNetworkHandler() != null) {
-            this.mc.getNetworkHandler().sendPacket(packet);
+        if (this.mc.getConnection() != null) {
+            this.mc.getConnection().send(packet);
         }
     }
 
-    private void sendAction(PlayerActionC2SPacket.Action action, BlockPos pos, Direction face) {
-        Runnable send = () -> this.send(new PlayerActionC2SPacket(action, pos, face));
-        if (this.packetMode() && this.mc.world != null
-            && (action == PlayerActionC2SPacket.Action.START_DESTROY_BLOCK || action == PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK)) {
-            this.tool.withTool(this.mc.world.getBlockState(pos), send);
+    private void sendAction(ServerboundPlayerActionPacket.Action action, BlockPos pos, Direction face) {
+        Runnable send = () -> this.send(new ServerboundPlayerActionPacket(action, pos, face));
+        if (this.packetMode() && this.mc.level != null
+            && (action == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK || action == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK)) {
+            this.tool.withTool(this.mc.level.getBlockState(pos), send);
         } else {
             send.run();
         }
@@ -658,32 +658,32 @@ public class HMine extends Module {
         }
 
         this.swungThisTick = true;
-        this.mc.player.swingHand(Hand.MAIN_HAND);
+        this.mc.player.swing(InteractionHand.MAIN_HAND);
     }
 
     private double costAt(BlockPos pos) {
-        if (this.mc.player == null || this.mc.world == null) {
+        if (this.mc.player == null || this.mc.level == null) {
             return 0.0;
         }
 
-        BlockState state = this.mc.world.getBlockState(pos);
+        BlockState state = this.mc.level.getBlockState(pos);
         if (state.isAir()) {
             return Double.POSITIVE_INFINITY;
         }
 
-        return state.calcBlockBreakingDelta(this.mc.player, this.mc.world, pos);
+        return state.getDestroyProgress(this.mc.player, this.mc.level, pos);
     }
 
     public float breakDelta(BlockState state, BlockPos pos) {
         if (this.autoSwap.get() == Swap.OFF) {
-            return state.calcBlockBreakingDelta(this.mc.player, this.mc.world, pos);
+            return state.getDestroyProgress(this.mc.player, this.mc.level, pos);
         }
 
-        return BreakMath.effectiveDelta(this.mc.player, state, this.mc.world, pos);
+        return BreakMath.effectiveDelta(this.mc.player, state, this.mc.level, pos);
     }
 
     private double distSq(BlockPos pos) {
-        return this.mc.player.getEyePos().squaredDistanceTo(Vec3d.ofCenter(pos));
+        return this.mc.player.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos));
     }
 
     private boolean grimDelay() {
@@ -734,7 +734,7 @@ public class HMine extends Module {
     }
 
     private boolean isVanillaOneShot(BlockState state, BlockPos pos) {
-        return this.vanillaOneShot.get() && state.calcBlockBreakingDelta(this.mc.player, this.mc.world, pos) >= 1.0F;
+        return this.vanillaOneShot.get() && state.getDestroyProgress(this.mc.player, this.mc.level, pos) >= 1.0F;
     }
 
     private MiningData first() {
@@ -764,7 +764,7 @@ public class HMine extends Module {
 
     @Override
     public void toggle() {
-        if (this.isActive() && this.persistent.get() && this.mc.getNetworkHandler() != null) {
+        if (this.isActive() && this.persistent.get() && this.mc.getConnection() != null) {
             this.chat("§cCannot disable while Persistent mode is active! Disable Persistent first or disconnect from server.");
             return;
         }
@@ -784,7 +784,7 @@ public class HMine extends Module {
 
     @Override
     public void onDeactivate() {
-        if (this.persistent.get() && this.mc.getNetworkHandler() != null) {
+        if (this.persistent.get() && this.mc.getConnection() != null) {
             return;
         }
 
@@ -814,7 +814,7 @@ public class HMine extends Module {
     }
 
     private void handleKeys() {
-        boolean free = this.mc.currentScreen == null;
+        boolean free = this.mc.screen == null;
 
         boolean autoPressed = free && this.huntKey.get().isPressed();
         if (autoPressed && !this.huntKeyDown) {
@@ -850,7 +850,7 @@ public class HMine extends Module {
         this.swungThisTick = false;
         this.vanillaBrokenThisTick = false;
 
-        if (this.mc.player == null || this.mc.world == null || this.mc.interactionManager == null || this.mc.player.isCreative() || this.mc.player.isSpectator()) {
+        if (this.mc.player == null || this.mc.level == null || this.mc.gameMode == null || this.mc.player.isCreative() || this.mc.player.isSpectator()) {
             return;
         }
 
@@ -882,7 +882,7 @@ public class HMine extends Module {
         }
 
         this.promoteWaiting();
-        this.tool.release(this.solidLeft(), pos -> this.mc.world == null || cleared(this.mc.world.getBlockState(pos)));
+        this.tool.release(this.solidLeft(), pos -> this.mc.level == null || cleared(this.mc.level.getBlockState(pos)));
 
         if (this.workedThisTick && this.swing.get() == Swing.MINER) {
             this.swingOnce();
@@ -893,12 +893,12 @@ public class HMine extends Module {
         int cap = this.miningCapacity();
         long now = System.currentTimeMillis();
 
-        if (this.standUp.get() && this.mc.player.getPose() == EntityPose.SWIMMING && this.active.size() < cap
+        if (this.standUp.get() && this.mc.player.getPose() == Pose.SWIMMING && this.active.size() < cap
             && now - this.lastCrawlAt >= 100L) {
             BlockPos above = EnemyBlocks.crawlBlock(this.range.get());
             if (above != null && !this.busy(above)) {
                 if (this.huntAim.get() && this.rotate.get()) {
-                    this.aimAtPoint(Vec3d.ofCenter(above));
+                    this.aimAtPoint(Vec3.atCenterOf(above));
                 }
 
                 this.queueMiningData(new MiningData(above, Direction.DOWN));
@@ -909,14 +909,14 @@ public class HMine extends Module {
             }
         }
 
-        PlayerEntity target = EnemyBlocks.closestEnemy(this.huntRadius.get());
+        Player target = EnemyBlocks.closestEnemy(this.huntRadius.get());
         if (target != null) {
             if (this.active.size() < cap && now - this.lastAutoAt >= 250L) {
                 BlockPos block = EnemyBlocks.enemyBlock(target, this.range.get(), this.includeHead.get(), this::busy);
                 if (block != null && !this.busy(block)) {
                     Direction face = EnemyBlocks.facing(block);
                     if (this.huntAim.get() && this.rotate.get()) {
-                        this.aimAtPoint(Vec3d.ofCenter(block));
+                        this.aimAtPoint(Vec3.atCenterOf(block));
                     }
 
                     this.queueMiningData(new MiningData(block, face));
@@ -996,7 +996,7 @@ public class HMine extends Module {
     }
 
     private void promoteWaiting() {
-        if (this.waiting.isEmpty() || !this.packetMode() || this.mc.player == null || this.mc.world == null) {
+        if (this.waiting.isEmpty() || !this.packetMode() || this.mc.player == null || this.mc.level == null) {
             return;
         }
 
@@ -1010,12 +1010,12 @@ public class HMine extends Module {
 
         while (!this.waiting.isEmpty()) {
             MiningData next = this.waiting.remove(0);
-            BlockState state = this.mc.world.getBlockState(next.position);
+            BlockState state = this.mc.level.getBlockState(next.position);
             if (cleared(state)) {
                 continue;
             }
 
-            if (state.getHardness(this.mc.world, next.position) < 0.0F) {
+            if (state.getDestroySpeed(this.mc.level, next.position) < 0.0F) {
                 continue;
             }
 
@@ -1028,12 +1028,12 @@ public class HMine extends Module {
         }
     }
 
-    private void aimAtPoint(Vec3d point) {
+    private void aimAtPoint(Vec3 point) {
         if (this.mc.player == null) {
             return;
         }
 
-        float[] r = EnemyBlocks.aimAt(this.mc.player.getEyePos(), point);
+        float[] r = EnemyBlocks.aimAt(this.mc.player.getEyePosition(), point);
         if (this.grim.get()) {
             RotationUtils.getInstance().setRotationSilent(r[0], r[1]);
         } else {
@@ -1057,9 +1057,9 @@ public class HMine extends Module {
 
         BlockPos pos = d.position;
         Direction face = d.face;
-        PlayerActionC2SPacket.Action start = PlayerActionC2SPacket.Action.START_DESTROY_BLOCK;
-        PlayerActionC2SPacket.Action abort = PlayerActionC2SPacket.Action.ABORT_DESTROY_BLOCK;
-        PlayerActionC2SPacket.Action stop = PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK;
+        ServerboundPlayerActionPacket.Action start = ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK;
+        ServerboundPlayerActionPacket.Action abort = ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK;
+        ServerboundPlayerActionPacket.Action stop = ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK;
 
         if (this.grimV3.get()) {
             if (!this.startOnly.get()) {
@@ -1078,25 +1078,25 @@ public class HMine extends Module {
             }
 
             if (this.swing.get() == Swing.NONE || this.swungThisTick) {
-                this.send(new HandSwingC2SPacket(Hand.MAIN_HAND));
+                this.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
             } else {
                 this.swingOnce();
             }
 
             if (!instantBreak) {
-                this.send(new HandSwingC2SPacket(Hand.MAIN_HAND));
-                this.send(new HandSwingC2SPacket(Hand.MAIN_HAND));
+                this.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+                this.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
             }
         } else {
             this.sendAction(start, pos, face);
             this.sendAction(abort, pos, face);
             this.sendAction(stop, pos, face);
-            this.send(new HandSwingC2SPacket(Hand.MAIN_HAND));
+            this.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
             if (!instantBreak) {
                 this.sendAction(start, pos, face);
                 this.sendAction(abort, pos, face);
                 this.sendAction(stop, pos, face);
-                this.send(new HandSwingC2SPacket(Hand.MAIN_HAND));
+                this.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
             }
         }
 
@@ -1105,7 +1105,7 @@ public class HMine extends Module {
 
     private void cancel(MiningData d) {
         if (d.started && !cleared(d.state())) {
-            this.sendAction(PlayerActionC2SPacket.Action.ABORT_DESTROY_BLOCK, d.position, d.face);
+            this.sendAction(ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, d.position, d.face);
         }
     }
 
@@ -1115,11 +1115,11 @@ public class HMine extends Module {
         }
 
         if (this.rotate.get()) {
-            this.aimAtPoint(Vec3d.ofCenter(d.position));
+            this.aimAtPoint(Vec3.atCenterOf(d.position));
         }
 
         Direction face = this.mc.player != null ? EnemyBlocks.facing(d.position) : d.face;
-        this.sendAction(PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK, d.position, face);
+        this.sendAction(ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, d.position, face);
         if (this.swing.get() == Swing.HAMMER) {
             this.swingOnce();
         }
@@ -1165,9 +1165,9 @@ public class HMine extends Module {
     }
 
     public boolean stopNear() {
-        if (this.mc.player == null || this.mc.world == null) return false;
+        if (this.mc.player == null || this.mc.level == null) return false;
         for (MiningData d : this.active) {
-            if (d.started && !cleared(d.state()) && d.damage + BreakMath.effectiveDelta(this.mc.player, d.state(), this.mc.world, d.position) >= 1.0f) return true;
+            if (d.started && !cleared(d.state()) && d.damage + BreakMath.effectiveDelta(this.mc.player, d.state(), this.mc.level, d.position) >= 1.0f) return true;
         }
         return false;
     }
@@ -1189,23 +1189,23 @@ public class HMine extends Module {
 
     @EventHandler
     private void onStartBreaking(StartBreakingBlockEvent event) {
-        if (this.mc.player == null || this.mc.world == null || this.mc.player.isCreative() || this.mc.player.isSpectator() || !this.packetMode()) {
+        if (this.mc.player == null || this.mc.level == null || this.mc.player.isCreative() || this.mc.player.isSpectator() || !this.packetMode()) {
             return;
         }
 
-        int tick = this.mc.player.age;
+        int tick = this.mc.player.tickCount;
         this.releaseSource(this.source);
         boolean fresh = tick < this.lastEventTick || tick - this.lastEventTick > 1;
         this.lastEventTick = tick;
 
         BlockPos pos = event.blockPos;
-        BlockState state = this.mc.world.getBlockState(pos);
+        BlockState state = this.mc.level.getBlockState(pos);
         if (this.leaveToVanilla(state, pos)) {
             return;
         }
 
         event.cancel();
-        if (state.getHardness(this.mc.world, pos) != -1.0F && !state.isAir()) {
+        if (state.getDestroySpeed(this.mc.level, pos) != -1.0F && !state.isAir()) {
             this.click(new MiningData(pos, event.direction), fresh);
             this.swingOnce();
         }
@@ -1273,12 +1273,12 @@ public class HMine extends Module {
         BlockPos c = from;
 
         for (int i = 0; i < 17; i++) {
-            c = c.offset(step);
+            c = c.relative(step);
             if (this.busy(c) || this.waitingHas(c)) {
                 continue;
             }
 
-            BlockState state = this.mc.world.getBlockState(c);
+            BlockState state = this.mc.level.getBlockState(c);
             if (cleared(state)) {
                 continue;
             }
@@ -1287,7 +1287,7 @@ public class HMine extends Module {
                 return;
             }
 
-            if (state.getHardness(this.mc.world, c) == -1.0F) {
+            if (state.getDestroySpeed(this.mc.level, c) == -1.0F) {
                 return;
             }
 
@@ -1300,21 +1300,21 @@ public class HMine extends Module {
     private void onPacketSend(PacketEvent.Send event) {
         Packet<?> packet = event.packet;
 
-        if (this.doubleQueue.running && !this.doubleQueue.sendingCustomPacket && packet instanceof PlayerActionC2SPacket action
-            && (action.getAction() == PlayerActionC2SPacket.Action.START_DESTROY_BLOCK
-                || action.getAction() == PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK
-                || action.getAction() == PlayerActionC2SPacket.Action.ABORT_DESTROY_BLOCK)
+        if (this.doubleQueue.running && !this.doubleQueue.sendingCustomPacket && packet instanceof ServerboundPlayerActionPacket action
+            && (action.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK
+                || action.getAction() == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK
+                || action.getAction() == ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK)
             && this.doubleQueue.isTracked(action.getPos())) {
             event.cancel();
             return;
         }
         if (!event.isCancelled() && this.grim.get()) {
             long now = System.currentTimeMillis();
-            if (packet instanceof PlayerActionC2SPacket action) {
+            if (packet instanceof ServerboundPlayerActionPacket action) {
                 BlockPos pos = action.getPos();
-                if (action.getAction() == PlayerActionC2SPacket.Action.START_DESTROY_BLOCK) {
+                if (action.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK) {
                     this.balance.onStart(pos, now);
-                } else if (action.getAction() == PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK) {
+                } else if (action.getAction() == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK) {
                     boolean measured = this.balance.onFinish(pos, now);
                     if (this.grimBalanceLog.get()) {
                         if (measured) {
@@ -1329,18 +1329,18 @@ public class HMine extends Module {
                         }
                     }
                 }
-            } else if (packet instanceof PlayerMoveC2SPacket || packet instanceof HandSwingC2SPacket) {
+            } else if (packet instanceof ServerboundMovePlayerPacket || packet instanceof ServerboundSwingPacket) {
                 this.balance.onFlying();
             }
         }
 
-        if (packet instanceof PlayerActionC2SPacket action
-            && action.getAction() == PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK
+        if (packet instanceof ServerboundPlayerActionPacket action
+            && action.getAction() == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK
             && this.mode.get() == SpeedmineMode.DAMAGE && this.grim.get()) {
-            this.sendAction(PlayerActionC2SPacket.Action.ABORT_DESTROY_BLOCK, action.getPos(), action.getDirection());
+            this.sendAction(ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, action.getPos(), action.getDirection());
         }
 
-        if (packet instanceof UpdateSelectedSlotC2SPacket && this.switchReset.get() && this.packetMode() && !this.tool.ownChange() && !this.doubleQueue.ownChange && !ActionSwap.active()) {
+        if (packet instanceof ServerboundSetCarriedItemPacket && this.switchReset.get() && this.packetMode() && !this.tool.ownChange() && !this.doubleQueue.ownChange && !ActionSwap.active()) {
             if (this.doubleQueue.running) {
                 List<MiningData> restarting = new ArrayList<>(this.active);
                 this.doubleQueue.stop(true);
@@ -1363,23 +1363,23 @@ public class HMine extends Module {
             return;
         }
 
-        if (event.packet instanceof BlockUpdateS2CPacket update) {
+        if (event.packet instanceof ClientboundBlockUpdatePacket update) {
             this.handleUpdate(update);
-        } else if (event.packet instanceof BundleS2CPacket bundle) {
-            for (Packet<?> inner : bundle.getPackets()) {
-                if (inner instanceof BlockUpdateS2CPacket update) {
+        } else if (event.packet instanceof ClientboundBundlePacket bundle) {
+            for (Packet<?> inner : bundle.subPackets()) {
+                if (inner instanceof ClientboundBlockUpdatePacket update) {
                     this.handleUpdate(update);
                 }
             }
         }
     }
 
-    private void handleUpdate(BlockUpdateS2CPacket update) {
+    private void handleUpdate(ClientboundBlockUpdatePacket update) {
         if (this.doubleQueue.running) {
-            BlockPos pos = update.getPos().toImmutable();
-            this.mc.execute(() -> this.doubleQueue.onServerBlockUpdate(pos, update.getState()));
+            BlockPos pos = update.getPos().immutable();
+            this.mc.execute(() -> this.doubleQueue.onServerBlockUpdate(pos, update.getBlockState()));
         }
-        if (!cleared(update.getState())) {
+        if (!cleared(update.getBlockState())) {
             return;
         }
 
@@ -1417,17 +1417,17 @@ public class HMine extends Module {
 
     @EventHandler
     private void onRender3D(Render3DEvent event) {
-        if (this.mc.player == null || this.mc.world == null || this.mc.player.isCreative() || !this.packetMode() || !this.renderEnabled()) {
+        if (this.mc.player == null || this.mc.level == null || this.mc.player.isCreative() || !this.packetMode() || !this.renderEnabled()) {
             return;
         }
 
-        this.renderer.draw3D(event, this.mc.world, this.active, d -> this.doubleQueue.running ? this.doubleQueue.renderLimit(d) : this.speed.get(),
+        this.renderer.draw3D(event, this.mc.level, this.active, d -> this.doubleQueue.running ? this.doubleQueue.renderLimit(d) : this.speed.get(),
             this.waitingPositions(), this.look());
     }
 
     @EventHandler
     private void onRender2D(Render2DEvent event) {
-        if (this.mc.player == null || this.mc.world == null || !this.packetMode() || !this.renderEnabled()
+        if (this.mc.player == null || this.mc.level == null || !this.packetMode() || !this.renderEnabled()
             || (!this.queue.get() && this.source == null) || !this.queueNumbers.get() || this.waiting.isEmpty()) {
             return;
         }
@@ -1487,9 +1487,9 @@ public class HMine extends Module {
         }
 
         private void stop(boolean abort) {
-            if (abort && HMine.this.mc.player != null && HMine.this.mc.world != null) {
-                if (this.primary != null && !this.primary.finished) this.action(this.primary, PlayerActionC2SPacket.Action.ABORT_DESTROY_BLOCK, this.primary.pos, this.primary.side);
-                if (this.secondary != null && !this.secondary.finished) this.action(this.secondary, PlayerActionC2SPacket.Action.ABORT_DESTROY_BLOCK, this.secondary.pos, this.secondary.side);
+            if (abort && HMine.this.mc.player != null && HMine.this.mc.level != null) {
+                if (this.primary != null && !this.primary.finished) this.action(this.primary, ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, this.primary.pos, this.primary.side);
+                if (this.secondary != null && !this.secondary.finished) this.action(this.secondary, ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, this.secondary.pos, this.secondary.side);
             }
             if (this.running) HMine.this.active.clear();
             this.primary = null;
@@ -1517,7 +1517,7 @@ public class HMine extends Module {
                 if (now < retry.ready()) continue;
                 iterator.remove();
                 MiningData request = retry.request();
-                if (this.breakable(request.position, HMine.this.mc.world.getBlockState(request.position))) HMine.this.waiting.add(0, request);
+                if (this.breakable(request.position, HMine.this.mc.level.getBlockState(request.position))) HMine.this.waiting.add(0, request);
             }
         }
 
@@ -1545,10 +1545,10 @@ public class HMine extends Module {
 
         private void replacePrimary(MiningData data) {
             if (this.primary != null && !this.primary.finished && !this.primary.arming) {
-                this.action(this.primary, PlayerActionC2SPacket.Action.ABORT_DESTROY_BLOCK, this.primary.pos, this.primary.side);
+                this.action(this.primary, ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, this.primary.pos, this.primary.side);
             }
             if (this.primary != null) this.remove(this.primary, false);
-            BlockState state = HMine.this.mc.world.getBlockState(data.position);
+            BlockState state = HMine.this.mc.level.getBlockState(data.position);
             if (!this.breakable(data.position, state)) return;
             this.begin(new Target(data, state, this.face(data.position, data.face)));
         }
@@ -1576,7 +1576,7 @@ public class HMine extends Module {
             this.sendDecoy(decoy);
             this.covered = true;
             if (HMine.this.grimBalanceLog.get()) this.logDecoy("park decoy", decoy);
-            this.packet(PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK, target.pos, target.side, target.slot);
+            this.packet(ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, target.pos, target.side, target.slot);
             MiningData request = new MiningData(target.pos, target.side);
             request.queueRetry = target.retry;
             Target parked = new Target(request, target.state, target.side);
@@ -1601,12 +1601,12 @@ public class HMine extends Module {
         }
 
         private void fail(Target target) {
-            BlockState state = HMine.this.mc.world.getBlockState(target.pos);
+            BlockState state = HMine.this.mc.level.getBlockState(target.pos);
             boolean reachable = this.reachable(target.pos);
             boolean identical = state.equals(target.state);
             Direction side = this.face(target.pos, target.side);
             target.side = side;
-            this.action(target, PlayerActionC2SPacket.Action.ABORT_DESTROY_BLOCK, target.pos, target.side);
+            this.action(target, ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, target.pos, target.side);
             this.remove(target, false);
             if (!reachable || !identical || target.retry >= 1) return;
             MiningData request = new MiningData(target.pos, side);
@@ -1631,7 +1631,7 @@ public class HMine extends Module {
             Direction side = this.face(this.last.position, this.last.face);
             int slot = this.best(state, this.last.position);
             this.select(slot);
-            this.packet(PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK, this.last.position, side, slot);
+            this.packet(ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, this.last.position, side, slot);
             this.stopped = System.currentTimeMillis();
             return true;
         }
@@ -1701,22 +1701,22 @@ public class HMine extends Module {
             this.ownChange = true;
             try {
                 this.setSelected(slot);
-                ((IClientPlayerInteractionManager) HMine.this.mc.interactionManager).meteor$syncSelected();
+                ((IClientPlayerInteractionManager) HMine.this.mc.gameMode).meteor$syncSelected();
             } finally {
                 this.ownChange = false;
             }
         }
 
-        private void packet(PlayerActionC2SPacket.Action action, BlockPos pos, Direction side, int slot) {
-            if (HMine.this.mc.world == null || HMine.this.mc.interactionManager == null) return;
+        private void packet(ServerboundPlayerActionPacket.Action action, BlockPos pos, Direction side, int slot) {
+            if (HMine.this.mc.level == null || HMine.this.mc.gameMode == null) return;
             Runnable send = () -> {
-                HMine.this.mc.interactionManager.sendSequencedPacket(HMine.this.mc.world,
-                    sequence -> new PlayerActionC2SPacket(action, pos, side, sequence));
-                if (action == PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK) HMine.this.stopSentAt.put(pos.toImmutable(), System.currentTimeMillis());
+                HMine.this.mc.gameMode.startPrediction(HMine.this.mc.level,
+                    sequence -> new ServerboundPlayerActionPacket(action, pos, side, sequence));
+                if (action == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK) HMine.this.stopSentAt.put(pos.immutable(), System.currentTimeMillis());
             };
             this.sendingCustomPacket = true;
             try {
-                if (HMine.this.autoSwap.get() == Swap.SILENT && action != PlayerActionC2SPacket.Action.ABORT_DESTROY_BLOCK) {
+                if (HMine.this.autoSwap.get() == Swap.SILENT && action != ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK) {
                     ActionSwap.run(slot, HMine.this.alternative.get(), send);
                 } else {
                     send.run();
@@ -1747,7 +1747,7 @@ public class HMine extends Module {
                 this.decoyAvailable = false;
             }
             if (was && !this.decoyAvailable && HMine.this.grimBalanceLog.get()) {
-                BlockPos p = HMine.this.mc.player.getBlockPos();
+                BlockPos p = HMine.this.mc.player.blockPosition();
                 HunterBuddyAddon.LOG.info(String.format("h-mine: decoy lost, falling back to full break (player %d %d %d)", p.getX(), p.getY(), p.getZ()));
             }
             if (!was && this.decoyAvailable && HMine.this.grimBalanceLog.get()) {
@@ -1784,12 +1784,12 @@ public class HMine extends Module {
 
             target.instant = target.delta >= 1.0F;
 
-            this.packet(PlayerActionC2SPacket.Action.START_DESTROY_BLOCK, target.pos, target.side, target.slot);
+            this.packet(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, target.pos, target.side, target.slot);
 
             if (HMine.this.swing.get() == Swing.NONE) {
-                HMine.this.mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(Hand.MAIN_HAND));
+                HMine.this.mc.player.connection.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
             } else {
-                HMine.this.mc.player.swingHand(Hand.MAIN_HAND);
+                HMine.this.mc.player.swing(InteractionHand.MAIN_HAND);
             }
 
             if (target.instant) this.finish(target);
@@ -1798,7 +1798,7 @@ public class HMine extends Module {
         private void update(Target target) {
             if (target == null) return;
 
-            BlockState state = HMine.this.mc.world.getBlockState(target.pos);
+            BlockState state = HMine.this.mc.level.getBlockState(target.pos);
 
             if (cleared(state)) {
                 this.confirm(target);
@@ -1875,7 +1875,7 @@ public class HMine extends Module {
                     this.sendDecoy(decoy);
                     if (HMine.this.grimBalanceLog.get()) this.logDecoy("finish decoy", decoy);
                 }
-                this.packet(PlayerActionC2SPacket.Action.STOP_DESTROY_BLOCK, target.pos, target.side, target.slot);
+                this.packet(ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK, target.pos, target.side, target.slot);
             }
 
             target.finished = true;
@@ -1884,7 +1884,7 @@ public class HMine extends Module {
         }
 
         private void verify(Target target) {
-            BlockState state = HMine.this.mc.world.getBlockState(target.pos);
+            BlockState state = HMine.this.mc.level.getBlockState(target.pos);
 
             if (cleared(state)) {
                 this.confirm(target);
@@ -1912,7 +1912,7 @@ public class HMine extends Module {
             return this.deltaForSlot(target.state, target.pos, target.slot);
         }
 
-        private void action(Target target, PlayerActionC2SPacket.Action action, BlockPos pos, Direction side) {
+        private void action(Target target, ServerboundPlayerActionPacket.Action action, BlockPos pos, Direction side) {
             target.side = this.face(target.pos, target.side);
             target.slot = this.best(target.state, target.pos);
 
@@ -1924,13 +1924,13 @@ public class HMine extends Module {
             int saved = this.selected();
             this.setSelected(slot);
             try {
-                return state.calcBlockBreakingDelta(HMine.this.mc.player, HMine.this.mc.world, pos);
+                return state.getDestroyProgress(HMine.this.mc.player, HMine.this.mc.level, pos);
             } finally {
                 this.setSelected(saved);
             }
         }
 
-        private boolean decoyInRange(BlockPos pos, Vec3d eye) {
+        private boolean decoyInRange(BlockPos pos, Vec3 eye) {
             double dx = pos.getX() + 0.5 - eye.x;
             double dy = pos.getY() + 0.5 - eye.y;
             double dz = pos.getZ() + 0.5 - eye.z;
@@ -1938,7 +1938,7 @@ public class HMine extends Module {
         }
 
         private int findSendSlot(BlockState state, BlockPos pos, int preferred) {
-            if (state.getHardness(HMine.this.mc.world, pos) < 0.0F) return -1;
+            if (state.getDestroySpeed(HMine.this.mc.level, pos) < 0.0F) return -1;
             boolean anyInstant = false;
             int fallback = -1;
             boolean preferredOk = false;
@@ -1956,17 +1956,17 @@ public class HMine extends Module {
         }
 
         private Decoy scanDecoy() {
-            BlockPos player = HMine.this.mc.player.getBlockPos();
-            Vec3d eye = HMine.this.mc.player.getEyePos();
+            BlockPos player = HMine.this.mc.player.blockPosition();
+            Vec3 eye = HMine.this.mc.player.getEyePosition();
             int preferred = this.selected();
             HashMap<BlockState, Integer> tested = new HashMap<>();
             for (int dx = -DECOY_RANGE; dx <= DECOY_RANGE; dx++) {
                 for (int dz = -DECOY_RANGE; dz <= DECOY_RANGE; dz++) {
                     for (int dy = -DECOY_RANGE; dy <= DECOY_RANGE; dy++) {
-                        BlockPos pos = player.add(dx, dy, dz);
+                        BlockPos pos = player.offset(dx, dy, dz);
                         if (!this.decoyInRange(pos, eye)) continue;
-                        BlockState state = HMine.this.mc.world.getBlockState(pos);
-                        if (state.isAir() || state.getBlock() instanceof FluidBlock) continue;
+                        BlockState state = HMine.this.mc.level.getBlockState(pos);
+                        if (state.isAir() || state.getBlock() instanceof LiquidBlock) continue;
                         Integer slot = tested.get(state);
                         if (slot == null) {
                             slot = this.findSendSlot(state, pos, preferred);
@@ -1990,9 +1990,9 @@ public class HMine extends Module {
             if (this.tick < this.cacheValidUntil) {
                 if (this.cachedDecoy == null) return null;
                 BlockPos pos = this.cachedDecoy.pos;
-                BlockState state = HMine.this.mc.world.getBlockState(pos);
-                if (!state.isAir() && !(state.getBlock() instanceof FluidBlock)
-                    && this.decoyInRange(pos, HMine.this.mc.player.getEyePos())) {
+                BlockState state = HMine.this.mc.level.getBlockState(pos);
+                if (!state.isAir() && !(state.getBlock() instanceof LiquidBlock)
+                    && this.decoyInRange(pos, HMine.this.mc.player.getEyePosition())) {
                     int slot = this.findSendSlot(state, pos, this.selected());
                     if (slot >= 0) {
                         if (slot != this.cachedDecoy.slot) this.cachedDecoy = new Decoy(pos, slot);
@@ -2010,50 +2010,50 @@ public class HMine extends Module {
         }
 
         private void sendDecoy(Decoy decoy) {
-            if (HMine.this.mc.world == null || HMine.this.mc.interactionManager == null) return;
+            if (HMine.this.mc.level == null || HMine.this.mc.gameMode == null) return;
             int previous = this.selected();
             boolean swap = decoy.slot != previous;
             this.ownChange = true;
             try {
                 if (swap) {
                     this.setSelected(decoy.slot);
-                    ((IClientPlayerInteractionManager) HMine.this.mc.interactionManager).meteor$syncSelected();
+                    ((IClientPlayerInteractionManager) HMine.this.mc.gameMode).meteor$syncSelected();
                 }
                 this.sendingCustomPacket = true;
                 try {
-                    HMine.this.mc.interactionManager.sendSequencedPacket(HMine.this.mc.world,
-                        sequence -> new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.START_DESTROY_BLOCK, decoy.pos, Direction.UP, sequence));
+                    HMine.this.mc.gameMode.startPrediction(HMine.this.mc.level,
+                        sequence -> new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, decoy.pos, Direction.UP, sequence));
                 } finally {
                     this.sendingCustomPacket = false;
                 }
             } finally {
                 if (swap) {
                     this.setSelected(previous);
-                    ((IClientPlayerInteractionManager) HMine.this.mc.interactionManager).meteor$syncSelected();
+                    ((IClientPlayerInteractionManager) HMine.this.mc.gameMode).meteor$syncSelected();
                 }
                 this.ownChange = false;
             }
         }
 
         private void logDecoy(String label, Decoy decoy) {
-            BlockState ds = HMine.this.mc.world.getBlockState(decoy.pos);
+            BlockState ds = HMine.this.mc.level.getBlockState(decoy.pos);
             HunterBuddyAddon.LOG.info(String.format("h-mine: %s %d %d %d %s sendSlot %d",
                 label, decoy.pos.getX(), decoy.pos.getY(), decoy.pos.getZ(), ds.getBlock().getName().getString(), decoy.slot));
         }
 
         private Direction face(BlockPos pos, Direction fallback) {
-            Vec3d eye = HMine.this.mc.player.getEyePos();
+            Vec3 eye = HMine.this.mc.player.getEyePosition();
 
             Direction best = fallback == null ? Direction.UP : fallback;
             double distance = Double.POSITIVE_INFINITY;
 
             for (Direction side : Direction.values()) {
-                Vec3d point = this.point(pos, side);
+                Vec3 point = this.point(pos, side);
 
-                BlockHitResult hit = HMine.this.mc.world.raycast(
-                    new RaycastContext(eye, point,
-                        RaycastContext.ShapeType.COLLIDER,
-                        RaycastContext.FluidHandling.NONE,
+                BlockHitResult hit = HMine.this.mc.level.clip(
+                    new ClipContext(eye, point,
+                        ClipContext.Block.COLLIDER,
+                        ClipContext.Fluid.NONE,
                         HMine.this.mc.player
                     )
                 );
@@ -2063,11 +2063,11 @@ public class HMine extends Module {
                     continue;
                 }
 
-                double value = eye.squaredDistanceTo(point);
+                double value = eye.distanceToSqr(point);
                 if (value >= distance) continue;
 
                 distance = value;
-                best = hit.getSide();
+                best = hit.getDirection();
             }
 
             if (distance < Double.POSITIVE_INFINITY) {
@@ -2075,9 +2075,9 @@ public class HMine extends Module {
             }
 
             for (Direction side : Direction.values()) {
-                Vec3d point = this.point(pos, side);
+                Vec3 point = this.point(pos, side);
 
-                double value = eye.squaredDistanceTo(point);
+                double value = eye.distanceToSqr(point);
                 if (value >= distance) continue;
 
                 distance = value;
@@ -2087,23 +2087,23 @@ public class HMine extends Module {
             return best;
         }
 
-        private Vec3d point(BlockPos pos, Direction side) {
-            return new Vec3d(
-                pos.getX() + 0.5 + side.getOffsetX() * 0.49,
-                pos.getY() + 0.5 + side.getOffsetY() * 0.49,
-                pos.getZ() + 0.5 + side.getOffsetZ() * 0.49
+        private Vec3 point(BlockPos pos, Direction side) {
+            return new Vec3(
+                pos.getX() + 0.5 + side.getStepX() * 0.49,
+                pos.getY() + 0.5 + side.getStepY() * 0.49,
+                pos.getZ() + 0.5 + side.getStepZ() * 0.49
             );
         }
 
         private boolean breakable(BlockPos pos, BlockState state) {
             return this.reachable(pos) && !state.isAir()
-                && !(state.getBlock() instanceof FluidBlock)
+                && !(state.getBlock() instanceof LiquidBlock)
                 && (HMine.this.source == null || HMine.this.source.accepts(pos))
-                && state.getHardness(HMine.this.mc.world, pos) >= 0.0F;
+                && state.getDestroySpeed(HMine.this.mc.level, pos) >= 0.0F;
         }
 
         private boolean reachable(BlockPos pos) {
-            Vec3d eye = HMine.this.mc.player.getEyePos();
+            Vec3 eye = HMine.this.mc.player.getEyePosition();
 
             double px = Math.max(pos.getX(), Math.min(eye.x, pos.getX() + 1.0));
             double py = Math.max(pos.getY(), Math.min(eye.y, pos.getY() + 1.0));

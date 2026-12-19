@@ -10,8 +10,7 @@ import com.hunterbuddy.behavior.nodes.lifecycle.WithLease;
 import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Set;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
 
 public final class ShelterEntryTree {
@@ -26,7 +25,7 @@ public final class ShelterEntryTree {
         }
         BlockPos approach = center.north(3);
         for (int height = 2; height >= 0; height--) {
-            BlockPos candidate = center.north(3).up(height);
+            BlockPos candidate = center.north(3).above(height);
             if (MineGeometry.standing(logistics.world(), candidate)) {
                 approach = candidate;
                 break;

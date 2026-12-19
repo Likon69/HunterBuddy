@@ -7,7 +7,7 @@ import com.hunterbuddy.modules.regear.util.Utils;
 import java.io.File;
 import java.io.FileReader;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 /**
  * Polar (Archimedean) spiral area loader, ported from the
@@ -175,7 +175,7 @@ public class Circle extends AreaLoaderMode {
    @Override
    public void onTick() {
       super.onTick();
-      if (this.mc.player == null || this.mc.world == null || this.pd == null) {
+      if (this.mc.player == null || this.mc.level == null || this.pd == null) {
          return;
       }
 
@@ -185,7 +185,7 @@ public class Circle extends AreaLoaderMode {
       }
 
       if (System.nanoTime() < this.paused) {
-         Utils.setPressed(this.mc.options.forwardKey, false);
+         Utils.setPressed(this.mc.options.keyUp, false);
          return;
       }
 
@@ -220,7 +220,7 @@ public class Circle extends AreaLoaderMode {
       // Steer toward the goal (reference does yaw = atan2(...) - 90).
       double yaw = Math.toDegrees(Math.atan2(this.pd.goalZ - playerZ, this.pd.goalX - playerX)) - 90.0;
       this.steerYaw((float)yaw);
-      Utils.setPressed(this.mc.options.forwardKey, true);
+      Utils.setPressed(this.mc.options.keyUp, true);
    }
 
    private void updateGoalFromAngle() {
@@ -240,13 +240,13 @@ public class Circle extends AreaLoaderMode {
       int reachDist = ((Integer)this.searchArea.netherWaypointReachDistance.get()).intValue();
       if (this.goingToStart) {
          double distToSavedGoal = Math.sqrt(
-            this.mc.player.getBlockPos().getSquaredDistance((double)this.pd.centerX, this.mc.player.getY(), (double)this.pd.centerZ)
+            this.mc.player.blockPosition().distToLowCornerSqr((double)this.pd.centerX, this.mc.player.getY(), (double)this.pd.centerZ)
          );
          // Re-seed spiral goal then resume.
          this.updateGoalFromAngle();
          this.nextSpiralTarget = new BlockPos((int)Math.round(this.pd.goalX), this.mc.player.getBlockY(), (int)Math.round(this.pd.goalZ));
          double distToTarget = Math.sqrt(
-            this.mc.player.getBlockPos().getSquaredDistance(this.nextSpiralTarget.getX(), this.mc.player.getY(), this.nextSpiralTarget.getZ())
+            this.mc.player.blockPosition().distToLowCornerSqr(this.nextSpiralTarget.getX(), this.mc.player.getY(), this.nextSpiralTarget.getZ())
          );
          if (distToTarget < (double)reachDist) {
             this.goingToStart = false;
@@ -273,7 +273,7 @@ public class Circle extends AreaLoaderMode {
       }
 
       double distToTarget = Math.sqrt(
-         this.mc.player.getBlockPos().getSquaredDistance(this.nextSpiralTarget.getX(), this.mc.player.getY(), this.nextSpiralTarget.getZ())
+         this.mc.player.blockPosition().distToLowCornerSqr(this.nextSpiralTarget.getX(), this.mc.player.getY(), this.nextSpiralTarget.getZ())
       );
       if (distToTarget < (double)reachDist) {
          this.pd.currentAngle += this.radiansPerStep();

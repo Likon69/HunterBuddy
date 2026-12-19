@@ -11,10 +11,10 @@ import com.hunterbuddy.behavior.resource.Lease;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.function.LongSupplier;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.s2c.play.SetCursorItemS2CPacket;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.network.protocol.game.ClientboundSetCursorItemPacket;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
 final class InventoryCursor {
     record StackValue(String id, int count) {
@@ -64,12 +64,12 @@ final class InventoryCursor {
             if (!session.isOurs()) { quarantine.quarantine("bounded pickup lost its inventory authority"); return true; }
             return false;
         }
-        if (tickets.current().transaction().action() != SlotActionType.PICKUP && tickets.current().confirmed()) { tickets.current().released(); return true; }
+        if (tickets.current().transaction().action() != ClickType.PICKUP && tickets.current().confirmed()) { tickets.current().released(); return true; }
         if (!session.isOurs()) {
             quarantine.quarantine("inventory handler or player authority changed");
             return true;
         }
-        if (tickets.current().transaction().action() != SlotActionType.PICKUP && session.handler().getCursorStack().isEmpty()) {
+        if (tickets.current().transaction().action() != ClickType.PICKUP && session.handler().getCarried().isEmpty()) {
             if (!tickets.current().confirmed()) return false;
             tickets.current().released();
             return true;
@@ -81,17 +81,17 @@ final class InventoryCursor {
         }
         if (!tickets.current().emittedReturn() && tickets.current().cursor() != null) {
             Slot from = session.handler().slots.get(tickets.current().transaction().fromSlot());
-            if (session.handler().getCursorStack().isEmpty()) return false;
-            if (!matches(session.handler().getCursorStack(), tickets.current().transaction().expectedItemId(), tickets.current().transaction().expectedCount())
-                || !ItemStack.areEqual(session.handler().getCursorStack(), tickets.current().beforeAt(tickets.current().transaction().fromSlot()))
-                || !from.getStack().isEmpty() || !from.canInsert(session.handler().getCursorStack())) {
+            if (session.handler().getCarried().isEmpty()) return false;
+            if (!matches(session.handler().getCarried(), tickets.current().transaction().expectedItemId(), tickets.current().transaction().expectedCount())
+                || !ItemStack.matches(session.handler().getCarried(), tickets.current().beforeAt(tickets.current().transaction().fromSlot()))
+                || !from.getItem().isEmpty() || !from.mayPlace(session.handler().getCarried())) {
                 quarantine.quarantine("cursor cannot be returned safely");
                 return true;
             }
             if (!com.hunterbuddy.util.QuietClicks.readyOrSettle()) return false;
             tickets.current().markReturnEmitted();
             tickets.current().cursor(null);
-            emitter.emit(from.id, 0, SlotActionType.PICKUP);
+            emitter.emit(from.index, 0, ClickType.PICKUP);
         }
         return false;
     }
@@ -101,12 +101,12 @@ final class InventoryCursor {
             while (!cursors.isEmpty()) {
                 CursorReceipt receipt = cursors.removeFirst();
                 boolean manualReceiptMatches = (manual.current() != null && receipt.epoch() == epoch.current() && receipt.identity().equals(session.identity())
-                    && session.isOurs() && world.client().getNetworkHandler() != null
-                    && receipt.connection() == world.client().getNetworkHandler().getConnection());
+                    && session.isOurs() && world.client().getConnection() != null
+                    && receipt.connection() == world.client().getConnection().getConnection());
                 if (manualReceiptMatches) { manual.current().cursor(receipt.detailed().copy()); manual.current().confirm(session.handler()); }
                 boolean transferReceiptMatches = (tickets.current() != null && receipt.epoch() == epoch.current()
-                    && receipt.identity().equals(session.identity()) && world.available() && world.client().getNetworkHandler() != null
-                    && receipt.connection() == world.client().getNetworkHandler().getConnection());
+                    && receipt.identity().equals(session.identity()) && world.available() && world.client().getConnection() != null
+                    && receipt.connection() == world.client().getConnection().getConnection());
                 if (transferReceiptMatches) confirmations.acceptCursor(receipt.stack());
             }
         }
@@ -119,7 +119,7 @@ final class InventoryCursor {
         }
     }
 
-    void receive(WorldIdentity captured, Object connection, SetCursorItemS2CPacket packet) {
+    void receive(WorldIdentity captured, Object connection, ClientboundSetCursorItemPacket packet) {
         synchronized (cursors) {
             if (cursors.size() >= 64) cursors.removeFirst();
             cursors.addLast(new CursorReceipt(captured, epoch.current(), connection, StackValue.of(packet.contents()), packet.contents().copy()));

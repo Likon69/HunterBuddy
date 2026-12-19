@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.route.relocation;
 
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterRelocation {
     static final int STEP_BLOCKS = 64;
@@ -17,7 +17,7 @@ public final class HunterRelocation {
         double turn = step == 1 ? QUARTER_TURN : step == 2 ? -QUARTER_TURN : 0;
         double radians = Math.toRadians(heading + turn);
         int y = climb ? Math.min(topY - 2, feet.getY() + CLIMB_BLOCKS) : feet.getY();
-        target = BlockPos.ofFloored(feet.getX() - Math.sin(radians) * STEP_BLOCKS, y, feet.getZ() + Math.cos(radians) * STEP_BLOCKS);
+        target = BlockPos.containing(feet.getX() - Math.sin(radians) * STEP_BLOCKS, y, feet.getZ() + Math.cos(radians) * STEP_BLOCKS);
         attempt++;
         return target;
     }

@@ -1,8 +1,8 @@
 package com.hunterbuddy.modules.flowesp;
 
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.world.World;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 final class FlowScanner {
     private static final int CHUNK_SIZE = 16;
@@ -17,13 +17,13 @@ final class FlowScanner {
         this.overworldRules = new OverworldRules(options.dimensions);
     }
 
-    boolean scansDimension(RegistryKey<World> dimension) {
-        if (dimension == World.NETHER) return options.dimensions.netherEnabled.get();
-        return dimension == World.OVERWORLD && options.dimensions.overworldEnabled.get();
+    boolean scansDimension(ResourceKey<Level> dimension) {
+        if (dimension == Level.NETHER) return options.dimensions.netherEnabled.get();
+        return dimension == Level.OVERWORLD && options.dimensions.overworldEnabled.get();
     }
 
-    FlowChunk scan(WorldChunk chunk, RegistryKey<World> dimension) {
-        ScanRules rules = dimension == World.NETHER ? netherRules : overworldRules;
+    FlowChunk scan(LevelChunk chunk, ResourceKey<Level> dimension) {
+        ScanRules rules = dimension == Level.NETHER ? netherRules : overworldRules;
         ColumnWalker walker = new ColumnWalker(chunk, rules, options.animation.tipFluidLevel.get());
         for (int x = 0; x < CHUNK_SIZE; x++) {
             for (int z = 0; z < CHUNK_SIZE; z++) {

@@ -9,8 +9,8 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 
 public record HunterActivity(String server, HunterDimension dimension, int world, long tick, String id,
                       String action, String reason, Target goal, Target next, List<String> lines, Mode mode, int coverage, Detail detail) {
@@ -56,15 +56,15 @@ public record HunterActivity(String server, HunterDimension dimension, int world
     public boolean knownReason() { return reason != null && !reason.isBlank(); }
 
     public static HunterActivity current() {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         HunterActivity state = HunterJournal.get().activity();
         if (!HunterJournal.get().running() && HunterJournal.get().stopped() != null) return withReport(HunterJournal.get().stopped());
         if (!HunterJournal.get().running()) return queuedOrder(client);
-        return client.world == null || client.player == null || System.identityHashCode(client.world) != state.world() ? WAITING : state;
+        return client.level == null || client.player == null || System.identityHashCode(client.level) != state.world() ? WAITING : state;
     }
 
-    private static HunterActivity queuedOrder(MinecraftClient client) {
-        if (client.world == null) return WAITING;
+    private static HunterActivity queuedOrder(Minecraft client) {
+        if (client.level == null) return WAITING;
         String server = HunterWorldSession.serverOf(client);
         if (!HunterMapOrders.goPending(server) || HunterMapOrders.last(server) == null) return WAITING;
         return new HunterActivity(server, null, 0, 0, "", "Waiting", null, null, null, List.of("Waiting", ORDER + HunterMapOrders.last(server)), Mode.WAITING, NO_COVERAGE,

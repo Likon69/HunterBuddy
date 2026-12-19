@@ -12,10 +12,9 @@ import com.hunterbuddy.behavior.farmer.mission.MissionJournal;
 import com.hunterbuddy.behavior.resource.Outputs;
 import java.util.List;
 import java.util.function.Supplier;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.farmer.logistics.LogisticsContext;

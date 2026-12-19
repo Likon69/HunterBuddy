@@ -2,9 +2,9 @@ package com.hunterbuddy.modules.vanityesp;
 
 import java.util.function.Function;
 import java.util.function.Predicate;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
-record EntityRule(Predicate<Entity> matches, Function<Entity, Box> boxOf, Function<Entity, Vec3d> tracerTarget) {
+record EntityRule(Predicate<Entity> matches, Function<Entity, AABB> boxOf, Function<Entity, Vec3> tracerTarget) {
 }

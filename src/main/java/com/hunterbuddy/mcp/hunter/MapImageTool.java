@@ -11,7 +11,7 @@ import com.hunterbuddy.mcp.server.McpTool;
 import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.concurrent.atomic.AtomicBoolean;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public final class MapImageTool implements McpTool {
     private static final int MIN_RADIUS = 8;
@@ -48,7 +48,7 @@ public final class MapImageTool implements McpTool {
         if (!busy.compareAndSet(false, true)) throw new IllegalArgumentException("map image busy");
         try {
             HunterMcpMapRendered rendered = client.world(() -> HunterMcpBridge.mapImage(coords, ids, request));
-            return rendered.write(MinecraftClient.getInstance().runDirectory.toPath()).toString();
+            return rendered.write(Minecraft.getInstance().gameDirectory.toPath()).toString();
         } finally {
             busy.set(false);
         }

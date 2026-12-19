@@ -10,7 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class BaritoneBridge {
     private final BaritoneCorridor corridor = new BaritoneCorridor();
@@ -112,7 +112,7 @@ public final class BaritoneBridge {
     private boolean playerIn(String dimension) {
         IBaritone current = instance();
         return current.getPlayerContext().player() != null
-            && current.getPlayerContext().world().getRegistryKey().getValue().toString().equals(dimension);
+            && current.getPlayerContext().world().dimension().identifier().toString().equals(dimension);
     }
 
     public void pathCorridor(long[] cells) {
@@ -123,8 +123,8 @@ public final class BaritoneBridge {
     public void clearPathCorridor() { pathCorridor(new long[0]); }
 
     public void flyTo(BlockPos destination) {
-        var player = net.minecraft.client.MinecraftClient.getInstance().player;
-        lastSentDistance = player == null ? Double.NaN : Math.sqrt(player.getBlockPos().getSquaredDistance(destination));
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        lastSentDistance = player == null ? Double.NaN : Math.sqrt(player.blockPosition().distSqr(destination));
         com.hunterbuddy.behavior.mc.flight.FlightEvents.note("elytra-pathTo");
         requireInstance().getElytraProcess().pathTo(destination);
     }

@@ -95,7 +95,7 @@ public final class HunterMcp extends Module {
         java.nio.file.Path jar = FabricLoader.getInstance().getModContainer("hunterbuddy").orElseThrow().getOrigin().getPaths().stream()
             .filter(path -> path.toString().endsWith(".jar")).findFirst().orElse(null);
         McpBuild build = new McpBuild(version, jar);
-        McpTests tests = new McpTests(mc.runDirectory.toPath(), build, coords);
+        McpTests tests = new McpTests(mc.gameDirectory.toPath(), build, coords);
         game = new McpGame(coords, tests, text -> text.replace(secret, "[token hidden]"), connectPolicy, allowedServers::get);
         List<McpTool> tools = new java.util.ArrayList<>(List.of(new HunterStatusTool(client, coords), new PlayerStateTool(client, coords), new LogTailTool(coords),
             new HunterToggleTool(client, coords), new HunterPauseTool(client, coords), new HunterResumeTool(client, coords), new HunterResetTool(client),
@@ -134,8 +134,8 @@ public final class HunterMcp extends Module {
     }
 
     private void captureOrigin() {
-        if (mc.player == null || mc.world == null) return;
-        coords.origin(McpDimension.key(mc.world.getRegistryKey().getValue().toString()), mc.player.getX(), mc.player.getY(), mc.player.getZ());
+        if (mc.player == null || mc.level == null) return;
+        coords.origin(McpDimension.key(mc.level.dimension().identifier().toString()), mc.player.getX(), mc.player.getY(), mc.player.getZ());
     }
 
     private void failed(String reason) {
@@ -161,7 +161,7 @@ public final class HunterMcp extends Module {
         var label = list.add(theme.label("Token is stored in a separate config file")).widget();
         WButton copy = list.add(theme.button("Copy token")).widget();
         copy.action = () -> {
-            try { mc.keyboard.setClipboard(token.get()); label.set("token copied"); }
+            try { mc.keyboardHandler.setClipboard(token.get()); label.set("token copied"); }
             catch (Exception error) { label.set("token copy failed"); }
         };
         WButton button = list.add(theme.button("Regenerate token")).widget();
@@ -175,12 +175,12 @@ public final class HunterMcp extends Module {
         };
         WButton claude = list.add(theme.button("Copy Claude command")).widget();
         claude.action = () -> {
-            try { mc.keyboard.setClipboard(McpConnection.claude(port.get(), token.get())); label.set("copied"); }
+            try { mc.keyboardHandler.setClipboard(McpConnection.claude(port.get(), token.get())); label.set("copied"); }
             catch (Exception error) { label.set("copy failed"); }
         };
         WButton codex = list.add(theme.button("Copy Codex config")).widget();
         codex.action = () -> {
-            try { mc.keyboard.setClipboard(McpConnection.codex(port.get(), token.get())); label.set("copied"); }
+            try { mc.keyboardHandler.setClipboard(McpConnection.codex(port.get(), token.get())); label.set("copied"); }
             catch (Exception error) { label.set("copy failed"); }
         };
         return list;

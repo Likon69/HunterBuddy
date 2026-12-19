@@ -1,6 +1,6 @@
 package com.hunterbuddy.render;
 
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public final class DroneCullGuard {
     private static final double RELEASE_SECONDS = 1.0;
@@ -25,18 +25,18 @@ public final class DroneCullGuard {
         if (!saved) return;
 
         saved = false;
-        MinecraftClient client = MinecraftClient.getInstance();
-        client.chunkCullingEnabled = original;
-        if (client.worldRenderer != null) client.worldRenderer.scheduleTerrainUpdate();
+        Minecraft client = Minecraft.getInstance();
+        client.smartCull = original;
+        if (client.levelRenderer != null) client.levelRenderer.needsUpdate();
     }
 
     private void disable() {
         if (saved) return;
 
-        MinecraftClient client = MinecraftClient.getInstance();
-        original = client.chunkCullingEnabled;
+        Minecraft client = Minecraft.getInstance();
+        original = client.smartCull;
         saved = true;
-        client.chunkCullingEnabled = false;
-        if (client.worldRenderer != null) client.worldRenderer.scheduleTerrainUpdate();
+        client.smartCull = false;
+        if (client.levelRenderer != null) client.levelRenderer.needsUpdate();
     }
 }

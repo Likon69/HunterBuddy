@@ -1,11 +1,11 @@
 package com.hunterbuddy.modules.caveair;
 
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.world.World;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 public final class CaveAirEngine {
     private static final int CHUNK_SHIFT = 4;
@@ -16,7 +16,7 @@ public final class CaveAirEngine {
     private static final int EVICTION_MARGIN_CHUNKS = 2;
     private static final double BLOCKS_PER_CHUNK = 16.0;
 
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
     private final CaveAirOptions options;
     private final ResultCache cache = new ResultCache();
     private final ScanDispatcher dispatcher = new ScanDispatcher(this::scanChunk);
@@ -68,13 +68,13 @@ public final class CaveAirEngine {
     }
 
     public boolean isDimensionEnabled() {
-        if (mc.world == null) return false;
-        if (mc.world.getRegistryKey() == World.OVERWORLD) return options.overworld.get();
-        if (mc.world.getRegistryKey() == World.NETHER) return options.nether.get();
-        return mc.world.getRegistryKey() == World.END && options.end.get();
+        if (mc.level == null) return false;
+        if (mc.level.dimension() == Level.OVERWORLD) return options.overworld.get();
+        if (mc.level.dimension() == Level.NETHER) return options.nether.get();
+        return mc.level.dimension() == Level.END && options.end.get();
     }
 
-    public void onChunkLoaded(WorldChunk chunk) {
+    public void onChunkLoaded(LevelChunk chunk) {
         if (isDimensionEnabled()) {
             dispatcher.queue(chunk.getPos().toLong());
         }
@@ -82,7 +82,7 @@ public final class CaveAirEngine {
 
     public void onBlockUpdated(BlockPos pos) {
         if (!isDimensionEnabled()) return;
-        long key = ChunkPos.toLong(pos.getX() >> CHUNK_SHIFT, pos.getZ() >> CHUNK_SHIFT);
+        long key = ChunkPos.asLong(pos.getX() >> CHUNK_SHIFT, pos.getZ() >> CHUNK_SHIFT);
         if (dispatcher.isScanning(key)) return;
         cache.remove(key);
         dispatcher.queue(key);
@@ -92,13 +92,13 @@ public final class CaveAirEngine {
         if (mc.player == null || !isDimensionEnabled()) return;
         ticks++;
         if (ticks % DISPATCH_PERIOD == 0) {
-            dispatcher.dispatch(mc.player.getChunkPos());
+            dispatcher.dispatch(mc.player.chunkPosition());
         }
         if (ticks % CLUSTER_PERIOD == 0) {
-            lists.rebuildClusters(mc.player.getEyePos());
+            lists.rebuildClusters(mc.player.getEyePosition());
         }
         if (ticks % CAVE_AIR_PERIOD == 0) {
-            lists.rebuildCaveAir(mc.player.getEyePos());
+            lists.rebuildCaveAir(mc.player.getEyePosition());
         }
         if (ticks >= EVICTION_PERIOD) {
             ticks = 0;
@@ -109,17 +109,17 @@ public final class CaveAirEngine {
     private void evictFarChunks() {
         double range = Math.max(options.renderDistance.get(), options.caveAirRenderDistance.get());
         double maxChunks = range / BLOCKS_PER_CHUNK + EVICTION_MARGIN_CHUNKS;
-        int evicted = cache.evictBeyond(mc.player.getChunkPos(), maxChunks);
+        int evicted = cache.evictBeyond(mc.player.chunkPosition(), maxChunks);
         if (options.debug.get()) {
             ChatUtils.info("Evicted %d far chunks", evicted);
         }
     }
 
     private void scanChunk(long chunkKey) {
-        if (mc.world == null) return;
-        WorldChunk chunk = mc.world.getChunkManager().getWorldChunk(ChunkPos.getPackedX(chunkKey), ChunkPos.getPackedZ(chunkKey));
+        if (mc.level == null) return;
+        LevelChunk chunk = mc.level.getChunkSource().getChunkNow(ChunkPos.getX(chunkKey), ChunkPos.getZ(chunkKey));
         if (chunk == null) return;
-        ChunkResult result = scanner.scan(mc.world, chunk);
+        ChunkResult result = scanner.scan(mc.level, chunk);
         if (result.isEmpty()) {
             cache.remove(chunkKey);
             return;

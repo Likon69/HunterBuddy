@@ -5,8 +5,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.block.Blocks;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
 
 public final class HunterRegearPortalExit {
     public static final int EXIT_TICKS = 70;
@@ -22,7 +22,7 @@ public final class HunterRegearPortalExit {
     private int siteWalks;
 
     public static boolean contact(BlockPos feet, Predicate<BlockPos> portal) {
-        for (BlockPos level : new BlockPos[] {feet, feet.up()}) {
+        for (BlockPos level : new BlockPos[] {feet, feet.above()}) {
             if (portal.test(level) || portal.test(level.north()) || portal.test(level.south()) || portal.test(level.east()) || portal.test(level.west())) return true;
         }
         return false;
@@ -32,21 +32,21 @@ public final class HunterRegearPortalExit {
         List<BlockPos> cells = new ArrayList<>();
         for (int dx = -SEARCH_RADIUS; dx <= SEARCH_RADIUS; dx++) {
             for (int dz = -SEARCH_RADIUS; dz <= SEARCH_RADIUS; dz++) {
-                for (int dy = -1; dy <= 1; dy++) cells.add(feet.add(dx, dy, dz));
+                for (int dy = -1; dy <= 1; dy++) cells.add(feet.offset(dx, dy, dz));
             }
         }
-        cells.sort(Comparator.comparingDouble(cell -> cell.getSquaredDistance(feet)));
-        for (BlockPos cell : cells) if (tenable.test(cell) && boxFitsAround.test(cell.down())) return cell.toImmutable();
+        cells.sort(Comparator.comparingDouble(cell -> cell.distSqr(feet)));
+        for (BlockPos cell : cells) if (tenable.test(cell) && boxFitsAround.test(cell.below())) return cell.immutable();
         return null;
     }
 
     public static boolean tenable(WorldReader world, BlockPos cell) {
-        if (!world.inBounds(cell.up()) || !world.loaded(cell) || !world.loaded(cell.up()) || !world.loaded(cell.down())) return false;
-        if (!world.state(cell).isAir() || !world.state(cell.up()).isAir()) return false;
-        if (!world.state(cell.down()).isSolidBlock(world.client().world, cell.down())) return false;
-        BlockPos below = cell.down();
+        if (!world.inBounds(cell.above()) || !world.loaded(cell) || !world.loaded(cell.above()) || !world.loaded(cell.below())) return false;
+        if (!world.state(cell).isAir() || !world.state(cell.above()).isAir()) return false;
+        if (!world.state(cell.below()).isRedstoneConductor(world.client().level, cell.below())) return false;
+        BlockPos below = cell.below();
         for (BlockPos near : new BlockPos[] {below, below.north(), below.south(), below.east(), below.west()}) {
-            if (world.loaded(near) && world.state(near).isOf(Blocks.MAGMA_BLOCK)) return false;
+            if (world.loaded(near) && world.state(near).is(Blocks.MAGMA_BLOCK)) return false;
         }
         return !HunterRegearBox.lavaNear(world, cell, 0, 1);
     }
@@ -71,7 +71,7 @@ public final class HunterRegearPortalExit {
 
     public void noteCut(BlockPos box) {
         if (!box.equals(cutBox)) {
-            cutBox = box.toImmutable();
+            cutBox = box.immutable();
             cuts = 0;
         }
         cuts++;

@@ -4,8 +4,8 @@ import baritone.api.BaritoneAPI;
 import baritone.api.pathing.goals.GoalXZ;
 import baritone.api.process.IElytraProcess;
 import com.hunterbuddy.modules.regear.util.BaritoneHelper;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 
 final class AreaBaritoneGoals {
     private static final long SET_COOLDOWN_MS = 2000;
@@ -15,7 +15,7 @@ final class AreaBaritoneGoals {
 
     private final AreaLoader area;
     private final AreaDebug debug;
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
 
     private BlockPos currentGoal;
     private boolean started;
@@ -73,7 +73,7 @@ final class AreaBaritoneGoals {
         if (currentGoal == null || mc.player == null) return false;
         long now = System.currentTimeMillis();
         if (now - lastStuckCheckMs < STUCK_CHECK_INTERVAL_MS) return false;
-        BlockPos position = mc.player.getBlockPos();
+        BlockPos position = mc.player.blockPosition();
         boolean stuck = countStall(position);
         lastStuckCheckMs = now;
         lastStuckCheckPos = position;

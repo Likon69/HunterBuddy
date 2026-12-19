@@ -4,16 +4,15 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.texture.NativeImage;
-import net.minecraft.client.texture.NativeImageBackedTexture;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.resources.Identifier;
 
 final class HunterTerrainTileCache implements AutoCloseable {
     static final int MIN_CAPACITY = 16;
     static final int WANTED_MULTIPLE = 2;
 
-    record Tile(Identifier id, NativeImageBackedTexture texture, HunterTerrainTileBuilder.Stamp stamp, long signature, long builtAt) {
+    record Tile(Identifier id, DynamicTexture texture, HunterTerrainTileBuilder.Stamp stamp, long signature, long builtAt) {
         boolean blank() { return id == null; }
     }
 
@@ -41,20 +40,20 @@ final class HunterTerrainTileCache implements AutoCloseable {
             return;
         }
         if (built.outcome() == HunterTerrainTileBuilder.Outcome.BLANK) {
-            if (old != null && !old.blank()) MinecraftClient.getInstance().getTextureManager().destroyTexture(old.id());
+            if (old != null && !old.blank()) Minecraft.getInstance().getTextureManager().release(old.id());
             tiles.put(built.key(), new Tile(null, null, built.stamp(), built.signature(), now));
             trim(keep, wanted);
             return;
         }
         if (old != null && !old.blank()) {
-            old.texture().setImage(built.image());
+            old.texture().setPixels(built.image());
             old.texture().upload();
             tiles.put(built.key(), new Tile(old.id(), old.texture(), built.stamp(), built.signature(), now));
             return;
         }
-        Identifier id = Identifier.of("hunterbuddy", prefix + "/" + serial++);
-        NativeImageBackedTexture texture = new NativeImageBackedTexture(() -> id.toString(), built.image());
-        MinecraftClient.getInstance().getTextureManager().registerTexture(id, texture);
+        Identifier id = Identifier.fromNamespaceAndPath("hunterbuddy", prefix + "/" + serial++);
+        DynamicTexture texture = new DynamicTexture(() -> id.toString(), built.image());
+        Minecraft.getInstance().getTextureManager().register(id, texture);
         tiles.put(built.key(), new Tile(id, texture, built.stamp(), built.signature(), now));
         trim(keep, wanted);
     }
@@ -65,14 +64,14 @@ final class HunterTerrainTileCache implements AutoCloseable {
         while (tiles.size() > limit && eldest.hasNext()) {
             Map.Entry<HunterTerrainTileGrid.Key, Tile> entry = eldest.next();
             if (keep.contains(entry.getKey())) continue;
-            if (!entry.getValue().blank()) MinecraftClient.getInstance().getTextureManager().destroyTexture(entry.getValue().id());
+            if (!entry.getValue().blank()) Minecraft.getInstance().getTextureManager().release(entry.getValue().id());
             eldest.remove();
         }
     }
 
     @Override
     public void close() {
-        for (Tile tile : tiles.values()) if (!tile.blank()) MinecraftClient.getInstance().getTextureManager().destroyTexture(tile.id());
+        for (Tile tile : tiles.values()) if (!tile.blank()) Minecraft.getInstance().getTextureManager().release(tile.id());
         tiles.clear();
     }
 }

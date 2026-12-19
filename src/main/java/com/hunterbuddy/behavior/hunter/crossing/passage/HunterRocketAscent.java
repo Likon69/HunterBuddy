@@ -10,7 +10,6 @@ import com.hunterbuddy.behavior.nodes.flow.Condition;
 import com.hunterbuddy.behavior.nodes.flow.Deferred;
 import com.hunterbuddy.behavior.nodes.recovery.Succeed;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
-import net.minecraft.util.math.BlockPos;
 import com.hunterbuddy.behavior.nodes.flow.Selector;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.lifecycle.InventoryMilestone;
@@ -21,6 +20,7 @@ import com.hunterbuddy.behavior.nodes.timing.Timeout;
 import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Set;
+import net.minecraft.core.BlockPos;
 
 final class HunterRocketAscent {
     private static final int HEADROOM_TICKS = HunterAscentCheck.BREAK_LIMIT_TICKS * HunterAscentCheck.HEADROOM_CELLS;
@@ -66,7 +66,7 @@ final class HunterRocketAscent {
     static Node digColumn(HunterRoute route, HunterAscentRun run, BlockPos from, BlockPos to) {
         int[] dug = {0};
         route.crossingRun().ascentShaft().note(from);
-        return new Sequence("dig-the-neighbour-column", digIfSolid(route, run, to, dug), digIfSolid(route, run, to.up(), dug),
+        return new Sequence("dig-the-neighbour-column", digIfSolid(route, run, to, dug), digIfSolid(route, run, to.above(), dug),
             new InventoryMilestone("note-step-out-dug", ctx -> route.runtime().log("ROCKET_ASCENT stage=step-out dug=" + dug[0]
                 + " from=" + from.toShortString() + " to=" + to.toShortString())),
             new Deferred("walk-into-the-dug-column", () -> GroundTravel.withoutBreaking(to, route.baritone(), route.outputs())));

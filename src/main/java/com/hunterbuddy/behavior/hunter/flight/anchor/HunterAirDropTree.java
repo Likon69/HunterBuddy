@@ -24,7 +24,7 @@ import com.hunterbuddy.behavior.trees.flight.FlightTakeoffTree;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterAirDropTree {
     private static final int RECOVERY_TICKS = 2400;
@@ -53,7 +53,7 @@ public final class HunterAirDropTree {
 
     static boolean needsRecovery(HunterDropFlight drop, Sensors sensors, BlockPos anchor, BlockPos stand) {
         return drop.cut() != null && sensors.dimensionKey().equals(drop.dimension()) && !sensors.gliding()
-            && !HunterAnchorSupport.onCell(sensors, anchor) && !HunterAnchorSupport.onCell(sensors, stand == null ? null : stand.down());
+            && !HunterAnchorSupport.onCell(sensors, anchor) && !HunterAnchorSupport.onCell(sensors, stand == null ? null : stand.below());
     }
 
     public static Node recover(HunterRoute route, HunterDropFlight drop, Supplier<BlockPos> anchor, Supplier<BlockPos> stand) {

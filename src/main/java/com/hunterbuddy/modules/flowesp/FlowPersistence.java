@@ -13,7 +13,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 final class FlowPersistence {
     private static final int FORMAT_MAGIC = 0x464C5731;
@@ -34,7 +34,7 @@ final class FlowPersistence {
     }
 
     private Path directory() {
-        return MinecraftClient.getInstance().runDirectory.toPath().resolve("meteor-client").resolve("flow-esp-cache");
+        return Minecraft.getInstance().gameDirectory.toPath().resolve("meteor-client").resolve("flow-esp-cache");
     }
 
     void start() {

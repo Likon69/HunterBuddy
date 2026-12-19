@@ -3,10 +3,10 @@ package com.hunterbuddy.modules.tradingsystem.stages;
 import com.hunterbuddy.util.QuietClicks;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import com.hunterbuddy.modules.tradingsystem.ExperienceTraderModule;
 import com.hunterbuddy.modules.tradingsystem.utilites.Stage;
 import org.lwjgl.glfw.GLFW;
@@ -30,31 +30,31 @@ public class CraftStage extends Stage {
             this.timing = System.currentTimeMillis();
         }
 
-        if (client.currentScreen == null) {
+        if (client.screen == null) {
             client.setScreen(new InventoryScreen(getPlayer()));
             return false;
         }
 
-        if (client.currentScreen instanceof InventoryScreen screen) {
+        if (client.screen instanceof InventoryScreen screen) {
             if (!this.isFilled) {
                 if (!QuietClicks.readyOrSettle()) return false;
 
                 if (processFillCraftInput(screen)) {
                     super.mainModule.setTimeToClear(false);
-                    screen.close();
+                    screen.onClose();
                     return true;
                 }
                 else this.isFilled = true;
                 return false;
             }
             else {
-                if (screen.getScreenHandler().getSlot(0).getStack().getItem().equals(Items.EMERALD)) {
+                if (screen.getMenu().getSlot(0).getItem().getItem().equals(Items.EMERALD)) {
                     if (!QuietClicks.readyOrSettle()) return false;
 
                     processGettingResult(screen);
                     reset();
                     return false;
-                } else if (!screen.getScreenHandler().getSlot(0).getStack().getItem().equals(Items.AIR)) {
+                } else if (!screen.getMenu().getSlot(0).getItem().getItem().equals(Items.AIR)) {
                     throw new RuntimeException("Got invalid craft.");
                 } else {
                     if (this.waitTime >= super.mainModule.maxServerTimeout.get() * 1000) {
@@ -78,35 +78,35 @@ public class CraftStage extends Stage {
         if (result.slot() == -1) return true;
 
         int slot = result.isHotbar() ? result.slot() + 36 : result.slot();
-        ItemStack copied = screen.getScreenHandler().getSlot(slot).getStack().copy();
+        ItemStack copied = screen.getMenu().getSlot(slot).getItem().copy();
 
-        requireNonNull(client.interactionManager).clickSlot(
-            screen.getScreenHandler().syncId,
+        requireNonNull(client.gameMode).handleInventoryMouseClick(
+            screen.getMenu().containerId,
             slot,
             GLFW.GLFW_MOUSE_BUTTON_LEFT,
-            SlotActionType.PICKUP,
+            ClickType.PICKUP,
             getPlayer()
         );
-        requireNonNull(client.interactionManager).clickSlot(
-            screen.getScreenHandler().syncId,
+        requireNonNull(client.gameMode).handleInventoryMouseClick(
+            screen.getMenu().containerId,
             1,
             GLFW.GLFW_MOUSE_BUTTON_LEFT,
-            SlotActionType.PICKUP,
+            ClickType.PICKUP,
             getPlayer()
         );
 
-        screen.getScreenHandler().getSlot(slot).setStack(ItemStack.EMPTY);
-        screen.getScreenHandler().getSlot(1).setStack(copied.copy());
+        screen.getMenu().getSlot(slot).setByPlayer(ItemStack.EMPTY);
+        screen.getMenu().getSlot(1).setByPlayer(copied.copy());
 
         return false;
     }
 
     private void processGettingResult(InventoryScreen screen) {
-        requireNonNull(client.interactionManager).clickSlot(
-            screen.getScreenHandler().syncId,
+        requireNonNull(client.gameMode).handleInventoryMouseClick(
+            screen.getMenu().containerId,
             0,
             GLFW.GLFW_MOUSE_BUTTON_LEFT,
-            SlotActionType.QUICK_MOVE,
+            ClickType.QUICK_MOVE,
             getPlayer()
         );
 

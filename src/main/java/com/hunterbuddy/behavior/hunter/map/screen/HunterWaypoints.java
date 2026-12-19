@@ -10,7 +10,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
-import net.minecraft.world.World;
+import net.minecraft.world.level.Level;
 import xaero.common.minimap.waypoints.Waypoint;
 import xaero.hud.minimap.BuiltInHudModules;
 import xaero.hud.minimap.module.MinimapSession;
@@ -101,7 +101,7 @@ public final class HunterWaypoints {
         }
 
         private static Book open(HunterDimension dimension) {
-            MinimapWorld world = WaypointAPI.getMinimapWorld(dimension == HunterDimension.OVERWORLD ? World.OVERWORLD : World.NETHER);
+            MinimapWorld world = WaypointAPI.getMinimapWorld(dimension == HunterDimension.OVERWORLD ? Level.OVERWORLD : Level.NETHER);
             WaypointSet set = world == null ? null : world.getCurrentWaypointSet();
             return set == null ? null : new Book(world, set);
         }

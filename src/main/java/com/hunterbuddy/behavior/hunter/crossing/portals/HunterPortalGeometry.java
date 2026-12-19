@@ -3,10 +3,10 @@ package com.hunterbuddy.behavior.hunter.crossing.portals;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 
 public final class HunterPortalGeometry {
     private static final int LOCAL_BITS = 4;
@@ -18,34 +18,34 @@ public final class HunterPortalGeometry {
         Direction normal = normal(portal, x, z);
         double along = portal.along() == Direction.EAST ? x - portal.base().getX() : z - portal.base().getZ();
         int column = Math.clamp((int) Math.round(along - 0.5), 0, portal.width() - 1);
-        return portal.base().offset(normal).offset(portal.along(), column);
+        return portal.base().relative(normal).relative(portal.along(), column);
     }
 
     static Direction normal(HunterPortalShape portal, double x, double z) {
-        Direction normal = portal.along().rotateYClockwise();
-        double side = (x - portal.base().getX() - 0.5) * normal.getOffsetX()
-            + (z - portal.base().getZ() - 0.5) * normal.getOffsetZ();
+        Direction normal = portal.along().getClockWise();
+        double side = (x - portal.base().getX() - 0.5) * normal.getStepX()
+            + (z - portal.base().getZ() - 0.5) * normal.getStepZ();
         return side >= 0 ? normal : normal.getOpposite();
     }
 
     static BlockPos supportedStand(HunterPortalShape portal, double x, double z, WorldReader world) {
         BlockPos near = stand(portal, x, z);
         if (supported(world, near)) return near;
-        BlockPos far = near.offset(normal(portal, x, z), -2);
-        return supported(world, far) ? far : near.offset(normal(portal, x, z), -1);
+        BlockPos far = near.relative(normal(portal, x, z), -2);
+        return supported(world, far) ? far : near.relative(normal(portal, x, z), -1);
     }
 
     public static boolean supported(WorldReader world, BlockPos stand) {
-        BlockPos below = stand.down();
+        BlockPos below = stand.below();
         if (!world.inBounds(below) || !world.loaded(below)) return false;
         BlockState state = world.state(below);
         return state.getFluidState().isEmpty()
-            && Block.isFaceFullSquare(state.getCollisionShape(world.client().world, below), Direction.UP);
+            && Block.isFaceFull(state.getCollisionShape(world.client().level, below), Direction.UP);
     }
 
     public static boolean floating(WorldReader world, HunterPortalShape shape) {
         BlockPos front = stand(shape, shape.base().getX(), shape.base().getZ());
-        return !supported(world, front) && !supported(world, front.offset(facing(shape, front), -2));
+        return !supported(world, front) && !supported(world, front.relative(facing(shape, front), -2));
     }
 
     static Direction facing(HunterPortalShape shape, BlockPos stand) {
@@ -73,7 +73,7 @@ public final class HunterPortalGeometry {
 
     private static boolean overlapsChunk(HunterPortalShape shape, int x, int z) {
         for (int column = 0; column < shape.width(); column++) {
-            BlockPos point = shape.base().offset(shape.along(), column);
+            BlockPos point = shape.base().relative(shape.along(), column);
             if (point.getX() >> LOCAL_BITS == x && point.getZ() >> LOCAL_BITS == z) return true;
         }
         return false;
@@ -81,5 +81,5 @@ public final class HunterPortalGeometry {
 
     public static String portalKey(HunterDimension dimension, HunterPortal portal) { return dimension + ":" + portal.id(); }
 
-    public static BlockPos portalPoint(HunterPortal portal) { return BlockPos.ofFloored(portal.x(), portal.y(), portal.z()); }
+    public static BlockPos portalPoint(HunterPortal portal) { return BlockPos.containing(portal.x(), portal.y(), portal.z()); }
 }

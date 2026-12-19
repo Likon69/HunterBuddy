@@ -6,10 +6,10 @@ import java.util.concurrent.atomic.AtomicLong;
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
-import net.minecraft.network.ClientConnection;
-import net.minecraft.network.packet.s2c.play.EntityDamageS2CPacket;
-import net.minecraft.network.packet.s2c.play.ItemPickupAnimationS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundTakeItemEntityPacket;
 
 public final class ServerFacts {
     private static final int SETBACK_TICKS = 20;
@@ -19,7 +19,7 @@ public final class ServerFacts {
     private final AtomicBoolean hurt = new AtomicBoolean();
     private final AtomicLong hurtAt = new AtomicLong(-1);
     private final AtomicInteger attacker = new AtomicInteger(-1);
-    private volatile ClientConnection connection;
+    private volatile Connection connection;
     private volatile int playerId = -1;
     private volatile long clientTick;
     private volatile boolean sampling;
@@ -42,7 +42,7 @@ public final class ServerFacts {
         return correctedAt < 0 || clientTick - correctedAt >= SETBACK_TICKS;
     }
 
-    public void bind(int playerId, ClientConnection connection) {
+    public void bind(int playerId, Connection connection) {
         if (this.connection != connection || this.playerId != playerId) {
             this.playerId = -1;
             pickups.set(0);
@@ -62,16 +62,16 @@ public final class ServerFacts {
     @EventHandler(priority = EventPriority.LOWEST)
     private void onReceive(PacketEvent.Receive event) {
         if (event.isCancelled()) return;
-        if (event.packet instanceof PlayerPositionLookS2CPacket) {
+        if (event.packet instanceof ClientboundPlayerPositionPacket) {
             setbackAt.set(clientTick + (sampling ? 0 : 1));
             setbacks.incrementAndGet();
             return;
         }
         int localId = playerId;
         if (localId < 0 || event.connection != connection) return;
-        if (event.packet instanceof ItemPickupAnimationS2CPacket pickup && pickup.getCollectorEntityId() == localId) {
-            pickups.addAndGet(Math.max(0, pickup.getStackAmount()));
-        } else if (event.packet instanceof EntityDamageS2CPacket damage && damage.entityId() == localId
+        if (event.packet instanceof ClientboundTakeItemEntityPacket pickup && pickup.getPlayerId() == localId) {
+            pickups.addAndGet(Math.max(0, pickup.getAmount()));
+        } else if (event.packet instanceof ClientboundDamageEventPacket damage && damage.entityId() == localId
             && damage.sourceCauseId() >= 0 && damage.sourceCauseId() != localId) {
             attacker.set(damage.sourceCauseId());
             hurtAt.set(clientTick + 1);

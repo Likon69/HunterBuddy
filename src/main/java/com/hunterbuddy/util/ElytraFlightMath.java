@@ -1,10 +1,10 @@
 package com.hunterbuddy.util;
 
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantments;
 
 /**
  * How much gliding a player is actually carrying.
@@ -42,13 +42,13 @@ public final class ElytraFlightMath {
      *                   a breaking chestplate
      */
     public static int flightSecondsOf(ItemStack stack, double reservePct) {
-        if (!stack.isOf(Items.ELYTRA)) return 0;
+        if (!stack.is(Items.ELYTRA)) return 0;
 
         int max = stack.getMaxDamage();
         if (max <= 0) return 0;
 
         int reserve = Math.max(1, (int) Math.ceil(max * reservePct / 100.0));
-        int usable = Math.max(0, max - stack.getDamage() - reserve);
+        int usable = Math.max(0, max - stack.getDamageValue() - reserve);
 
         return usable * (unbreakingLevelOf(stack) + 1);
     }
@@ -60,8 +60,8 @@ public final class ElytraFlightMath {
      * shared multiplier would be wrong for most of them.
      */
     public static int unbreakingLevelOf(ItemStack stack) {
-        for (var entry : stack.getEnchantments().getEnchantmentEntries()) {
-            if (entry.getKey().matchesKey(Enchantments.UNBREAKING)) return entry.getIntValue();
+        for (var entry : stack.getEnchantments().entrySet()) {
+            if (entry.getKey().is(Enchantments.UNBREAKING)) return entry.getIntValue();
         }
 
         return 0;
@@ -74,31 +74,31 @@ public final class ElytraFlightMath {
      * {@code main.size() + EQUIPMENT_SLOTS.size()}, so walking it would pass over the chest
      * slot and count the worn elytra a second time on top of the explicit add.
      */
-    public static int totalUsableSeconds(PlayerEntity player, double reservePct) {
+    public static int totalUsableSeconds(Player player, double reservePct) {
         if (player == null) return 0;
 
         int total = 0;
-        var inventory = player.getInventory().getMainStacks();
+        var inventory = player.getInventory().getNonEquipmentItems();
 
         for (int i = 0; i < inventory.size(); i++) {
             total += flightSecondsOf(inventory.get(i), reservePct);
         }
 
-        return total + flightSecondsOf(player.getEquippedStack(EquipmentSlot.CHEST), reservePct);
+        return total + flightSecondsOf(player.getItemBySlot(EquipmentSlot.CHEST), reservePct);
     }
 
     /** Wearable elytras the player carries, the worn one included. */
-    public static int countUsableElytras(PlayerEntity player, double reservePct) {
+    public static int countUsableElytras(Player player, double reservePct) {
         if (player == null) return 0;
 
         int count = 0;
-        var inventory = player.getInventory().getMainStacks();
+        var inventory = player.getInventory().getNonEquipmentItems();
 
         for (int i = 0; i < inventory.size(); i++) {
             if (flightSecondsOf(inventory.get(i), reservePct) > 0) count++;
         }
 
-        if (flightSecondsOf(player.getEquippedStack(EquipmentSlot.CHEST), reservePct) > 0) count++;
+        if (flightSecondsOf(player.getItemBySlot(EquipmentSlot.CHEST), reservePct) > 0) count++;
 
         return count;
     }

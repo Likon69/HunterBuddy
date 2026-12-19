@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.theme;
 
-import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.GuiGraphics;
 
 public final class HunterMapRound {
     public static final int RADIUS = 2;
@@ -13,11 +13,11 @@ public final class HunterMapRound {
         return rows;
     }
 
-    public static void fill(DrawContext context, int left, int top, int right, int bottom, int color) {
+    public static void fill(GuiGraphics context, int left, int top, int right, int bottom, int color) {
         fill(context, left, top, right, bottom, color, RADIUS);
     }
 
-    public static void fill(DrawContext context, int left, int top, int right, int bottom, int color, int radius) {
+    public static void fill(GuiGraphics context, int left, int top, int right, int bottom, int color, int radius) {
         int fitted = Math.min(radius, Math.min((right - left) / 2, (bottom - top) / 2));
         if (fitted <= 0) {
             context.fill(left, top, right, bottom, color);

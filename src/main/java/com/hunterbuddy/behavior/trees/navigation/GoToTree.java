@@ -43,8 +43,8 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
-import net.minecraft.block.FluidBlock;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.LiquidBlock;
 
 public final class GoToTree {
     private static final Key<Goal> GOAL = new Key<>("goto-goal", Goal.class, Scope.TASK, false);
@@ -64,7 +64,7 @@ public final class GoToTree {
     public static Node build(Key<TargetPoint> targetKey, TargetPoint target, double radius, WorldReader world,
                              BaritoneBridge baritone, Outputs outputs, BooleanSupplier allowBreak) {
         Node path = new Sequence("baritone-reach",
-            new SetValue<>(GOAL, ctx -> new GoalNear(BlockPos.ofFloored(target.x(), target.y(), target.z()), Math.max(1, (int) Math.floor(radius)))),
+            new SetValue<>(GOAL, ctx -> new GoalNear(BlockPos.containing(target.x(), target.y(), target.z()), Math.max(1, (int) Math.floor(radius)))),
             new Retry(3, 20, new Budget("baritone", 3,
                 new ProgressGuard(sensors -> -Conditions.distance(sensors, target), 1, 240,
                     new Timeout(2_400, new WithLease(Set.of(Resource.BARITONE, Resource.MINING), LeasePolicy.WAIT,
@@ -74,7 +74,7 @@ public final class GoToTree {
         Node breakFront = new Sequence("break-front",
             new WaitUntil(new Condition("blocked ahead", sensors -> sensors.horizontalCollision()), 1_200),
             new SetValue<>(FRONT, ctx -> front(ctx, target)),
-            new FindBlocks(FRONT, 0, 2, state -> !state.isAir() && !(state.getBlock() instanceof FluidBlock), FRONT_SCAN, world),
+            new FindBlocks(FRONT, 0, 2, state -> !state.isAir() && !(state.getBlock() instanceof LiquidBlock), FRONT_SCAN, world),
             new SetValue<>(BLOCK, ctx -> ctx.bb().get(ctx.owner(), FRONT_SCAN).orElseThrow().blocks().stream()
                 .filter(pos -> world.loaded(pos) && !world.cleared(pos)).findFirst()
                 .orElse(ctx.bb().get(ctx.owner(), FRONT).orElseThrow())),
@@ -136,8 +136,8 @@ public final class GoToTree {
         double dx = target.x() - ctx.sensors().x();
         double dz = target.z() - ctx.sensors().z();
         double length = Math.hypot(dx, dz);
-        return length == 0 ? BlockPos.ofFloored(ctx.sensors().x(), ctx.sensors().y() + 2, ctx.sensors().z())
-            : BlockPos.ofFloored(ctx.sensors().x() + dx / length * 0.8, ctx.sensors().y(), ctx.sensors().z() + dz / length * 0.8);
+        return length == 0 ? BlockPos.containing(ctx.sensors().x(), ctx.sensors().y() + 2, ctx.sensors().z())
+            : BlockPos.containing(ctx.sensors().x() + dx / length * 0.8, ctx.sensors().y(), ctx.sensors().z() + dz / length * 0.8);
     }
 
     private static final class Reach extends Decorator {

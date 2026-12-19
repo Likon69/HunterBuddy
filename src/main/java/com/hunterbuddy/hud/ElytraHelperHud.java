@@ -12,7 +12,7 @@ import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.systems.hud.HudElement;
 import meteordevelopment.meteorclient.systems.hud.HudElementInfo;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
-import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.player.LocalPlayer;
 
 public class ElytraHelperHud extends HudElement {
     public static final HudElementInfo<ElytraHelperHud> INFO = new HudElementInfo<>(
@@ -33,8 +33,8 @@ public class ElytraHelperHud extends HudElement {
     @Override
     public void render(HudRenderer renderer) {
         PanelWriter writer = new PanelWriter(renderer, x, y, TextStyle.from(config));
-        ClientPlayerEntity player = MeteorClient.mc.player;
-        if (player != null && MeteorClient.mc.world != null) {
+        LocalPlayer player = MeteorClient.mc.player;
+        if (player != null && MeteorClient.mc.level != null) {
             writeLive(writer, player);
         } else if (HudEditing.active()) {
             writePreview(writer);
@@ -44,7 +44,7 @@ public class ElytraHelperHud extends HudElement {
         setSize(Math.max(writer.widest(), MIN_WIDTH), writer.height());
     }
 
-    private void writeLive(PanelWriter writer, ClientPlayerEntity player) {
+    private void writeLive(PanelWriter writer, LocalPlayer player) {
         long now = System.currentTimeMillis();
         session.update(player, now);
         HelperLabels labels = config.compactMode.get() ? HelperLabels.COMPACT : HelperLabels.FULL;
@@ -53,7 +53,7 @@ public class ElytraHelperHud extends HudElement {
         if (config.sections.showSpeed.get()) writer.pair(labels.speed(), speedText(FlightSession.speedOf(player)));
     }
 
-    private void writeSession(PanelWriter writer, HelperLabels labels, ClientPlayerEntity player, long now) {
+    private void writeSession(PanelWriter writer, HelperLabels labels, LocalPlayer player, long now) {
         writer.line(labels.header(), config.colors.section.get());
         writer.pair(labels.flying(), HelperFormats.time(session.flyingSeconds()));
         if (session.hasStarted()) writer.pair(labels.session(), HelperFormats.time((long) session.sessionSeconds(now)));
@@ -62,7 +62,7 @@ public class ElytraHelperHud extends HudElement {
         if (config.sections.showAverageSpeed.get()) writer.pair(labels.average(), speedText(session.averageSpeed()));
         if (config.sections.showPeakSpeed.get()) writer.pair(labels.peak(), speedText(session.peakSpeed()));
         if (session.hasStartPosition()) {
-            writer.pair(labels.fromStart(), HelperFormats.distance(session.distanceFromStart(player.getEntityPos())));
+            writer.pair(labels.fromStart(), HelperFormats.distance(session.distanceFromStart(player.position())));
         }
     }
 

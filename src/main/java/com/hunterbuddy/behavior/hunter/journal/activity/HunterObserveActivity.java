@@ -17,7 +17,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import net.minecraft.item.Items;
+import net.minecraft.world.item.Items;
 
 public final class HunterObserveActivity extends Action {
     private static final long MILLIS_PER_TICK = 50;
@@ -54,7 +54,7 @@ public final class HunterObserveActivity extends Action {
         List<String> lines = activityLines(ctx, intent, regear);
         String id = Integer.toHexString(System.identityHashCode(route)) + ":" + intent.action();
         HunterJournal.get().activity(new HunterActivity(route.runtime().world().server(), route.session().dimension(),
-            System.identityHashCode(route.world().client().world), ctx.tick(), id, intent.action() == null ? DECIDING : intent.action(), intent.reason(), intent.goal(), intent.next(), lines,
+            System.identityHashCode(route.world().client().level), ctx.tick(), id, intent.action() == null ? DECIDING : intent.action(), intent.reason(), intent.goal(), intent.next(), lines,
             route.lineRun().lineToFly() ? HunterActivity.Mode.LINE : intent.mode(), route.lineRun().coveragePercent(), detail(intent)));
     }
 

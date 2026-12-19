@@ -12,8 +12,8 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 
 final class HunterMcpMapImage {
     private static final long BUDGET_NANOS = 30_000_000L;
@@ -52,12 +52,12 @@ final class HunterMcpMapImage {
     }
 
     private static Bot bot(HunterDimension dimension) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        ClientPlayerEntity player = client.player;
-        HunterDimension current = HunterDimension.from(client.world.getRegistryKey().getValue().toString());
+        Minecraft client = Minecraft.getInstance();
+        LocalPlayer player = client.player;
+        HunterDimension current = HunterDimension.from(client.level.dimension().identifier().toString());
         boolean projected = current != null && current != dimension;
         double factor = projected ? current.project(1) : 1;
-        return new Bot(new HunterGroundPoint(player.getX() * factor / BLOCKS_PER_CHUNK, player.getZ() * factor / BLOCKS_PER_CHUNK), projected, player.getYaw());
+        return new Bot(new HunterGroundPoint(player.getX() * factor / BLOCKS_PER_CHUNK, player.getZ() * factor / BLOCKS_PER_CHUNK), projected, player.getYRot());
     }
 
     private HunterGroundPoint middle() {

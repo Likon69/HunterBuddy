@@ -1,9 +1,9 @@
 package com.hunterbuddy.modules.waypointfollow;
 
 import com.hunterbuddy.modules.WaypointFollower;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import xaero.common.minimap.waypoints.Waypoint;
 import xaero.hud.minimap.BuiltInHudModules;
 import xaero.hud.minimap.module.MinimapSession;
@@ -24,10 +24,10 @@ public final class FollowerWaypointWorld {
     }
 
     public static MinimapWorld resolveInEnd() {
-        return resolve(World.END);
+        return resolve(Level.END);
     }
 
-    private static MinimapWorld resolve(RegistryKey<World> preferred) {
+    private static MinimapWorld resolve(ResourceKey<Level> preferred) {
         try {
             MinimapSession session = currentSession();
             if (session == null) return worldOfPlayerDimension();
@@ -102,7 +102,7 @@ public final class FollowerWaypointWorld {
         return (MinimapSession) BuiltInHudModules.MINIMAP.getCurrentSession();
     }
 
-    private static MinimapWorld resolveInSession(MinimapSession session, RegistryKey<World> preferred) {
+    private static MinimapWorld resolveInSession(MinimapSession session, ResourceKey<Level> preferred) {
         MinimapWorld first = preferred == null ? null : WaypointAPI.getMinimapWorld(preferred);
         if (first != null) return first;
         MinimapWorld current = session.getWorldManager().getCurrentWorld();
@@ -110,8 +110,8 @@ public final class FollowerWaypointWorld {
     }
 
     private static MinimapWorld worldOfPlayerDimension() {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        RegistryKey<World> dimension = mc.world == null ? World.OVERWORLD : mc.world.getRegistryKey();
+        Minecraft mc = Minecraft.getInstance();
+        ResourceKey<Level> dimension = mc.level == null ? Level.OVERWORLD : mc.level.dimension();
         return WaypointAPI.getMinimapWorld(dimension);
     }
 }

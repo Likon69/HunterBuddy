@@ -67,7 +67,7 @@ public class HbModuleEntry extends WVerticalList implements HbWidget {
     }
 
     public void toggle() {
-        if (mc.currentScreen instanceof HbModulesScreen screen) screen.toggle(this);
+        if (mc.screen instanceof HbModulesScreen screen) screen.toggle(this);
         else mc.setScreen(theme.moduleScreen(module));
     }
 

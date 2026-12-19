@@ -2,27 +2,27 @@ package com.hunterbuddy.modules.regear.util;
 
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.HandSwingC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerActionC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundSwingPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 public class PlacementUtils {
     public static final double DEFAULT_REACH = 4.5;
@@ -38,94 +38,94 @@ public class PlacementUtils {
         Items.OBSIDIAN, Items.CRYING_OBSIDIAN, Items.ENDER_CHEST, Items.RESPAWN_ANCHOR, Items.ENCHANTING_TABLE, Items.ANVIL
     };
 
-    private static MinecraftClient client() {
-        return MinecraftClient.getInstance();
+    private static Minecraft client() {
+        return Minecraft.getInstance();
     }
 
     public static int grimSequenceId() {
-        ClientPlayerEntity player = client().player;
-        return player == null ? 0 : player.currentScreenHandler.getRevision() + 2;
+        LocalPlayer player = client().player;
+        return player == null ? 0 : player.containerMenu.getStateId() + 2;
     }
 
     public static void grimPlace(BlockHitResult hit) {
-        ClientPlayerEntity player = client().player;
+        LocalPlayer player = client().player;
         if (player == null) return;
-        PlayerActionC2SPacket swap = new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ORIGIN, Direction.DOWN);
-        player.networkHandler.sendPacket(swap);
-        player.networkHandler.sendPacket(new PlayerInteractBlockC2SPacket(Hand.OFF_HAND, hit, grimSequenceId()));
-        player.networkHandler.sendPacket(swap);
+        ServerboundPlayerActionPacket swap = new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN);
+        player.connection.send(swap);
+        player.connection.send(new ServerboundUseItemOnPacket(InteractionHand.OFF_HAND, hit, grimSequenceId()));
+        player.connection.send(swap);
     }
 
     public static int grimPlacePredicted(BlockHitResult hit, BlockState state) {
-        MinecraftClient mc = client();
-        if (mc.player == null || mc.world == null || mc.interactionManager == null) return -1;
+        Minecraft mc = client();
+        if (mc.player == null || mc.level == null || mc.gameMode == null) return -1;
         int[] prediction = {-1};
-        PlayerActionC2SPacket swap = new PlayerActionC2SPacket(PlayerActionC2SPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ORIGIN, Direction.DOWN);
-        mc.player.networkHandler.sendPacket(swap);
+        ServerboundPlayerActionPacket swap = new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN);
+        mc.player.connection.send(swap);
         try {
-            mc.interactionManager.sendSequencedPacket(mc.world, sequence -> {
+            mc.gameMode.startPrediction(mc.level, sequence -> {
                 prediction[0] = sequence;
-                mc.world.setBlockState(hit.getBlockPos(), state, Block.NOTIFY_ALL);
-                return new PlayerInteractBlockC2SPacket(Hand.OFF_HAND, hit, sequence);
+                mc.level.setBlock(hit.getBlockPos(), state, Block.UPDATE_ALL);
+                return new ServerboundUseItemOnPacket(InteractionHand.OFF_HAND, hit, sequence);
             });
         } finally {
-            mc.player.networkHandler.sendPacket(swap);
+            mc.player.connection.send(swap);
         }
         return prediction[0];
     }
 
-    public static boolean placeHit(BlockHitResult hit, Hand hand, boolean swing) {
-        MinecraftClient mc = client();
-        if (mc.player == null || mc.interactionManager == null) return false;
-        if (hit.isInsideBlock()) {
+    public static boolean placeHit(BlockHitResult hit, InteractionHand hand, boolean swing) {
+        Minecraft mc = client();
+        if (mc.player == null || mc.gameMode == null) return false;
+        if (hit.isInside()) {
             grimPlace(hit);
         } else {
-            mc.interactionManager.interactBlock(mc.player, hand, hit);
+            mc.gameMode.useItemOn(mc.player, hand, hit);
         }
         if (swing) {
-            if (hand == Hand.MAIN_HAND) {
-                mc.player.swingHand(hand);
+            if (hand == InteractionHand.MAIN_HAND) {
+                mc.player.swing(hand);
             } else {
-                mc.player.networkHandler.sendPacket(new HandSwingC2SPacket(hand));
+                mc.player.connection.send(new ServerboundSwingPacket(hand));
             }
         }
         return true;
     }
 
     public static Direction getPlaceSide(BlockPos pos) {
-        World world = client().world;
+        Level world = client().level;
         if (world == null) return null;
-        if (!world.getBlockState(pos.down()).isReplaceable()) return Direction.DOWN;
-        for (Direction side : Direction.Type.HORIZONTAL) {
-            if (!world.getBlockState(pos.offset(side)).isReplaceable()) return side;
+        if (!world.getBlockState(pos.below()).canBeReplaced()) return Direction.DOWN;
+        for (Direction side : Direction.Plane.HORIZONTAL) {
+            if (!world.getBlockState(pos.relative(side)).canBeReplaced()) return side;
         }
-        if (!world.getBlockState(pos.up()).isReplaceable()) return Direction.UP;
+        if (!world.getBlockState(pos.above()).canBeReplaced()) return Direction.UP;
         return null;
     }
 
     public static BlockHitResult resolvePlaceHit(BlockPos pos, double reach) {
         Direction side = getPlaceSide(pos);
         if (side == null) return getAirPlaceHit(pos, reach);
-        BlockPos neighbour = pos.offset(side);
+        BlockPos neighbour = pos.relative(side);
         Direction face = side.getOpposite();
-        Vec3d point = Vec3d.ofCenter(neighbour).add(face.getOffsetX() * HALF_BLOCK, face.getOffsetY() * HALF_BLOCK, face.getOffsetZ() * HALF_BLOCK);
+        Vec3 point = Vec3.atCenterOf(neighbour).add(face.getStepX() * HALF_BLOCK, face.getStepY() * HALF_BLOCK, face.getStepZ() * HALF_BLOCK);
         return new BlockHitResult(point, face, neighbour, false);
     }
 
     public static BlockHitResult getAirPlaceHit(BlockPos pos, double reach) {
-        MinecraftClient mc = client();
-        if (mc.player == null || mc.world == null) return null;
-        return AirPlaceGeometry.nearestFaceHit(pos, mc.player.getEyePos(), reach);
+        Minecraft mc = client();
+        if (mc.player == null || mc.level == null) return null;
+        return AirPlaceGeometry.nearestFaceHit(pos, mc.player.getEyePosition(), reach);
     }
 
     public static BlockHitResult getGrimDirectionalHit(BlockPos pos, Direction direction) {
-        return new BlockHitResult(Vec3d.ofCenter(pos).subtract(0.0, AIR_PLACE_DROP, 0.0), direction, pos, true);
+        return new BlockHitResult(Vec3.atCenterOf(pos).subtract(0.0, AIR_PLACE_DROP, 0.0), direction, pos, true);
     }
 
     public static float[] rotationsForHit(BlockHitResult hit) {
-        ClientPlayerEntity player = client().player;
+        LocalPlayer player = client().player;
         if (player == null) return new float[]{0.0f, 0.0f};
-        return RotationUtils.getRotationsTo(player.getEyePos(), hit.getPos());
+        return RotationUtils.getRotationsTo(player.getEyePosition(), hit.getLocation());
     }
 
     public static boolean requestRotationForHit(BlockHitResult hit, boolean syncMovement) {
@@ -140,12 +140,12 @@ public class PlacementUtils {
     }
 
     public static boolean canPlace(BlockPos pos, boolean strictDirection) {
-        MinecraftClient mc = client();
-        if (mc.player == null || mc.world == null) return false;
-        BlockState state = mc.world.getBlockState(pos);
-        if (!state.isReplaceable()) return false;
-        if (!mc.world.canPlace(Blocks.OBSIDIAN.getDefaultState(), pos, ShapeContext.absent())) return false;
-        for (Entity entity : mc.world.getOtherEntities(null, Box.from(Vec3d.ofCenter(pos)))) {
+        Minecraft mc = client();
+        if (mc.player == null || mc.level == null) return false;
+        BlockState state = mc.level.getBlockState(pos);
+        if (!state.canBeReplaced()) return false;
+        if (!mc.level.isUnobstructed(Blocks.OBSIDIAN.defaultBlockState(), pos, CollisionContext.empty())) return false;
+        for (Entity entity : mc.level.getEntities(null, AABB.unitCubeFromLowerCorner(Vec3.atCenterOf(pos)))) {
             if (entity instanceof LivingEntity && !entity.isSpectator()) return false;
         }
         return !strictDirection || getPlaceSide(pos) != null;
@@ -162,10 +162,10 @@ public class PlacementUtils {
         if (rotate) {
             requestRotationForHit(hit, false);
         }
-        Hand hand = block.getHand();
+        InteractionHand hand = block.getHand();
         if (hand == null) {
             if (!InvUtils.swap(block.slot(), false)) return false;
-            hand = Hand.MAIN_HAND;
+            hand = InteractionHand.MAIN_HAND;
         }
         return placeHit(hit, hand, swing);
     }
@@ -215,17 +215,17 @@ public class PlacementUtils {
     }
 
     public static int getEnderPearlSlot() {
-        ClientPlayerEntity player = client().player;
+        LocalPlayer player = client().player;
         if (player == null) return -1;
         for (int slot = 0; slot <= LAST_PEARL_SLOT; slot++) {
-            if (player.playerScreenHandler.getSlot(slot).getStack().isOf(Items.ENDER_PEARL)) return slot;
+            if (player.inventoryMenu.getSlot(slot).getItem().is(Items.ENDER_PEARL)) return slot;
         }
         return -1;
     }
 
-    public static void clickSlot(int slot, SlotActionType type) {
-        MinecraftClient mc = client();
-        if (mc.interactionManager == null || mc.player == null) return;
-        mc.interactionManager.clickSlot(0, slot, 0, type, mc.player);
+    public static void clickSlot(int slot, ClickType type) {
+        Minecraft mc = client();
+        if (mc.gameMode == null || mc.player == null) return;
+        mc.gameMode.handleInventoryMouseClick(0, slot, 0, type, mc.player);
     }
 }

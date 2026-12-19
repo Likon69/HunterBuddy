@@ -2,8 +2,8 @@ package com.hunterbuddy.behavior.hunter.flight.lava;
 
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalSite;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 
 final class HunterLavaShore {
     private static final int LOWEST_OFFSET = -1;
@@ -21,7 +21,7 @@ final class HunterLavaShore {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) continue;
                     for (int dy = LOWEST_OFFSET; dy <= HIGHEST_OFFSET; dy++) {
                         if (++inspected > budget) return best;
-                        BlockPos cell = feet.add(dx, dy, dz);
+                        BlockPos cell = feet.offset(dx, dy, dz);
                         double distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
                         if (distance < bestDistance && standable(world, cell)) {
                             best = cell;
@@ -35,16 +35,16 @@ final class HunterLavaShore {
     }
 
     static boolean standable(WorldReader world, BlockPos feet) {
-        BlockPos floor = feet.down();
+        BlockPos floor = feet.below();
         return world.inBounds(floor) && world.loaded(floor) && world.state(floor).getFluidState().isEmpty()
-            && world.state(floor).isFullCube(world.client().world, floor)
-            && HunterPortalSite.air(world, feet) && HunterPortalSite.air(world, feet.up()) && !lavaAround(world, feet);
+            && world.state(floor).isCollisionShapeFullBlock(world.client().level, floor)
+            && HunterPortalSite.air(world, feet) && HunterPortalSite.air(world, feet.above()) && !lavaAround(world, feet);
     }
 
     private static boolean lavaAround(WorldReader world, BlockPos feet) {
-        if (HunterLavaTerrain.lava(world, feet.up(2))) return true;
-        for (Direction direction : Direction.Type.HORIZONTAL) {
-            if (HunterLavaTerrain.lava(world, feet.offset(direction)) || HunterLavaTerrain.lava(world, feet.up().offset(direction))) return true;
+        if (HunterLavaTerrain.lava(world, feet.above(2))) return true;
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            if (HunterLavaTerrain.lava(world, feet.relative(direction)) || HunterLavaTerrain.lava(world, feet.above().relative(direction))) return true;
         }
         return false;
     }

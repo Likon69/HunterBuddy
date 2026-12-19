@@ -1,9 +1,9 @@
 package com.hunterbuddy.chatdock;
 
 import meteordevelopment.meteorclient.settings.Settings;
+import net.minecraft.client.gui.GuiGraphics;
 import java.util.HashSet;
 import com.hunterbuddy.chatdock.entries.LogDockEntry;
-import net.minecraft.client.gui.DrawContext;
 
 public final class DockRegistry {
     private final DockEntry[] entries = { new LogDockEntry() };
@@ -31,7 +31,7 @@ public final class DockRegistry {
 
     public void fontChanged() { for (DockEntry entry : entries()) entry.fontChanged(); }
 
-    public void render(DrawContext context, boolean chat) {
+    public void render(GuiGraphics context, boolean chat) {
         DockEntry[] all = entries();
         for (int i = 0; i < all.length; i++) if (all[i].visible()) all[i].render(context, chat);
     }

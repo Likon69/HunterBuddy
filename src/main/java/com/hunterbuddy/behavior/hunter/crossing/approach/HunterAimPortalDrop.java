@@ -12,7 +12,7 @@ import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.OptionalInt;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterAimPortalDrop extends Action {
     private final HunterCheckContext check;

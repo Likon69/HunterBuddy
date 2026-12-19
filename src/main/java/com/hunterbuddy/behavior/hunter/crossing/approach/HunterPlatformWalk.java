@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hunter.crossing.approach;
 
 import java.util.function.BooleanSupplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterPlatformWalk {
     private final BooleanSupplier airPlatform;

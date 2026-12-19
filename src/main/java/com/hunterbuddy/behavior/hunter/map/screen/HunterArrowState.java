@@ -2,22 +2,22 @@ package com.hunterbuddy.behavior.hunter.map.screen;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
-import net.minecraft.entity.projectile.PersistentProjectileEntity;
-import net.minecraft.storage.WriteView;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.level.storage.ValueOutput;
 
-public final class HunterArrowState implements WriteView {
+public final class HunterArrowState implements ValueOutput {
     private boolean inGround;
 
-    public static boolean read(PersistentProjectileEntity arrow) {
+    public static boolean read(AbstractArrow arrow) {
         HunterArrowState view = new HunterArrowState();
-        arrow.writeData(view);
+        arrow.saveWithoutId(view);
         return view.inGround;
     }
 
     @Override public void putBoolean(String key, boolean value) { if (key.equals("inGround")) inGround = value; }
-    @Override public <T> void put(String key, Codec<T> codec, T value) {}
-    @Override public <T> void putNullable(String key, Codec<T> codec, T value) {}
-    @Override public <T> void put(MapCodec<T> codec, T value) {}
+    @Override public <T> void store(String key, Codec<T> codec, T value) {}
+    @Override public <T> void storeNullable(String key, Codec<T> codec, T value) {}
+    @Override public <T> void store(MapCodec<T> codec, T value) {}
     @Override public void putByte(String key, byte value) {}
     @Override public void putShort(String key, short value) {}
     @Override public void putInt(String key, int value) {}
@@ -26,18 +26,18 @@ public final class HunterArrowState implements WriteView {
     @Override public void putDouble(String key, double value) {}
     @Override public void putString(String key, String value) {}
     @Override public void putIntArray(String key, int[] value) {}
-    @Override public WriteView get(String key) { return new HunterArrowState(); }
-    @Override public void remove(String key) {}
+    @Override public ValueOutput child(String key) { return new HunterArrowState(); }
+    @Override public void discard(String key) {}
     @Override public boolean isEmpty() { return true; }
-    @Override public ListView getList(String key) {
-        return new ListView() {
-            @Override public WriteView add() { return new HunterArrowState(); }
-            @Override public void removeLast() {}
+    @Override public ValueOutputList childrenList(String key) {
+        return new ValueOutputList() {
+            @Override public ValueOutput addChild() { return new HunterArrowState(); }
+            @Override public void discardLast() {}
             @Override public boolean isEmpty() { return true; }
         };
     }
-    @Override public <T> ListAppender<T> getListAppender(String key, Codec<T> codec) {
-        return new ListAppender<>() {
+    @Override public <T> TypedOutputList<T> list(String key, Codec<T> codec) {
+        return new TypedOutputList<>() {
             @Override public void add(T value) {}
             @Override public boolean isEmpty() { return true; }
         };

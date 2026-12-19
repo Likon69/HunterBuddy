@@ -9,7 +9,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterUserPortals {
     static final String ARRIVAL = "ARRIVAL";
@@ -75,7 +75,7 @@ public final class HunterUserPortals {
         String key = dimension + SEPARATOR + HunterPortalGeometry.frameId(shape);
         if (marked.contains(key)) return;
         for (int column = -1; column <= shape.width(); column++) {
-            if (marked.contains(legacyKey(dimension, shape.base().offset(shape.along(), column)))) {
+            if (marked.contains(legacyKey(dimension, shape.base().relative(shape.along(), column)))) {
                 marked.add(key);
                 markedEpoch++;
                 log.accept("PORTAL_USER id=" + HunterPortalGeometry.frameId(shape) + " reason=LEGACY_MARK");

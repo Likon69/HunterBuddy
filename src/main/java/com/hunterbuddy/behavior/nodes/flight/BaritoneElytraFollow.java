@@ -8,7 +8,7 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import com.hunterbuddy.behavior.resource.Outputs;
 import java.util.function.BooleanSupplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class BaritoneElytraFollow extends BaritoneElytraAction {
     private final Outputs outputs;

@@ -115,14 +115,14 @@ public class Pitch40Classic extends Module {
     @Override
     public void onDeactivate() {
         if (this.mc.player != null) {
-            this.mc.player.setPitch(0.0f);
+            this.mc.player.setXRot(0.0f);
         }
     }
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
         if (!this.isActive()) return;
-        if (this.mc.player == null || !this.mc.player.isGliding()) return;
+        if (this.mc.player == null || !this.mc.player.isFallFlying()) return;
 
         double y = this.mc.player.getY();
 
@@ -139,21 +139,21 @@ public class Pitch40Classic extends Module {
         }
 
         // Pitch control (mode choisi: CLASSIC ou EFFICIENT)
-        float current = this.mc.player.getPitch();
+        float current = this.mc.player.getXRot();
         float rate = this.pitchRate.get().floatValue();
         float downClamp = this.pitchMode.get() == PitchMode.EFFICIENT ? 37.72f : 40.0f;
         float upClamp = getUpClamp();
         float updated = this.pitchingDown
             ? Math.min(current + rate, downClamp)
             : Math.max(current - rate, upClamp);
-        this.mc.player.setPitch(updated);
+        this.mc.player.setXRot(updated);
 
         // Auto-firework (logique exacte de JEFF Pitch40Util, adaptée au mode)
         if (current == upClamp) {
             // upClamp pitch = facing up (-40° CLASSIC, -54.77° EFFICIENT)
             this.goingUp = true;
             if (this.autoFirework.get()
-                && this.mc.player.getVelocity().y < this.velocityThreshold.get()
+                && this.mc.player.getDeltaMovement().y < this.velocityThreshold.get()
                 && y < this.upperBound.get()) {
                 if (this.fireworkCooldown == 0) {
                     int launchStatus = Utils.firework(this.mc, false);

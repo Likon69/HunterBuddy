@@ -24,8 +24,6 @@ import com.hunterbuddy.behavior.nodes.flight.ConfirmFlightArrival;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterAscentColumn;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterPortalWalkProgress;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterStepOut;
-import net.minecraft.block.Blocks;
-import net.minecraft.util.math.BlockPos;
 import com.hunterbuddy.behavior.nodes.flow.Deferred;
 import com.hunterbuddy.behavior.nodes.recovery.Fail;
 import com.hunterbuddy.behavior.nodes.flight.FlightScope;

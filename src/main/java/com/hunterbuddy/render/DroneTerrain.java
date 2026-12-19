@@ -1,45 +1,45 @@
 package com.hunterbuddy.render;
 
 import java.util.OptionalDouble;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 public final class DroneTerrain {
     private DroneTerrain() {}
 
-    public static double hitDistance(World world, Entity entity, Vec3d from, Vec3d to) {
-        HitResult hit = world.raycast(new RaycastContext(
-            from, to, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE, entity
+    public static double hitDistance(Level world, Entity entity, Vec3 from, Vec3 to) {
+        HitResult hit = world.clip(new ClipContext(
+            from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, entity
         ));
 
-        return hit.getType() == HitResult.Type.MISS ? -1.0 : hit.getPos().distanceTo(from);
+        return hit.getType() == HitResult.Type.MISS ? -1.0 : hit.getLocation().distanceTo(from);
     }
 
-    public static boolean insideBlock(World world, Vec3d position) {
-        BlockPos pos = BlockPos.ofFloored(position);
+    public static boolean insideBlock(Level world, Vec3 position) {
+        BlockPos pos = BlockPos.containing(position);
         return !world.getBlockState(pos).getCollisionShape(world, pos).isEmpty();
     }
 
-    public static OptionalDouble surfaceBelow(World world, Entity entity, Vec3d from, double depth) {
-        HitResult hit = world.raycast(new RaycastContext(
-            from, from.add(0.0, -depth, 0.0), RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.ANY, entity
+    public static OptionalDouble surfaceBelow(Level world, Entity entity, Vec3 from, double depth) {
+        HitResult hit = world.clip(new ClipContext(
+            from, from.add(0.0, -depth, 0.0), ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, entity
         ));
 
-        return hit.getType() == HitResult.Type.MISS ? OptionalDouble.empty() : OptionalDouble.of(hit.getPos().y);
+        return hit.getType() == HitResult.Type.MISS ? OptionalDouble.empty() : OptionalDouble.of(hit.getLocation().y);
     }
 
-    public static Vec3d clipped(World world, Entity entity, Vec3d from, Vec3d to, double clearance) {
+    public static Vec3 clipped(Level world, Entity entity, Vec3 from, Vec3 to, double clearance) {
         double hit = hitDistance(world, entity, from, to);
         if (hit < 0.0) return to;
 
-        Vec3d way = to.subtract(from);
+        Vec3 way = to.subtract(from);
         double length = way.length();
         if (length < 1.0e-6) return from;
 
-        return from.add(way.multiply(Math.max(0.0, hit - clearance) / length));
+        return from.add(way.scale(Math.max(0.0, hit - clearance) / length));
     }
 }

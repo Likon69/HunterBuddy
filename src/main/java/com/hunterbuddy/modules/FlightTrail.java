@@ -16,9 +16,9 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * A light, purely cosmetic wake behind the elytra while gliding: two trails from roughly where the wingtips
@@ -176,9 +176,9 @@ public class FlightTrail extends Module {
     /** Null until the first frame spent gliding; then true/false, logged on every change - see onRender3D. */
     private Boolean lastPrecise = null;
     private boolean lastShape;
-    private Vec3d leftShape;
-    private Vec3d rightShape;
-    private ClientWorld shapeWorld;
+    private Vec3 leftShape;
+    private Vec3 rightShape;
+    private ClientLevel shapeWorld;
 
     public FlightTrail() {
         super(HunterBuddyAddon.VISUALS_CATEGORY, "FlightTrail",
@@ -195,24 +195,24 @@ public class FlightTrail extends Module {
 
     @EventHandler
     private void onTick(Pre event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
 
         long now = System.currentTimeMillis();
 
-        if (!mc.player.isGliding() || mc.world != shapeWorld) {
+        if (!mc.player.isFallFlying() || mc.level != shapeWorld) {
             leftShape = null;
             rightShape = null;
-            shapeWorld = mc.world;
+            shapeWorld = mc.level;
         }
 
         // Only grows while actually gliding; pruning below still runs every tick, so a trail already
         // laid down keeps fading out on landing instead of vanishing the instant the glide ends.
-        if (mc.player.isGliding()) {
-            float yaw = mc.player.getYaw();
-            float pitch = mc.player.getPitch();
-            Vec3d look = lookVector(yaw, pitch);
-            Vec3d[] wingtips = wingtipPositions(yaw, pitch, mc.player.getEntityPos(), now, 1.0F);
-            Vec3d gap = look.multiply(-trailGap.get());
+        if (mc.player.isFallFlying()) {
+            float yaw = mc.player.getYRot();
+            float pitch = mc.player.getXRot();
+            Vec3 look = lookVector(yaw, pitch);
+            Vec3[] wingtips = wingtipPositions(yaw, pitch, mc.player.position(), now, 1.0F);
+            Vec3 gap = look.scale(-trailGap.get());
             double smokeFrac = smokeFraction(speedFraction());
 
             // Same source as the live render tip (WingTipTracker when fresh, the same fallback otherwise) -
@@ -228,7 +228,7 @@ public class FlightTrail extends Module {
         prune(right, now, maxLen);
     }
 
-    private void addSample(Deque<Sample> samples, Vec3d pos, long now, double smokeFrac) {
+    private void addSample(Deque<Sample> samples, Vec3 pos, long now, double smokeFrac) {
         Sample last = samples.peekLast();
         double dist = last == null ? 0.0 : last.dist + last.pos.distanceTo(pos);
         samples.addLast(new Sample(pos, now, dist, smokeFrac));
@@ -244,8 +244,8 @@ public class FlightTrail extends Module {
     }
 
     private double speedFraction() {
-        double speedBps = mc.player.getVelocity().length() * 20.0;
-        return MathHelper.clamp(speedBps / flameSpeedReference.get(), 0.0, 1.0);
+        double speedBps = mc.player.getDeltaMovement().length() * 20.0;
+        return Mth.clamp(speedBps / flameSpeedReference.get(), 0.0, 1.0);
     }
 
     private void prune(Deque<Sample> samples, long now, double maxLen) {
@@ -260,9 +260,9 @@ public class FlightTrail extends Module {
         }
     }
 
-    private static Vec3d direction(float yaw) {
+    private static Vec3 direction(float yaw) {
         double rad = Math.toRadians(yaw);
-        return new Vec3d(-Math.sin(rad), 0.0, Math.cos(rad));
+        return new Vec3(-Math.sin(rad), 0.0, Math.cos(rad));
     }
 
     /**
@@ -272,19 +272,19 @@ public class FlightTrail extends Module {
      * The wingspan itself (see {@code rightDir} in the callers) stays yaw-only on purpose: the vanilla elytra
      * model does not roll with pitch, only the spine does.
      */
-    private static Vec3d lookVector(float yaw, float pitch) {
+    private static Vec3 lookVector(float yaw, float pitch) {
         double yawRad = Math.toRadians(yaw);
         double pitchRad = Math.toRadians(pitch);
         double xz = Math.cos(pitchRad);
-        return new Vec3d(-Math.sin(yawRad) * xz, -Math.sin(pitchRad), Math.cos(yawRad) * xz);
+        return new Vec3(-Math.sin(yawRad) * xz, -Math.sin(pitchRad), Math.cos(yawRad) * xz);
     }
 
     /**
      * This render hook never touches the actual elytra model or its bones, so this is an approximation by
      * construction - see {@link #WINGTIP_HEIGHT} and {@link #WINGTIP_PULLBACK}.
      */
-    private static Vec3d wingRoot(Vec3d look, Vec3d feet) {
-        return feet.add(0.0, WINGTIP_HEIGHT, 0.0).subtract(look.multiply(WINGTIP_PULLBACK));
+    private static Vec3 wingRoot(Vec3 look, Vec3 feet) {
+        return feet.add(0.0, WINGTIP_HEIGHT, 0.0).subtract(look.scale(WINGTIP_PULLBACK));
     }
 
     /**
@@ -293,28 +293,28 @@ public class FlightTrail extends Module {
      * fresh, the yaw/pitch estimate otherwise. {@code bodyPos} is the feet position to build the estimate
      * from - interpolated in {@link #onRender3D}, the plain tick position in {@link #onTick}.
      */
-    private Vec3d[] wingtipPositions(float yaw, float pitch, Vec3d bodyPos, long now, float tickDelta) {
+    private Vec3[] wingtipPositions(float yaw, float pitch, Vec3 bodyPos, long now, float tickDelta) {
         if (WingTipTracker.leftFresh(now) && WingTipTracker.rightFresh(now)) {
             if (WingTipTracker.leftBody != null && WingTipTracker.rightBody != null) {
                 leftShape = WingTipTracker.leftBody;
                 rightShape = WingTipTracker.rightBody;
             }
-            return new Vec3d[] {WingTipTracker.leftWorld, WingTipTracker.rightWorld};
+            return new Vec3[] {WingTipTracker.leftWorld, WingTipTracker.rightWorld};
         }
 
         if (leftShape != null && rightShape != null) {
-            float bodyYaw = MathHelper.lerpAngleDegrees(tickDelta, mc.player.lastBodyYaw, mc.player.bodyYaw);
-            float glideAngle = WingTipTracker.glideAngle(WingTipTracker.glidingProgress(mc.player.getGlidingTicks() + tickDelta), pitch);
-            return new Vec3d[] {
+            float bodyYaw = Mth.rotLerp(tickDelta, mc.player.yBodyRotO, mc.player.yBodyRot);
+            float glideAngle = WingTipTracker.glideAngle(WingTipTracker.glidingProgress(mc.player.getFallFlyingTicks() + tickDelta), pitch);
+            return new Vec3[] {
                 bodyPos.add(WingTipTracker.toWorld(leftShape, bodyYaw, glideAngle)),
                 bodyPos.add(WingTipTracker.toWorld(rightShape, bodyYaw, glideAngle))
             };
         }
 
-        Vec3d look = lookVector(yaw, pitch);
-        Vec3d body = wingRoot(look, bodyPos);
-        Vec3d rightDir = direction(yaw + 90.0F);
-        return new Vec3d[] {body.subtract(rightDir.multiply(WINGTIP_OFFSET)), body.add(rightDir.multiply(WINGTIP_OFFSET))};
+        Vec3 look = lookVector(yaw, pitch);
+        Vec3 body = wingRoot(look, bodyPos);
+        Vec3 rightDir = direction(yaw + 90.0F);
+        return new Vec3[] {body.subtract(rightDir.scale(WINGTIP_OFFSET)), body.add(rightDir.scale(WINGTIP_OFFSET))};
     }
 
     @EventHandler
@@ -330,20 +330,20 @@ public class FlightTrail extends Module {
         // tip glide forward continuously instead of stepping.
         Sample liveLeft = null;
         Sample liveRight = null;
-        Vec3d look = null;
+        Vec3 look = null;
         // The wingtip itself, un-gapped: what the flame roots from, below. The trail starts a little further
         // back than this - see 'trail-gap' - so it does not fuse straight into the flame.
-        Vec3d leftWingtip = null;
-        Vec3d rightWingtip = null;
-        if (mc.player.isGliding()) {
-            float yaw = mc.player.getLerpedYaw(event.tickDelta);
-            float pitch = mc.player.getLerpedPitch(event.tickDelta);
+        Vec3 leftWingtip = null;
+        Vec3 rightWingtip = null;
+        if (mc.player.isFallFlying()) {
+            float yaw = mc.player.getYRot(event.tickDelta);
+            float pitch = mc.player.getXRot(event.tickDelta);
             look = lookVector(yaw, pitch);
 
             // Same helper onTick uses for its committed history, with the same freshness check: the two ends
             // of the trail must always agree on where the wingtip is, or the join between them kinks.
             boolean precise = WingTipTracker.leftFresh(now) && WingTipTracker.rightFresh(now);
-            Vec3d[] wingtips = wingtipPositions(yaw, pitch, mc.player.getLerpedPos(event.tickDelta), now, event.tickDelta);
+            Vec3[] wingtips = wingtipPositions(yaw, pitch, mc.player.getPosition(event.tickDelta), now, event.tickDelta);
             leftWingtip = wingtips[0];
             rightWingtip = wingtips[1];
 
@@ -359,7 +359,7 @@ public class FlightTrail extends Module {
             }
 
             double speedFrac = speedFraction();
-            Vec3d gap = look.multiply(-trailGap.get());
+            Vec3 gap = look.scale(-trailGap.get());
             liveLeft = liveSample(left, leftWingtip.add(gap), now, smokeFraction(speedFrac));
             liveRight = liveSample(right, rightWingtip.add(gap), now, smokeFraction(speedFrac));
 
@@ -367,7 +367,7 @@ public class FlightTrail extends Module {
                 double grow = FLAME_MIN_FRACTION + (1.0 - FLAME_MIN_FRACTION) * speedFrac;
                 double flameLen = flameLength.get() * grow;
                 double halfBaseWidth = flameLen * FLAME_WIDTH_RATIO;
-                Vec3d back = look.multiply(-1.0);
+                Vec3 back = look.scale(-1.0);
                 Color flameNow = lerpColor(flameColor.get(), flameColorPeak.get(), speedFrac);
 
                 drawFlame(event, leftWingtip, back, halfBaseWidth, flameLen, grow, now, 0.0, flameNow);
@@ -385,14 +385,14 @@ public class FlightTrail extends Module {
         }
     }
 
-    private Sample liveSample(Deque<Sample> samples, Vec3d pos, long now, double smokeFrac) {
+    private Sample liveSample(Deque<Sample> samples, Vec3 pos, long now, double smokeFrac) {
         Sample last = samples.peekLast();
         double dist = last == null ? 0.0 : last.dist + last.pos.distanceTo(pos);
         return new Sample(pos, now, dist, smokeFrac);
     }
 
     private static Color lerpColor(SettingColor a, SettingColor b, double t) {
-        t = MathHelper.clamp(t, 0.0, 1.0);
+        t = Mth.clamp(t, 0.0, 1.0);
         return new Color(
             (int) Math.round(a.r + (b.r - a.r) * t),
             (int) Math.round(a.g + (b.g - a.g) * t),
@@ -437,13 +437,13 @@ public class FlightTrail extends Module {
     }
 
     private void drawRibbonSegment(Render3DEvent event, Sample prev, Sample s, double headDist, long now, double maxLen, double halfWidth) {
-        Vec3d segDir = s.pos.subtract(prev.pos);
-        if (segDir.lengthSquared() <= 1.0E-9) return;
+        Vec3 segDir = s.pos.subtract(prev.pos);
+        if (segDir.lengthSqr() <= 1.0E-9) return;
 
         // Extruded perpendicular to this one segment, not carried over from the last - simple, and fine for
         // how tight an elytra actually turns; a joint seam is not worth a spline here.
-        Vec3d perp = segDir.crossProduct(new Vec3d(0.0, 1.0, 0.0));
-        if (perp.lengthSquared() < 1.0E-9) perp = segDir.crossProduct(new Vec3d(1.0, 0.0, 0.0));
+        Vec3 perp = segDir.cross(new Vec3(0.0, 1.0, 0.0));
+        if (perp.lengthSqr() < 1.0E-9) perp = segDir.cross(new Vec3(1.0, 0.0, 0.0));
         perp = perp.normalize();
 
         // Each end scaled by its own point's remembered smoke, not a single width for the whole segment -
@@ -451,8 +451,8 @@ public class FlightTrail extends Module {
         double prevHalf = halfWidth * (smokeReactsToSpeed.get() ? prev.smokeFrac : 1.0);
         double sHalf = halfWidth * (smokeReactsToSpeed.get() ? s.smokeFrac : 1.0);
 
-        Vec3d a1 = prev.pos.subtract(perp.multiply(prevHalf)), b1 = prev.pos.add(perp.multiply(prevHalf));
-        Vec3d a2 = s.pos.subtract(perp.multiply(sHalf)), b2 = s.pos.add(perp.multiply(sHalf));
+        Vec3 a1 = prev.pos.subtract(perp.scale(prevHalf)), b1 = prev.pos.add(perp.scale(prevHalf));
+        Vec3 a2 = s.pos.subtract(perp.scale(sHalf)), b2 = s.pos.add(perp.scale(sHalf));
         Color c1 = fade(prev, headDist, now, maxLen), c2 = fade(s, headDist, now, maxLen);
 
         event.renderer.quad(
@@ -464,7 +464,7 @@ public class FlightTrail extends Module {
     private Color fade(Sample s, double headDist, long now, double maxLen) {
         double distFrac = maxLen <= 0.0 ? 0.0 : 1.0 - (headDist - s.dist) / maxLen;
         double ageFrac = 1.0 - (double) (now - s.t) / (double) HARD_MAX_AGE_MS;
-        double frac = MathHelper.clamp(Math.min(distFrac, ageFrac), 0.0, 1.0);
+        double frac = Mth.clamp(Math.min(distFrac, ageFrac), 0.0, 1.0);
         double smoke = smokeReactsToSpeed.get() ? s.smokeFrac : 1.0;
 
         SettingColor base = color.get();
@@ -477,13 +477,13 @@ public class FlightTrail extends Module {
      * without any camera-facing billboard math. {@code phase} just keeps the two wingtips' flicker out of
      * sync with each other, which reads far more like a live flame than a shared blink.
      */
-    private void drawFlame(Render3DEvent event, Vec3d root, Vec3d axis, double halfBaseWidth, double flameLen, double alphaScale, long now, double phase, Color baseColor) {
+    private void drawFlame(Render3DEvent event, Vec3 root, Vec3 axis, double halfBaseWidth, double flameLen, double alphaScale, long now, double phase, Color baseColor) {
         if (flameLen <= 0.0 || halfBaseWidth <= 0.0) return;
 
-        Vec3d p1 = axis.crossProduct(new Vec3d(0.0, 1.0, 0.0));
-        if (p1.lengthSquared() < 1.0E-9) p1 = axis.crossProduct(new Vec3d(1.0, 0.0, 0.0));
+        Vec3 p1 = axis.cross(new Vec3(0.0, 1.0, 0.0));
+        if (p1.lengthSqr() < 1.0E-9) p1 = axis.cross(new Vec3(1.0, 0.0, 0.0));
         p1 = p1.normalize();
-        Vec3d p2 = axis.crossProduct(p1).normalize();
+        Vec3 p2 = axis.cross(p1).normalize();
 
         double flicker = 1.0 + 0.15 * Math.sin(now / 55.0 + phase);
         double half = halfBaseWidth * flicker;
@@ -502,22 +502,22 @@ public class FlightTrail extends Module {
         };
     }
 
-    private void drawFlameStrip(Render3DEvent event, Vec3d root, Vec3d axis, Vec3d perp, double halfBaseWidth, double flameLen, double alphaScale, Color base) {
-        Vec3d prevPos = root;
+    private void drawFlameStrip(Render3DEvent event, Vec3 root, Vec3 axis, Vec3 perp, double halfBaseWidth, double flameLen, double alphaScale, Color base) {
+        Vec3 prevPos = root;
         double prevHalf = halfBaseWidth * flameWidthFrac(0.0);
         double prevFrac = 1.0;
 
         for (int i = 1; i <= FLAME_SEGMENTS; i++) {
             double t = (double) i / FLAME_SEGMENTS;
-            Vec3d pos = root.add(axis.multiply(flameLen * t));
+            Vec3 pos = root.add(axis.scale(flameLen * t));
             double half = halfBaseWidth * flameWidthFrac(t);
             double frac = 1.0 - t;
 
             Color c1 = new Color(base.r, base.g, base.b, (int) Math.round(base.a * prevFrac * alphaScale));
             Color c2 = new Color(base.r, base.g, base.b, (int) Math.round(base.a * frac * alphaScale));
 
-            Vec3d a1 = prevPos.subtract(perp.multiply(prevHalf)), b1 = prevPos.add(perp.multiply(prevHalf));
-            Vec3d a2 = pos.subtract(perp.multiply(half)), b2 = pos.add(perp.multiply(half));
+            Vec3 a1 = prevPos.subtract(perp.scale(prevHalf)), b1 = prevPos.add(perp.scale(prevHalf));
+            Vec3 a2 = pos.subtract(perp.scale(half)), b2 = pos.add(perp.scale(half));
 
             event.renderer.quad(a1.x, a1.y, a1.z, b1.x, b1.y, b1.z, b2.x, b2.y, b2.z, a2.x, a2.y, a2.z, c1, c1, c2, c2);
 
@@ -528,13 +528,13 @@ public class FlightTrail extends Module {
     }
 
     private static final class Sample {
-        final Vec3d pos;
+        final Vec3 pos;
         final long t;
         final double dist;
         /** How much smoke this point was laid down with, 0-1 - the speed fraction at that moment, inverted. */
         final double smokeFrac;
 
-        Sample(Vec3d pos, long t, double dist, double smokeFrac) {
+        Sample(Vec3 pos, long t, double dist, double smokeFrac) {
             this.pos = pos;
             this.t = t;
             this.dist = dist;

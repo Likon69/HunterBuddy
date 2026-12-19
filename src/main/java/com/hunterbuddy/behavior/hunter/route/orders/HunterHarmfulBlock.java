@@ -1,14 +1,14 @@
 package com.hunterbuddy.behavior.hunter.route.orders;
 
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.CampfireBlock;
-import net.minecraft.registry.tag.BlockTags;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.state.BlockState;
 
 public final class HunterHarmfulBlock {
     private HunterHarmfulBlock() {}
 
     public static boolean harms(BlockState state) {
-        return state.isIn(BlockTags.FIRE) || state.isOf(Blocks.MAGMA_BLOCK) || state.isIn(BlockTags.CAMPFIRES) && state.get(CampfireBlock.LIT);
+        return state.is(BlockTags.FIRE) || state.is(Blocks.MAGMA_BLOCK) || state.is(BlockTags.CAMPFIRES) && state.getValue(CampfireBlock.LIT);
     }
 }

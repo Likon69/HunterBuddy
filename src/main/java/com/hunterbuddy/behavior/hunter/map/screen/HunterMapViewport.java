@@ -9,7 +9,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import java.util.List;
 import java.util.function.IntSupplier;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 final class HunterMapViewport {
     record Frame(int width, int height, int bottom) {}
@@ -47,9 +47,9 @@ final class HunterMapViewport {
     }
 
     void centerOnPlayer(HunterDimension dimension, Cause cause) {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || client.world == null) { centerOn(new HunterGroundPoint(0, 0), cause); return; }
-        HunterDimension playerDimension = HunterDimension.from(client.world.getRegistryKey().getValue().toString());
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || client.level == null) { centerOn(new HunterGroundPoint(0, 0), cause); return; }
+        HunterDimension playerDimension = HunterDimension.from(client.level.dimension().identifier().toString());
         double factor = playerDimension == null || playerDimension == dimension ? 1 : playerDimension.project(1);
         centerOn(new HunterGroundPoint(client.player.getX() / BLOCKS_PER_CHUNK * factor, client.player.getZ() / BLOCKS_PER_CHUNK * factor), cause);
     }

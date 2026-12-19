@@ -25,8 +25,8 @@ import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
 
 public class SpawnerRunHud extends HudElement {
     public static final HudElementInfo<SpawnerRunHud> INFO = new HudElementInfo<>(
@@ -352,7 +352,7 @@ public class SpawnerRunHud extends HudElement {
     }
 
     private static boolean isLive(SpawnerDetector detector) {
-        return MeteorClient.mc.player != null && MeteorClient.mc.world != null
+        return MeteorClient.mc.player != null && MeteorClient.mc.level != null
             && detector != null && detector.isActive();
     }
 
@@ -591,7 +591,7 @@ public class SpawnerRunHud extends HudElement {
             case "WALK" -> {
                 label = "WALKING";
                 shortWord = "LAND";
-                if (player.isTouchingWater() && detector.hasAutoColumn()) {
+                if (player.isInWater() && detector.hasAutoColumn()) {
                     double dist = hdist(player.getX(), player.getZ(), detector.getAutoColumnX() + 0.5, detector.getAutoColumnZ() + 0.5);
                     if (dist > 0.5) {
                         label = "SWIMMING TO HOLE";
@@ -1650,17 +1650,17 @@ public class SpawnerRunHud extends HudElement {
         return Math.hypot(tx - px, tz - pz);
     }
 
-    private Double tunnelTargetDist(SpawnerDetector d, net.minecraft.client.network.ClientPlayerEntity player) {
+    private Double tunnelTargetDist(SpawnerDetector d, net.minecraft.client.player.LocalPlayer player) {
         BlockPos goal = d.getAutoTunnelGoal();
         return goal == null ? null : hdist(player.getX(), player.getZ(), goal.getX() + 0.5, goal.getZ() + 0.5);
     }
 
-    private Double exitTargetDist(SpawnerDetector d, net.minecraft.client.network.ClientPlayerEntity player) {
+    private Double exitTargetDist(SpawnerDetector d, net.minecraft.client.player.LocalPlayer player) {
         if (!d.hasAutoExitShaft()) return null;
         return hdist(player.getX(), player.getZ(), d.getAutoExitShaftX() + 0.5, d.getAutoExitShaftZ() + 0.5);
     }
 
-    private Double swimUpTargetDist(SpawnerDetector d, net.minecraft.client.network.ClientPlayerEntity player) {
+    private Double swimUpTargetDist(SpawnerDetector d, net.minecraft.client.player.LocalPlayer player) {
         int tx, tz, ty;
         if (d.hasAutoExitShaft()) {
             tx = d.getAutoExitShaftX();
@@ -1679,7 +1679,7 @@ public class SpawnerRunHud extends HudElement {
         return Math.sqrt(dx * dx + dz * dz + dy * dy);
     }
 
-    private Double ascendTargetDist(SpawnerDetector d, net.minecraft.client.network.ClientPlayerEntity player) {
+    private Double ascendTargetDist(SpawnerDetector d, net.minecraft.client.player.LocalPlayer player) {
         BlockPos t = d.getAutoAscendNearestTarget();
         if (t != null) return hdist(player.getX(), player.getZ(), t.getX() + 0.5, t.getZ() + 0.5);
         if (d.hasAutoColumn()) return hdist(player.getX(), player.getZ(), d.getAutoColumnX() + 0.5, d.getAutoColumnZ() + 0.5);

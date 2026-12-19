@@ -2,8 +2,8 @@ package com.hunterbuddy.behavior.hunter.map.menus;
 
 import com.hunterbuddy.behavior.hunter.map.controls.HunterMapTool;
 import java.util.EnumMap;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.Click;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.input.MouseButtonEvent;
 
 public final class HunterMapMenus {
     public enum Kind {
@@ -30,7 +30,7 @@ public final class HunterMapMenus {
         closed.run();
     }
 
-    public void toggle(Kind kind, HunterMapMenu.Anchor anchor, TextRenderer text) {
+    public void toggle(Kind kind, HunterMapMenu.Anchor anchor, Font text) {
         Kind previous = opened;
         close();
         if (previous == kind) return;
@@ -42,7 +42,7 @@ public final class HunterMapMenus {
 
     public void draw(HunterMapMenu.Display display) { if (opened != null) menus.get(opened).draw(display); }
 
-    public boolean click(Click click, TextRenderer text) {
+    public boolean click(MouseButtonEvent click, Font text) {
         if (opened == null) return false;
         boolean inside = menus.get(opened).click(click, text);
         if (!inside) close();

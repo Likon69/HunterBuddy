@@ -17,9 +17,9 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
 
 public final class HunterFindNativeLandingFloor extends Action {
     public static final String NO_FLOOR = "no loaded dry landing floor";
@@ -45,13 +45,13 @@ public final class HunterFindNativeLandingFloor extends Action {
 
     public static List<BlockPos> portalFloors(BlockPos stand, Direction normal) {
         return Stream.concat(
-            Stream.of(stand.offset(normal.getOpposite())),
-            IntStream.range(0, 17 * 17).mapToObj(next -> stand.add(next % 17 - 8, 0, next / 17 - 8))
-                .sorted(Comparator.comparingDouble(pos -> pos.getSquaredDistance(stand)))).distinct().toList();
+            Stream.of(stand.relative(normal.getOpposite())),
+            IntStream.range(0, 17 * 17).mapToObj(next -> stand.offset(next % 17 - 8, 0, next / 17 - 8))
+                .sorted(Comparator.comparingDouble(pos -> pos.distSqr(stand)))).distinct().toList();
     }
 
     public static boolean areaLoaded(WorldReader world, BlockPos center) {
-        return world.loaded(center) && world.loaded(center.add(-8, 0, -8)) && world.loaded(center.add(8, 0, -8)) && world.loaded(center.add(-8, 0, 8)) && world.loaded(center.add(8, 0, 8));
+        return world.loaded(center) && world.loaded(center.offset(-8, 0, -8)) && world.loaded(center.offset(8, 0, -8)) && world.loaded(center.offset(-8, 0, 8)) && world.loaded(center.offset(8, 0, 8));
     }
 
     public static boolean landableNear(WorldReader world, BlockPos stand, Direction normal) {
@@ -97,7 +97,7 @@ public final class HunterFindNativeLandingFloor extends Action {
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
                 if (!reasons.isEmpty()) reasons.append(';');
                 reasons.append(dx).append(',').append(dz).append(':')
-                    .append(HunterPortalLandingFloor.refusal(plan.world(), portalStand.add(dx, 0, dz)));
+                    .append(HunterPortalLandingFloor.refusal(plan.world(), portalStand.offset(dx, 0, dz)));
             }
             course.log().accept("PORTAL_LANDING_REFUSED check=" + check.id() + " cells=" + reasons);
         }

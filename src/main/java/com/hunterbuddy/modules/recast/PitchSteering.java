@@ -1,7 +1,7 @@
 package com.hunterbuddy.modules.recast;
 
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
 
 public final class PitchSteering {
     private static final float DEAD_ZONE_DEGREES = 0.5F;
@@ -10,10 +10,10 @@ public final class PitchSteering {
     private PitchSteering() {
     }
 
-    public static void steer(ClientPlayerEntity player, double targetPitch, double degreesPerTick) {
-        float difference = (float) targetPitch - player.getPitch();
+    public static void steer(LocalPlayer player, double targetPitch, double degreesPerTick) {
+        float difference = (float) targetPitch - player.getXRot();
         if (Math.abs(difference) < DEAD_ZONE_DEGREES) return;
         float step = (float) Math.copySign(Math.min(Math.abs(difference), degreesPerTick), difference);
-        player.setPitch(MathHelper.clamp(player.getPitch() + step, -PITCH_LIMIT, PITCH_LIMIT));
+        player.setXRot(Mth.clamp(player.getXRot() + step, -PITCH_LIMIT, PITCH_LIMIT));
     }
 }

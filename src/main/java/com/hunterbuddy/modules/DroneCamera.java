@@ -23,10 +23,10 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.render.FreeLook;
 import meteordevelopment.meteorclient.systems.modules.render.Freecam;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 
 public class DroneCamera extends Module {
     private static final double RETURN_DELAY_SECONDS = 3.0;
@@ -124,9 +124,9 @@ public class DroneCamera extends Module {
         return filming;
     }
 
-    public DronePose pose(Vec3d eyePos, float eyeYaw, float eyePitch, Entity focused, float tickProgress) {
-        ClientPlayerEntity player = mc.player;
-        if (!isActive() || player == null || mc.world == null || focused != player || suspended()) {
+    public DronePose pose(Vec3 eyePos, float eyeYaw, float eyePitch, Entity focused, float tickProgress) {
+        LocalPlayer player = mc.player;
+        if (!isActive() || player == null || mc.level == null || focused != player || suspended()) {
             halt();
             return null;
         }
@@ -135,7 +135,7 @@ public class DroneCamera extends Module {
         double dt = lastFrameNanos == 0L ? 0.0 : Math.min((now - lastFrameNanos) / 1.0e9, MAX_FRAME_SECONDS);
         lastFrameNanos = now;
 
-        if (player.isGliding()) lastGlideNanos = now;
+        if (player.isFallFlying()) lastGlideNanos = now;
         boolean wanted = (lastGlideNanos != 0L && (now - lastGlideNanos) / 1.0e9 < RETURN_DELAY_SECONDS)
             || (filmWholeRun.get() && stageSource.running());
 
@@ -150,33 +150,33 @@ public class DroneCamera extends Module {
             return null;
         }
 
-        Vec3d focus = player.getLerpedPos(tickProgress).add(0.0, player.getHeight() * 0.5, 0.0);
-        Vec3d motion = new Vec3d(player.getX() - player.lastX, player.getY() - player.lastY, player.getZ() - player.lastZ);
+        Vec3 focus = player.getPosition(tickProgress).add(0.0, player.getBbHeight() * 0.5, 0.0);
+        Vec3 motion = new Vec3(player.getX() - player.xo, player.getY() - player.yo, player.getZ() - player.zo);
         Set<DroneShot> allowed = EnumSet.noneOf(DroneShot.class);
         shotToggles.forEach((shot, toggle) -> {
             if (toggle.get()) allowed.add(shot);
         });
         allowed.add(DroneShot.TRAIL_CAM);
-        DroneStage stage = stageSource.read(mc.world, player, focus, dt, tickProgress, filmCombat.get());
-        DronePlacement placement = rig.update(mc.world, player, focus, motion, dt, distance.get(), shotSeconds.get(),
-            player.isGliding(), allowed, stage, minSceneSeconds.get());
+        DroneStage stage = stageSource.read(mc.level, player, focus, dt, tickProgress, filmCombat.get());
+        DronePlacement placement = rig.update(mc.level, player, focus, motion, dt, distance.get(), shotSeconds.get(),
+            player.isFallFlying(), allowed, stage, minSceneSeconds.get());
 
-        Vec3d look = placement.lookTarget().subtract(placement.position());
+        Vec3 look = placement.lookTarget().subtract(placement.position());
         if (look.length() < MIN_LOOK_DISTANCE) look = rig.flightDirection();
 
         float targetYaw = (float) Math.toDegrees(Math.atan2(-look.x, look.z));
-        if (!player.isGliding() && rotationReady && Math.hypot(look.x, look.z) < LOOK_MIN_HORIZONTAL * look.length()) targetYaw = yaw;
-        float targetPitch = MathHelper.clamp((float) -Math.toDegrees(Math.atan2(look.y, Math.hypot(look.x, look.z))), -MAX_PITCH, MAX_PITCH);
+        if (!player.isFallFlying() && rotationReady && Math.hypot(look.x, look.z) < LOOK_MIN_HORIZONTAL * look.length()) targetYaw = yaw;
+        float targetPitch = Mth.clamp((float) -Math.toDegrees(Math.atan2(look.y, Math.hypot(look.x, look.z))), -MAX_PITCH, MAX_PITCH);
 
         if (rotationReady) {
-            float follow = (float) DroneEasing.follow(dt, rig.watchesTakeoff() ? TAKEOFF_ROTATION_TAU : rig.watchesSlowly() ? ROOM_ROTATION_TAU : player.isGliding() ? ROTATION_TAU : FOOT_ROTATION_TAU);
+            float follow = (float) DroneEasing.follow(dt, rig.watchesTakeoff() ? TAKEOFF_ROTATION_TAU : rig.watchesSlowly() ? ROOM_ROTATION_TAU : player.isFallFlying() ? ROTATION_TAU : FOOT_ROTATION_TAU);
             float vanillaFollow = (float) DroneEasing.follow(dt, VANILLA_ROTATION_TAU);
-            float deadZone = player.isGliding() ? 0.0f : GROUND_DEAD_ZONE;
+            float deadZone = player.isFallFlying() ? 0.0f : GROUND_DEAD_ZONE;
             float yawFollow = follow * (float) Math.max(MIN_YAW_WEIGHT, Math.hypot(look.x, look.z) / look.length());
-            yaw += beyond(MathHelper.wrapDegrees(targetYaw - yaw), deadZone) * yawFollow;
+            yaw += beyond(Mth.wrapDegrees(targetYaw - yaw), deadZone) * yawFollow;
             pitch += beyond(targetPitch - pitch, deadZone) * follow;
-            keepSubjectInFrame(placement.position(), focus.add(0.0, player.isGliding() ? 0.0 : CHEST_HEIGHT, 0.0));
-            vanillaYaw += MathHelper.wrapDegrees(eyeYaw - vanillaYaw) * vanillaFollow;
+            keepSubjectInFrame(placement.position(), focus.add(0.0, player.isFallFlying() ? 0.0 : CHEST_HEIGHT, 0.0));
+            vanillaYaw += Mth.wrapDegrees(eyeYaw - vanillaYaw) * vanillaFollow;
             vanillaPitch += (eyePitch - vanillaPitch) * vanillaFollow;
         } else {
             yaw = targetYaw;
@@ -188,18 +188,18 @@ public class DroneCamera extends Module {
 
         float eased = (float) DroneEasing.smootherstep(activation);
         float rawWeight = (1.0f - eased) * (1.0f - eased) * (1.0f - eased);
-        float baseYaw = MathHelper.lerpAngleDegrees(rawWeight, vanillaYaw, eyeYaw);
-        float basePitch = MathHelper.lerp(rawWeight, vanillaPitch, eyePitch);
+        float baseYaw = Mth.rotLerp(rawWeight, vanillaYaw, eyeYaw);
+        float basePitch = Mth.lerp(rawWeight, vanillaPitch, eyePitch);
 
-        Vec3d blended = eyePos.lerp(placement.position(), eased);
+        Vec3 blended = eyePos.lerp(placement.position(), eased);
         filming = blended.distanceTo(eyePos) >= FIRST_PERSON_DISTANCE || (rig.holdsThirdPerson() && eased >= HOLD_THIRD_PERSON_WEIGHT);
 
-        cullGuard.update(filming && DroneTerrain.insideBlock(mc.world, blended), dt);
+        cullGuard.update(filming && DroneTerrain.insideBlock(mc.level, blended), dt);
 
         return new DronePose(
             blended.x, blended.y, blended.z,
-            MathHelper.lerpAngleDegrees(eased, baseYaw, yaw),
-            MathHelper.lerp(eased, basePitch, pitch),
+            Mth.rotLerp(eased, baseYaw, yaw),
+            Mth.lerp(eased, basePitch, pitch),
             filming
         );
     }
@@ -209,18 +209,18 @@ public class DroneCamera extends Module {
         return error > 0.0f ? error - deadZone : error + deadZone;
     }
 
-    private void keepSubjectInFrame(Vec3d camera, Vec3d subject) {
-        Vec3d way = subject.subtract(camera);
+    private void keepSubjectInFrame(Vec3 camera, Vec3 subject) {
+        Vec3 way = subject.subtract(camera);
         double flat = Math.hypot(way.x, way.z);
         if (way.length() < MIN_LOOK_DISTANCE) return;
 
         float subjectYaw = (float) Math.toDegrees(Math.atan2(-way.x, way.z));
         float subjectPitch = (float) -Math.toDegrees(Math.atan2(way.y, flat));
         float yawLimit = MAX_SUBJECT_ANGLE / (float) Math.max(MIN_SUBJECT_COSINE, flat / way.length());
-        float yawError = MathHelper.wrapDegrees(subjectYaw - yaw);
+        float yawError = Mth.wrapDegrees(subjectYaw - yaw);
         float pitchError = subjectPitch - pitch;
-        yaw += yawError - MathHelper.clamp(yawError, -yawLimit, yawLimit);
-        pitch += pitchError - MathHelper.clamp(pitchError, -MAX_SUBJECT_ANGLE, MAX_SUBJECT_ANGLE);
+        yaw += yawError - Mth.clamp(yawError, -yawLimit, yawLimit);
+        pitch += pitchError - Mth.clamp(pitchError, -MAX_SUBJECT_ANGLE, MAX_SUBJECT_ANGLE);
     }
 
     private boolean suspended() {

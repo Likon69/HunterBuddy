@@ -21,17 +21,17 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.settings.StringListSetting;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.TrapdoorBlock;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 public class PearlButler extends Module {
     private static final String SAVE_KEY = "loadLocations";
@@ -156,11 +156,11 @@ public class PearlButler extends Module {
     }
 
     @Override
-    public NbtCompound toTag() {
-        NbtCompound tag = super.toTag();
-        NbtList saved = new NbtList();
+    public CompoundTag toTag() {
+        CompoundTag tag = super.toTag();
+        ListTag saved = new ListTag();
         for (LoadLocation place : places) {
-            NbtCompound entry = new NbtCompound();
+            CompoundTag entry = new CompoundTag();
             entry.putString("keyword", place.word);
             entry.putString("mode", place.kind.name());
             entry.putInt("x", place.spot.getX());
@@ -175,21 +175,21 @@ public class PearlButler extends Module {
     }
 
     @Override
-    public Module fromTag(NbtCompound tag) {
+    public Module fromTag(CompoundTag tag) {
         super.fromTag(tag);
         places.clear();
-        Optional<NbtList> saved = tag.getList(SAVE_KEY);
+        Optional<ListTag> saved = tag.getList(SAVE_KEY);
         if (saved.isPresent()) {
-            NbtList entries = saved.get();
+            ListTag entries = saved.get();
             for (int i = 0; i < entries.size(); i++) {
-                Optional<NbtCompound> entry = entries.getCompound(i);
+                Optional<CompoundTag> entry = entries.getCompound(i);
                 if (entry.isPresent()) places.add(readPlace(entry.get()));
             }
         }
         return this;
     }
 
-    private static LoadLocation readPlace(NbtCompound entry) {
+    private static LoadLocation readPlace(CompoundTag entry) {
         LoadLocation place = new LoadLocation();
         place.word = entry.getString("keyword").orElse("");
         place.kind = parseKind(entry.getString("mode").orElse("TRAPDOOR"));
@@ -336,7 +336,7 @@ public class PearlButler extends Module {
 
     private double gap(BlockPos pos) {
         if (mc.player == null || pos == null) return Double.POSITIVE_INFINITY;
-        return mc.player.getEntityPos().distanceTo(Vec3d.ofCenter(pos));
+        return mc.player.position().distanceTo(Vec3.atCenterOf(pos));
     }
 
     private boolean isNear(BlockPos pos) {
@@ -384,10 +384,10 @@ public class PearlButler extends Module {
         BlockPos best = null;
         double bestGap = Double.POSITIVE_INFINITY;
         for (Direction side : new Direction[] {Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) {
-            BlockPos cand = door.offset(side);
-            if (!mc.world.getBlockState(cand).isAir()) continue;
-            BlockPos under = cand.down();
-            if (!mc.world.getBlockState(under).isSolidBlock(mc.world, under)) continue;
+            BlockPos cand = door.relative(side);
+            if (!mc.level.getBlockState(cand).isAir()) continue;
+            BlockPos under = cand.below();
+            if (!mc.level.getBlockState(under).isRedstoneConductor(mc.level, under)) continue;
             double d = gap(cand);
             if (d < bestGap) {
                 bestGap = d;
@@ -399,7 +399,7 @@ public class PearlButler extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (!isActive() || mc.player == null || mc.world == null) return;
+        if (!isActive() || mc.player == null || mc.level == null) return;
         if (!loading) {
             stepLoop();
             return;
@@ -474,14 +474,14 @@ public class PearlButler extends Module {
     }
 
     private void stepDoorAim() {
-        if (!aimAt(Vec3d.ofCenter(activePlace.spot))) return;
-        BlockState state = mc.world.getBlockState(activePlace.spot);
-        if (!(state.getBlock() instanceof TrapdoorBlock)) {
+        if (!aimAt(Vec3.atCenterOf(activePlace.spot))) return;
+        BlockState state = mc.level.getBlockState(activePlace.spot);
+        if (!(state.getBlock() instanceof TrapDoorBlock)) {
             error("No trapdoor at the saved spot.");
             backToLoop();
             return;
         }
-        if (state.isOf(Blocks.IRON_TRAPDOOR)) {
+        if (state.is(Blocks.IRON_TRAPDOOR)) {
             error("Iron trapdoor at the saved spot, it cannot be opened by hand.");
             backToLoop();
             return;
@@ -499,8 +499,8 @@ public class PearlButler extends Module {
     }
 
     private boolean doorIsOpen() {
-        BlockState state = mc.world.getBlockState(activePlace.spot);
-        return state.getBlock() instanceof TrapdoorBlock && state.get(TrapdoorBlock.OPEN);
+        BlockState state = mc.level.getBlockState(activePlace.spot);
+        return state.getBlock() instanceof TrapDoorBlock && state.getValue(TrapDoorBlock.OPEN);
     }
 
     private void stepDoorClose() {
@@ -574,19 +574,19 @@ public class PearlButler extends Module {
         }
     }
 
-    private boolean aimAt(Vec3d target) {
-        Vec3d eye = mc.player.getEyePos();
+    private boolean aimAt(Vec3 target) {
+        Vec3 eye = mc.player.getEyePosition();
         double dx = target.x - eye.x;
         double dy = target.y - eye.y;
         double dz = target.z - eye.z;
         double flat = Math.sqrt(dx * dx + dz * dz);
         float wantYaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
-        float wantPitch = (float) MathHelper.clamp(Math.toDegrees(Math.atan2(-dy, flat)), -90.0, 90.0);
+        float wantPitch = (float) Mth.clamp(Math.toDegrees(Math.atan2(-dy, flat)), -90.0, 90.0);
         aimSteps++;
-        float yawGap = MathHelper.wrapDegrees(wantYaw - mc.player.getYaw());
-        float pitchGap = wantPitch - mc.player.getPitch();
-        mc.player.setYaw((float) (mc.player.getYaw() + yawGap * AIM_RATE));
-        mc.player.setPitch((float) (mc.player.getPitch() + pitchGap * AIM_RATE));
+        float yawGap = Mth.wrapDegrees(wantYaw - mc.player.getYRot());
+        float pitchGap = wantPitch - mc.player.getXRot();
+        mc.player.setYRot((float) (mc.player.getYRot() + yawGap * AIM_RATE));
+        mc.player.setXRot((float) (mc.player.getXRot() + pitchGap * AIM_RATE));
         boolean close = Math.abs(yawGap) < AIM_TOLERANCE && Math.abs(pitchGap) < AIM_TOLERANCE;
         return close || aimSteps > AIM_LIMIT;
     }
@@ -596,7 +596,7 @@ public class PearlButler extends Module {
         if (now - lastClick < CLICK_GAP_MS) return;
         lastClick = now;
         BlockPos pos = activePlace.spot;
-        Vec3d center = Vec3d.ofCenter(pos);
+        Vec3 center = Vec3.atCenterOf(pos);
         double offX = mc.player.getX() - center.x;
         double offZ = mc.player.getZ() - center.z;
         Direction face;
@@ -606,8 +606,8 @@ public class PearlButler extends Module {
             face = offZ > 0 ? Direction.SOUTH : Direction.NORTH;
         }
         BlockHitResult hit = new BlockHitResult(center, face, pos, false);
-        mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, hit);
-        mc.player.swingHand(Hand.MAIN_HAND);
+        mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
+        mc.player.swing(InteractionHand.MAIN_HAND);
     }
 
     @Override
@@ -661,7 +661,7 @@ public class PearlButler extends Module {
         root.add(theme.label("Position: " + place.spot.toShortString()));
         WButton here = root.add(theme.button("Set to Player Pos")).expandX().widget();
         here.action = () -> {
-            if (mc.player != null) place.spot = mc.player.getBlockPos();
+            if (mc.player != null) place.spot = mc.player.blockPosition();
         };
 
         root.add(theme.label("Mode: " + place.kind));

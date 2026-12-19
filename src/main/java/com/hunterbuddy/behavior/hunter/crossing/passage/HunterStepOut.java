@@ -13,8 +13,8 @@ import java.util.Optional;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import net.minecraft.block.Blocks;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
 
 public final class HunterStepOut {
     public enum Kind { NONE, GROUND, WATER }
@@ -30,8 +30,8 @@ public final class HunterStepOut {
     }
 
     public static boolean coveredOrInPortal(WorldReader world, Outputs outputs) {
-        return HunterAscentColumn.protectedAbove(world, outputs) != null || world.state(world.feet()).isOf(Blocks.NETHER_PORTAL)
-            || world.state(world.feet().up()).isOf(Blocks.NETHER_PORTAL);
+        return HunterAscentColumn.protectedAbove(world, outputs) != null || world.state(world.feet()).is(Blocks.NETHER_PORTAL)
+            || world.state(world.feet().above()).is(Blocks.NETHER_PORTAL);
     }
 
     public static Node walk(String name, Travel travel, BiFunction<BlockPos, BlockPos, String> message) {

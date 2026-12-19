@@ -2,7 +2,7 @@ package com.hunterbuddy.behavior.farmer.mining;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.farmer.survey.PatchMeasurement;
 import java.util.Collections;
 

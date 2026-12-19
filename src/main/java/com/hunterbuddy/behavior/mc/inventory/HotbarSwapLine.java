@@ -1,8 +1,8 @@
 package com.hunterbuddy.behavior.mc.inventory;
 
 import com.hunterbuddy.HunterBuddyAddon;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.ItemStack;
 
 public final class HotbarSwapLine {
     private HotbarSwapLine() {}
@@ -17,6 +17,6 @@ public final class HotbarSwapLine {
     }
 
     private static String name(ItemStack stack) {
-        return stack.isEmpty() ? "empty" : Registries.ITEM.getId(stack.getItem()).getPath();
+        return stack.isEmpty() ? "empty" : BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
     }
 }

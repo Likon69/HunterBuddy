@@ -2,8 +2,8 @@ package com.hunterbuddy.modules.mixin;
 
 import com.hunterbuddy.events.ServerDisconnectEvent;
 import meteordevelopment.meteorclient.MeteorClient;
-import net.minecraft.client.network.ClientCommonNetworkHandler;
-import net.minecraft.network.DisconnectionInfo;
+import net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl;
+import net.minecraft.network.DisconnectionDetails;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -21,10 +21,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * so a listener has time to finish a network call. A JVM crash or a killed
  * process is the one case nothing can cover.
  */
-@Mixin(ClientCommonNetworkHandler.class)
+@Mixin(ClientCommonPacketListenerImpl.class)
 public class ServerDisconnectMixin {
-    @Inject(method = "onDisconnected", at = @At("HEAD"))
-    private void hb$onDisconnected(DisconnectionInfo info, CallbackInfo ci) {
+    @Inject(method = "onDisconnect", at = @At("HEAD"))
+    private void hb$onDisconnected(DisconnectionDetails info, CallbackInfo ci) {
         com.hunterbuddy.HunterBuddyAddon.LOG.info("[HB] mixin fired: {}", "ServerDisconnectMixin.java");
         com.hunterbuddy.modules.VisualRangeNotifier.notifyDisconnect(info.reason());
     }

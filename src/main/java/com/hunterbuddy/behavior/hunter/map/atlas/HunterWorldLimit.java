@@ -1,10 +1,10 @@
 package com.hunterbuddy.behavior.hunter.map.atlas;
 
-import net.minecraft.util.math.ChunkSectionPos;
-import net.minecraft.world.World;
+import net.minecraft.core.SectionPos;
+import net.minecraft.world.level.Level;
 
 public final class HunterWorldLimit {
-    public static final int CHUNKS = ChunkSectionPos.getSectionCoord(World.HORIZONTAL_LIMIT);
+    public static final int CHUNKS = SectionPos.blockToSectionCoord(Level.MAX_LEVEL_SIZE);
 
     private HunterWorldLimit() {}
 

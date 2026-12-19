@@ -182,7 +182,7 @@ public class ElytraAutoFly extends Module {
 
     private void tickClimb() {
         double y = mc.player.getY();
-        double velocityY = mc.player.getVelocity().y;
+        double velocityY = mc.player.getDeltaMovement().y;
 
         // JEFF Pitch40Util logic (exact copy):
         // 1. Player fell below lower bound - 10: reset bounds, skip rest
@@ -194,7 +194,7 @@ public class ElytraAutoFly extends Module {
         // 2. upClamp pitch = facing up (goingUp phase). Mode-dependent:
         //    -40.0 in CLASSIC, -54.77 in EFFICIENT (drift). Read via getter
         //    to stay in sync with Pitch40Classic mode changes.
-        if (mc.player.getPitch() == pitch40Classic.getUpClamp()) {
+        if (mc.player.getXRot() == pitch40Classic.getUpClamp()) {
             goingUp = true;
         }
         // 3. Apex: going up but vertical velocity <= 0 -> grab new bounds
@@ -222,7 +222,7 @@ public class ElytraAutoFly extends Module {
         }
 
         // Vanilla glide — set our descend pitch directly.
-        mc.player.setPitch(descendPitch.get().floatValue());
+        mc.player.setXRot(descendPitch.get().floatValue());
 
         // Cycle: switch back to climb phase when min altitude reached.
         if (mc.player.getY() <= minAltitude.get()) {

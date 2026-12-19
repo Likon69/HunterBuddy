@@ -4,9 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 import xaero.common.minimap.waypoints.Waypoint;
 import xaero.hud.minimap.BuiltInHudModules;
 import xaero.hud.minimap.module.MinimapSession;
@@ -97,13 +97,13 @@ public class MapUtil {
 
         private static MinimapWorld overworldWorld(MinimapSession session, MinimapWorld fallback) {
             try {
-                MinimapWorld world = WaypointAPI.getMinimapWorld(World.OVERWORLD);
+                MinimapWorld world = WaypointAPI.getMinimapWorld(Level.OVERWORLD);
                 if (world != null) return world;
             } catch (Throwable ignored) {
             }
             try {
                 for (MinimapWorld world : session.getWorldManager().getCurrentRootContainer().getAllWorldsIterable()) {
-                    if (OVERWORLD.equals(world.getDimId().getValue().getPath())) return world;
+                    if (OVERWORLD.equals(world.getDimId().identifier().getPath())) return world;
                 }
             } catch (Throwable ignored) {
             }
@@ -150,16 +150,16 @@ public class MapUtil {
         private static void remove(String name, Predicate<BlockPos> positionTest, Optional<Integer> yOverride) {
             Removal removal = new Removal(name, positionTest, yOverride);
             try {
-                MinecraftClient mc = MinecraftClient.getInstance();
-                if (mc.world == null) return;
+                Minecraft mc = Minecraft.getInstance();
+                if (mc.level == null) return;
                 if (removeFromWorlds(mc, removal)) refresh();
             } catch (Throwable t) {
                 LogUtil.error("Could not remove waypoints '" + removal.name() + "': " + t, TAG);
             }
         }
 
-        private static boolean removeFromWorlds(MinecraftClient mc, Removal removal) throws Exception {
-            boolean inScaledNether = NETHER.equals(mc.world.getRegistryKey().getValue().getPath()) && scalesNetherToOverworld();
+        private static boolean removeFromWorlds(Minecraft mc, Removal removal) throws Exception {
+            boolean inScaledNether = NETHER.equals(mc.level.dimension().identifier().getPath()) && scalesNetherToOverworld();
             boolean removed = inScaledNether && purge(overworldWorld(session(), null), removal, NETHER_SCALE);
             return purge(currentWorld(), removal, 1) || removed;
         }

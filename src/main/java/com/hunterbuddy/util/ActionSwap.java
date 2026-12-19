@@ -3,9 +3,9 @@ package com.hunterbuddy.util;
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 import meteordevelopment.meteorclient.mixininterface.IClientPlayerInteractionManager;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.network.ClientPlayerInteractionManager;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.inventory.ClickType;
 
 public final class ActionSwap {
     private static boolean active;
@@ -17,15 +17,15 @@ public final class ActionSwap {
     }
 
     public static boolean canSwapInventory() {
-        return mc.player != null && mc.currentScreen == null
-            && mc.player.currentScreenHandler == mc.player.playerScreenHandler
-            && mc.player.playerScreenHandler.getCursorStack().isEmpty();
+        return mc.player != null && mc.screen == null
+            && mc.player.containerMenu == mc.player.inventoryMenu
+            && mc.player.inventoryMenu.getCarried().isEmpty();
     }
 
     public static void run(int slot, boolean inventorySwap, Runnable action) {
-        ClientPlayerEntity player = mc.player;
-        ClientPlayerInteractionManager manager = mc.interactionManager;
-        if (player == null || manager == null || mc.getNetworkHandler() == null || slot < 0 || slot > 8) return;
+        LocalPlayer player = mc.player;
+        MultiPlayerGameMode manager = mc.gameMode;
+        if (player == null || manager == null || mc.getConnection() == null || slot < 0 || slot > 8) return;
 
         int origin = player.getInventory().getSelectedSlot();
         if (slot == origin) {
@@ -34,8 +34,8 @@ public final class ActionSwap {
         }
 
         if (inventorySwap && canSwapInventory()) {
-            int syncId = player.playerScreenHandler.syncId;
-            Runnable swap = () -> manager.clickSlot(syncId, 36 + slot, origin, SlotActionType.SWAP, player);
+            int syncId = player.inventoryMenu.containerId;
+            Runnable swap = () -> manager.handleInventoryMouseClick(syncId, 36 + slot, origin, ClickType.SWAP, player);
             perform(swap, action, swap);
         } else {
             perform(() -> select(player, manager, slot), action, () -> select(player, manager, origin));
@@ -57,7 +57,7 @@ public final class ActionSwap {
         }
     }
 
-    private static void select(ClientPlayerEntity player, ClientPlayerInteractionManager manager, int slot) {
+    private static void select(LocalPlayer player, MultiPlayerGameMode manager, int slot) {
         player.getInventory().setSelectedSlot(slot);
         ((IClientPlayerInteractionManager) manager).meteor$syncSelected();
     }

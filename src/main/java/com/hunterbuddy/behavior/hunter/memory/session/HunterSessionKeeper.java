@@ -29,12 +29,12 @@ import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterMapSelection;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterMapOrders;
 import com.hunterbuddy.behavior.hunter.route.resume.HunterResumeOutcome;
-import net.minecraft.util.math.BlockPos;
 import com.hunterbuddy.behavior.hunter.route.branches.HunterBranchLedger;
 import java.util.List;
 import java.util.Set;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import net.minecraft.core.BlockPos;
 
 public final class HunterSessionKeeper {
     private final HunterRouteSession session;

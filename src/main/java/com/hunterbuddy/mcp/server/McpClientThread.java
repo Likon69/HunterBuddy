@@ -4,7 +4,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public final class McpClientThread {
     private volatile boolean closed;
@@ -27,8 +27,8 @@ public final class McpClientThread {
     }
 
     public static void requireWorld() {
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.world == null || client.player == null) throw new IllegalArgumentException("no world open");
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null || client.player == null) throw new IllegalArgumentException("no world open");
     }
 
     public <T> T call(Callable<T> action) throws Exception {
@@ -39,8 +39,8 @@ public final class McpClientThread {
         });
         if (executor != null) executor.execute(task);
         else {
-            MinecraftClient client = MinecraftClient.getInstance();
-            if (client.isOnThread()) task.run();
+            Minecraft client = Minecraft.getInstance();
+            if (client.isSameThread()) task.run();
             else client.execute(task);
         }
         try { return task.get(5, TimeUnit.SECONDS); }

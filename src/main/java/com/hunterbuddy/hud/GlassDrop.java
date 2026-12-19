@@ -2,7 +2,7 @@ package com.hunterbuddy.hud;
 
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
 
 final class GlassDrop {
     static final double SHADOW_SCALE = 1.35;
@@ -15,11 +15,11 @@ final class GlassDrop {
     private static final Color RIM_TINT = new Color(255, 255, 255, 230);
     private static final Color SPECULAR_TINT = new Color(255, 255, 255, 235);
 
-    private static final Identifier SHADOW = Identifier.of("hunterbuddy", "textures/messenger/drop_shadow.png");
-    private static final Identifier BODY = Identifier.of("hunterbuddy", "textures/messenger/drop_body.png");
-    private static final Identifier RIM = Identifier.of("hunterbuddy", "textures/messenger/drop_rim.png");
-    private static final Identifier SPECULAR = Identifier.of("hunterbuddy", "textures/messenger/drop_specular.png");
-    private static final Identifier GLOW = Identifier.of("hunterbuddy", "textures/radar/glow.png");
+    private static final Identifier SHADOW = Identifier.fromNamespaceAndPath("hunterbuddy", "textures/messenger/drop_shadow.png");
+    private static final Identifier BODY = Identifier.fromNamespaceAndPath("hunterbuddy", "textures/messenger/drop_body.png");
+    private static final Identifier RIM = Identifier.fromNamespaceAndPath("hunterbuddy", "textures/messenger/drop_rim.png");
+    private static final Identifier SPECULAR = Identifier.fromNamespaceAndPath("hunterbuddy", "textures/messenger/drop_specular.png");
+    private static final Identifier GLOW = Identifier.fromNamespaceAndPath("hunterbuddy", "textures/radar/glow.png");
 
     private final Color[] haloColors = {new Color(), new Color(), new Color()};
     private final HudRenderer renderer;

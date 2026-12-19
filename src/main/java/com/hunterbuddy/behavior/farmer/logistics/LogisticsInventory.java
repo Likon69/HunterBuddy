@@ -8,16 +8,16 @@ import com.mojang.serialization.JsonOps;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ContainerComponent;
-import net.minecraft.component.type.EquippableComponent;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.registry.tag.TagKey;
-import net.minecraft.util.collection.DefaultedList;
+import net.minecraft.core.NonNullList;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.equipment.Equippable;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.mc.inventory.ItemEquipmentRules;
 import com.hunterbuddy.behavior.mc.inventory.ShulkerSignature;
@@ -27,7 +27,7 @@ public final class LogisticsInventory {
     private LogisticsInventory() {}
 
     public static boolean wornTool(ItemStack stack) {
-        return ItemEquipmentRules.anyTool(stack) && !stack.isIn(ItemTags.SWORDS) && ItemEquipmentRules.remaining(stack) <= ItemEquipmentRules.TOOL_WEAR_THRESHOLD;
+        return ItemEquipmentRules.anyTool(stack) && !stack.is(ItemTags.SWORDS) && ItemEquipmentRules.remaining(stack) <= ItemEquipmentRules.TOOL_WEAR_THRESHOLD;
     }
 
     public static TagKey<Item> toolTag(FarmerProfile profile) {
@@ -39,7 +39,7 @@ public final class LogisticsInventory {
     }
 
     public static boolean tool(ItemStack stack, FarmerProfile profile) {
-        return stack.isIn(switch (profile.tool()) {
+        return stack.is(switch (profile.tool()) {
             case "shovel" -> ItemTags.SHOVELS;
             case "axe" -> ItemTags.AXES;
             default -> ItemTags.PICKAXES;
@@ -47,17 +47,17 @@ public final class LogisticsInventory {
     }
 
     public static boolean shelterBlock(ItemStack stack) {
-        return stack.isOf(Items.COBBLESTONE) || stack.isOf(Items.COBBLED_DEEPSLATE)
-            || stack.isOf(Items.NETHERRACK) || stack.isOf(Items.DIRT) || stack.isOf(Items.STONE);
+        return stack.is(Items.COBBLESTONE) || stack.is(Items.COBBLED_DEEPSLATE)
+            || stack.is(Items.NETHERRACK) || stack.is(Items.DIRT) || stack.is(Items.STONE);
     }
 
     public static boolean protection(ItemStack stack) {
-        return stack.isOf(Items.OBSIDIAN) || stack.isOf(Items.COBBLESTONE) || stack.isOf(Items.COBBLED_DEEPSLATE) ||
-            stack.isOf(Items.NETHERRACK) || stack.isOf(Items.DIRT) || stack.isOf(Items.STONE);
+        return stack.is(Items.OBSIDIAN) || stack.is(Items.COBBLESTONE) || stack.is(Items.COBBLED_DEEPSLATE) ||
+            stack.is(Items.NETHERRACK) || stack.is(Items.DIRT) || stack.is(Items.STONE);
     }
 
     public static EquipmentSlot armorSlot(ItemStack stack) {
-        EquippableComponent component = stack.get(DataComponentTypes.EQUIPPABLE);
+        Equippable component = stack.get(DataComponents.EQUIPPABLE);
         if (component == null) return null;
         return switch (component.slot()) {
             case HEAD, CHEST, LEGS, FEET -> component.slot();
@@ -66,8 +66,8 @@ public final class LogisticsInventory {
     }
 
     public static boolean equipment(ItemStack stack) {
-        return ItemEquipmentRules.anyTool(stack) || stack.contains(DataComponentTypes.FOOD) || Rockets.isPlain(stack) || armorSlot(stack) != null
-            || GliderSwap.isGlider(stack) || protection(stack) || stack.isOf(Items.ENDER_CHEST) || ShulkerSignature.isShulker(stack);
+        return ItemEquipmentRules.anyTool(stack) || stack.has(DataComponents.FOOD) || Rockets.isPlain(stack) || armorSlot(stack) != null
+            || GliderSwap.isGlider(stack) || protection(stack) || stack.is(Items.ENDER_CHEST) || ShulkerSignature.isShulker(stack);
     }
 
     public static Predicate<ItemStack> accepted(FarmerProfile profile) {
@@ -91,32 +91,32 @@ public final class LogisticsInventory {
 
     public static boolean full(ShulkerSignature signature, FarmerProfile profile) {
         return pure(signature, profile) && signature.contents().stream().allMatch(stack -> !stack.isEmpty() && stack.getCount() ==
-            stack.getMaxCount());
+            stack.getMaxStackSize());
     }
 
     public static boolean reserve(ShulkerSignature signature) {
         List<ItemStack> contents = signature.contents().stream().filter(stack -> !stack.isEmpty()).toList();
-        return !contents.isEmpty() && contents.stream().allMatch(stack -> ItemEquipmentRules.anyTool(stack) || stack.contains(DataComponentTypes.FOOD) ||
+        return !contents.isEmpty() && contents.stream().allMatch(stack -> ItemEquipmentRules.anyTool(stack) || stack.has(DataComponents.FOOD) ||
             armorSlot(stack) != null || GliderSwap.isGlider(stack));
     }
 
     public static List<ItemStack> player(WorldReader world) {
         List<ItemStack> stacks = new ArrayList<>();
-        for (int i = 0; i < 36; i++) stacks.add(world.client().player.getInventory().getStack(i).copy());
+        for (int i = 0; i < 36; i++) stacks.add(world.client().player.getInventory().getItem(i).copy());
         return stacks;
     }
 
     public static String encode(List<ItemStack> stacks, WorldReader world) {
-        return ContainerComponent.CODEC.encodeStart(world.client().world.getRegistryManager().getOps(JsonOps.INSTANCE),
-            ContainerComponent.fromStacks(stacks)).getOrThrow().toString();
+        return ItemContainerContents.CODEC.encodeStart(world.client().level.registryAccess().createSerializationContext(JsonOps.INSTANCE),
+            ItemContainerContents.fromItems(stacks)).getOrThrow().toString();
     }
 
     public static List<ItemStack> decode(String encoded, int size, WorldReader world) {
-        ContainerComponent component =
-            ContainerComponent.CODEC.parse(world.client().world.getRegistryManager().getOps(JsonOps.INSTANCE),
+        ItemContainerContents component =
+            ItemContainerContents.CODEC.parse(world.client().level.registryAccess().createSerializationContext(JsonOps.INSTANCE),
             JsonParser.parseString(encoded)).getOrThrow();
-        DefaultedList<ItemStack> contents = DefaultedList.ofSize(size, ItemStack.EMPTY);
-        component.copyTo(contents);
+        NonNullList<ItemStack> contents = NonNullList.withSize(size, ItemStack.EMPTY);
+        component.copyInto(contents);
         return List.copyOf(contents);
     }
 
@@ -130,30 +130,30 @@ public final class LogisticsInventory {
         ItemStack moved = undamaged(transferred);
         List<ItemStack> kinds = new ArrayList<>();
         for (List<ItemStack> stacks : List.of(previous, next)) for (ItemStack stack : stacks)
-            if (!stack.isEmpty() && kinds.stream().noneMatch(kind -> ItemStack.areItemsAndComponentsEqual(kind, stack))) kinds.add(stack);
-        if (!moved.isEmpty() && kinds.stream().noneMatch(kind -> ItemStack.areItemsAndComponentsEqual(kind, moved))) kinds.add(moved);
+            if (!stack.isEmpty() && kinds.stream().noneMatch(kind -> ItemStack.isSameItemSameComponents(kind, stack))) kinds.add(stack);
+        if (!moved.isEmpty() && kinds.stream().noneMatch(kind -> ItemStack.isSameItemSameComponents(kind, moved))) kinds.add(moved);
         for (ItemStack kind : kinds) {
-            int expected = ItemStack.areItemsAndComponentsEqual(kind, moved) ? change : 0;
+            int expected = ItemStack.isSameItemSameComponents(kind, moved) ? change : 0;
             int actual = count(next, kind) - count(previous, kind);
-            if (kind.contains(DataComponentTypes.FOOD) ? actual > expected : actual != expected) return false;
+            if (kind.has(DataComponents.FOOD) ? actual > expected : actual != expected) return false;
         }
         return true;
     }
 
     private static ItemStack undamaged(ItemStack stack) {
-        if (!stack.isDamageable() || stack.getDamage() == 0) return stack;
+        if (!stack.isDamageableItem() || stack.getDamageValue() == 0) return stack;
         ItemStack repaired = stack.copy();
-        repaired.setDamage(0);
+        repaired.setDamageValue(0);
         return repaired;
     }
 
     private static int count(List<ItemStack> stacks, ItemStack kind) {
-        return stacks.stream().filter(stack -> ItemStack.areItemsAndComponentsEqual(stack, kind)).mapToInt(ItemStack::getCount).sum();
+        return stacks.stream().filter(stack -> ItemStack.isSameItemSameComponents(stack, kind)).mapToInt(ItemStack::getCount).sum();
     }
 
     public static boolean equal(List<ItemStack> a, List<ItemStack> b) {
         if (a.size() != b.size()) return false;
-        for (int i = 0; i < a.size(); i++) if (!ItemStack.areEqual(a.get(i), b.get(i))) return false;
+        for (int i = 0; i < a.size(); i++) if (!ItemStack.matches(a.get(i), b.get(i))) return false;
         return true;
     }
 
@@ -163,8 +163,8 @@ public final class LogisticsInventory {
         for (int i = 0; i < beforeContainer.size(); i++) {
             ItemStack old = beforeContainer.get(i);
             ItemStack next = container.get(i);
-            if (!ItemStack.areEqual(old, next) && (!old.isEmpty() && !ItemStack.areItemsAndComponentsEqual(old, expected)
-                || !next.isEmpty() && !ItemStack.areItemsAndComponentsEqual(next, expected))) return false;
+            if (!ItemStack.matches(old, next) && (!old.isEmpty() && !ItemStack.isSameItemSameComponents(old, expected)
+                || !next.isEmpty() && !ItemStack.isSameItemSameComponents(next, expected))) return false;
         }
         int moved = count(container, expected) - count(beforeContainer, expected);
         if (!deposit) moved = -moved;
@@ -178,8 +178,8 @@ public final class LogisticsInventory {
             missing.add("tool " + profile.tool());
         if (world.countMatching(stack -> InventoryLayout.silkPickaxe(stack) && ItemEquipmentRules.healthy(stack)) == 0 && reserve.stream().noneMatch(stack
             -> InventoryLayout.silkPickaxe(stack) && ItemEquipmentRules.healthy(stack))) missing.add("Silk Touch pickaxe");
-        if (world.countMatching(stack -> stack.contains(DataComponentTypes.FOOD)) < 16 && reserve.stream().noneMatch(stack ->
-            stack.contains(DataComponentTypes.FOOD))) missing.add("food");
+        if (world.countMatching(stack -> stack.has(DataComponents.FOOD)) < 16 && reserve.stream().noneMatch(stack ->
+            stack.has(DataComponents.FOOD))) missing.add("food");
         if (world.countMatching(GliderSwap::isGlider) > 0 && world.countMatching(stack -> GliderSwap.isGlider(stack) && ItemEquipmentRules.healthy(stack)) == 0
             && reserve.stream().noneMatch(stack -> GliderSwap.isGlider(stack) && ItemEquipmentRules.healthy(stack))) missing.add("replacement elytra");
         return List.copyOf(missing);
@@ -187,7 +187,7 @@ public final class LogisticsInventory {
 
     public static boolean needsRegear(WorldReader world, FarmerProfile profile) {
         if (profileTools(world, profile) == 0 || world.countMatching(stack -> InventoryLayout.silkPickaxe(stack) && ItemEquipmentRules.healthy(stack)) == 0
-            || world.countMatching(stack -> stack.contains(DataComponentTypes.FOOD)) < 16) return true;
+            || world.countMatching(stack -> stack.has(DataComponents.FOOD)) < 16) return true;
         if (world.countMatching(LogisticsInventory::wornTool) > 0) return true;
         return world.countMatching(GliderSwap::isGlider) > 0
             && world.countMatching(stack -> GliderSwap.isGlider(stack) && ItemEquipmentRules.healthy(stack)) == 0;

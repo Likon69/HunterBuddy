@@ -2,8 +2,8 @@ package com.hunterbuddy.behavior.hunter.regear.inventory;
 
 import com.google.gson.JsonObject;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
-import net.minecraft.block.Blocks;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
 
 public final class HunterRegearChest {
     private final String name;
@@ -20,11 +20,11 @@ public final class HunterRegearChest {
     }
 
     public boolean present(WorldReader world) {
-        return pos != null && world.loaded(pos) && world.state(pos).isOf(Blocks.ENDER_CHEST);
+        return pos != null && world.loaded(pos) && world.state(pos).is(Blocks.ENDER_CHEST);
     }
 
     public boolean broken(WorldReader world) {
-        return placed && pos != null && world.loaded(pos) && !world.state(pos).isOf(Blocks.ENDER_CHEST);
+        return placed && pos != null && world.loaded(pos) && !world.state(pos).is(Blocks.ENDER_CHEST);
     }
 
     public void clear() {

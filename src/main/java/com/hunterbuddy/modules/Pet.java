@@ -47,11 +47,11 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.s2c.play.EntityStatusS2CPacket;
-import net.minecraft.resource.ReloadableResourceManagerImpl;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.server.packs.resources.ReloadableResourceManager;
+import net.minecraft.world.item.Items;
 
 public final class Pet extends Module {
     private final SettingGroup general = settings.getDefaultGroup();
@@ -125,8 +125,8 @@ public final class Pet extends Module {
         runInMainMenu = true;
         memory.load();
         PetResources.INSTANCE.volume(volume.get().floatValue());
-        if (mc.getResourceManager() instanceof ReloadableResourceManagerImpl manager) manager.registerReloader(PetResources.INSTANCE);
-        PetResources.INSTANCE.reload(mc.getResourceManager());
+        if (mc.getResourceManager() instanceof ReloadableResourceManager manager) manager.registerReloadListener(PetResources.INSTANCE);
+        PetResources.INSTANCE.onResourceManagerReload(mc.getResourceManager());
         ClientLifecycleEvents.CLIENT_STOPPING.register(client -> memory.save());
     }
 
@@ -135,9 +135,9 @@ public final class Pet extends Module {
         reset();
         PetSurfaces.INSTANCE.enabled = true;
         PetEvents.listen(true);
-        if (mc.world != null && mc.player != null) {
+        if (mc.level != null && mc.player != null) {
             long now = System.currentTimeMillis();
-            stability.adopt(mc.world, now - Math.min(PetStability.WAIT_MILLIS, mc.player.age * 50L));
+            stability.adopt(mc.level, now - Math.min(PetStability.WAIT_MILLIS, mc.player.tickCount * 50L));
         }
     }
 
@@ -223,15 +223,15 @@ public final class Pet extends Module {
 
     @EventHandler
     private void onConsumed(FinishUsingItemEvent event) {
-        if (event.itemStack.isOf(Items.GOLDEN_APPLE) || event.itemStack.isOf(Items.ENCHANTED_GOLDEN_APPLE)) {
+        if (event.itemStack.is(Items.GOLDEN_APPLE) || event.itemStack.is(Items.ENCHANTED_GOLDEN_APPLE)) {
             PetEvents.publish(PetEvent.EAT_GAPPLE);
         }
     }
 
     @EventHandler
     private void onPacket(PacketEvent.Receive event) {
-        if (mc.player == null || mc.world == null) return;
-        if (event.packet instanceof EntityStatusS2CPacket packet && packet.getStatus() == 35 && packet.getEntity(mc.world) == mc.player) {
+        if (mc.player == null || mc.level == null) return;
+        if (event.packet instanceof ClientboundEntityEventPacket packet && packet.getEventId() == 35 && packet.getEntity(mc.level) == mc.player) {
             PetEvents.publish(PetEvent.TOTEM_POP);
         }
     }
@@ -240,19 +240,19 @@ public final class Pet extends Module {
     private void onTick(TickEvent.Post event) {
         long now = System.currentTimeMillis();
         if (revision != PetResources.INSTANCE.revision) reset();
-        boolean inWorld = mc.player != null && mc.world != null;
+        boolean inWorld = mc.player != null && mc.level != null;
         PetResources.Rig rig = PetResources.INSTANCE.rig;
         if (inWorld) {
             if (input.active(mc)) input(now);
             monitor.update(dangerRange.get());
-            stability.update(mc.world, now);
-            if (flight.update(mc.world, mc.player.isGliding(), mc.player.getX(), mc.player.getZ())) PetEvents.publish(PetEvent.DISTANCE);
+            stability.update(mc.level, now);
+            if (flight.update(mc.level, mc.player.isFallFlying(), mc.player.getX(), mc.player.getZ())) PetEvents.publish(PetEvent.DISTANCE);
             if (loot.update(storageScreen(), this::storageHoldsValuables)) PetEvents.publish(PetEvent.LOOT);
         } else loot.reset();
         boolean quiet = combatSilence.get() && monitor.combatQuiet || regearSilence.get() && monitor.regearQuiet
             || landingSilence.get() && monitor.landingQuiet;
-        boolean visible = inWorld && rig != null && mc.isWindowFocused()
-            && (mc.currentScreen == null || mc.currentScreen instanceof ChatScreen);
+        boolean visible = inWorld && rig != null && mc.isWindowActive()
+            && (mc.screen == null || mc.screen instanceof ChatScreen);
         sfx.update(now, soundEffects.get() && visible, quiet, effectsVolume.get().floatValue());
         sfx.shown(visible);
         if (inWorld) {
@@ -293,7 +293,7 @@ public final class Pet extends Module {
         if (!bottles.get()) effects.clearBottles();
         if (brain.state != PetState.SLEEP) dialogue.dropSleep();
         boolean asleep = brain.asleep();
-        dialogue.glide(inWorld && mc.player.isGliding());
+        dialogue.glide(inWorld && mc.player.isFallFlying());
         long pending = PetEvents.drain();
         for (PetEvent value : PetEvent.ALL) {
             if ((pending & (1L << value.ordinal())) == 0) continue;
@@ -308,11 +308,11 @@ public final class Pet extends Module {
                 sfx.play(PetSfxAction.DRINK);
             }
         }
-        boolean muted = quiet || mc.currentScreen != null && !(mc.currentScreen instanceof ChatScreen);
+        boolean muted = quiet || mc.screen != null && !(mc.screen instanceof ChatScreen);
         boolean flavourOk = inWorld && !monitor.danger;
         double flavourSeconds = chatter.get() > 0 ? flavourGap.get() / chatter.get() : Double.POSITIVE_INFINITY;
-        dialogue.update(now, mc.isWindowFocused() && rig != null, stability.ready(now), muted, sounds.get(), gap.get(), flavourSeconds, flavourOk,
-            now - lastInput < 60000, inWorld && mc.player.isGliding(), asleep, fullPose, rig);
+        dialogue.update(now, mc.isWindowActive() && rig != null, stability.ready(now), muted, sounds.get(), gap.get(), flavourSeconds, flavourOk,
+            now - lastInput < 60000, inWorld && mc.player.isFallFlying(), asleep, fullPose, rig);
         if (dialogue.current != null && dialogue.current != lastLine) {
             brain.spoke();
             if (dialogue.speaking() == PetEvent.GREETING) brain.greeted();
@@ -320,12 +320,12 @@ public final class Pet extends Module {
         lastLine = dialogue.current;
     }
 
-    private HandledScreen<?> storageScreen() {
-        return mc.currentScreen instanceof HandledScreen<?> screen && PetLootScan.storage(screen.getScreenHandler()) ? screen : null;
+    private AbstractContainerScreen<?> storageScreen() {
+        return mc.screen instanceof AbstractContainerScreen<?> screen && PetLootScan.storage(screen.getMenu()) ? screen : null;
     }
 
     private boolean storageHoldsValuables() {
-        return mc.currentScreen instanceof HandledScreen<?> screen && PetLootScan.holdsValuables(screen.getScreenHandler(), mc.player.getInventory());
+        return mc.screen instanceof AbstractContainerScreen<?> screen && PetLootScan.holdsValuables(screen.getMenu(), mc.player.getInventory());
     }
 
     private void input(long now) {
@@ -343,16 +343,16 @@ public final class Pet extends Module {
         support.petSize = size.get();
         PetHudCapture.finish();
         PetResources.Rig rig = PetResources.INSTANCE.rig;
-        if (rig == null || mc.player == null || mc.world == null) return;
-        float guiScale = mc.getWindow().getScaleFactor();
-        event.drawContext.getMatrices().pushMatrix();
-        event.drawContext.getMatrices().scale(1 / guiScale, 1 / guiScale);
+        if (rig == null || mc.player == null || mc.level == null) return;
+        float guiScale = mc.getWindow().getGuiScale();
+        event.drawContext.pose().pushMatrix();
+        event.drawContext.pose().scale(1 / guiScale, 1 / guiScale);
         event.drawContext.enableScissor(0, 0, motion.width, motion.height);
         try {
             renderer.render(event.drawContext, rig, motion, pose, effects, dialogue, fullPose, size.get(), event.tickDelta);
         } finally {
             event.drawContext.disableScissor();
-            event.drawContext.getMatrices().popMatrix();
+            event.drawContext.pose().popMatrix();
         }
     }
 }

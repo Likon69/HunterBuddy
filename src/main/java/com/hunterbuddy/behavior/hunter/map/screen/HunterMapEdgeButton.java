@@ -8,10 +8,10 @@ import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonStyle;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonSurface;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapIcons;
 import java.util.function.Supplier;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 
 final class HunterMapEdgeButton {
     static final int GAP = HunterMapButtonMetrics.ACTION_GAP;
@@ -46,13 +46,13 @@ final class HunterMapEdgeButton {
 
     private int iconSpan() { return icon.get().drawn() ? HunterMapIcons.SIZE + ICON_GAP : 0; }
 
-    int width(TextRenderer text) { return Math.max(minWidth, iconSpan() + HunterMapFont.width(text, label.get()) + PADDING * 2); }
+    int width(Font text) { return Math.max(minWidth, iconSpan() + HunterMapFont.width(text, label.get()) + PADDING * 2); }
 
-    int left(TextRenderer text, int rightEdge) { return rightEdge - width(text); }
+    int left(Font text, int rightEdge) { return rightEdge - width(text); }
 
     static boolean covers(int left, int width, double x, double y) { return x >= left && x < left + width && y >= TOP && y < TOP + HEIGHT; }
 
-    void draw(DrawContext context, TextRenderer text, int rightEdge, HunterMapMouse mouse) {
+    void draw(GuiGraphics context, Font text, int rightEdge, HunterMapMouse mouse) {
         int left = left(text, rightEdge), width = width(text);
         boolean hovered = covers(left, width, mouse.x(), mouse.y());
         HunterMapButtonStyle colors = style.get();
@@ -64,10 +64,10 @@ final class HunterMapEdgeButton {
             at += iconSpan();
         }
         HunterMapFont.draw(context, text, label.get(), at, TOP + (HEIGHT - HunterMapFont.height(text)) / 2 + 1, colors.text());
-        if (hovered && !tooltip.isEmpty()) HunterMapTooltip.show(text, Text.literal(tooltip), mouse.x(), mouse.y());
+        if (hovered && !tooltip.isEmpty()) HunterMapTooltip.show(text, Component.literal(tooltip), mouse.x(), mouse.y());
     }
 
-    boolean click(Click click, TextRenderer text, int rightEdge) {
+    boolean click(MouseButtonEvent click, Font text, int rightEdge) {
         if (click.button() != 0 || !covers(left(text, rightEdge), width(text), click.x(), click.y())) return false;
         action.run();
         return true;

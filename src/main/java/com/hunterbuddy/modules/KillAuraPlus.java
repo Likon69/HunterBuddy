@@ -30,31 +30,30 @@ import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.meteorclient.utils.world.TickRate;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.Tameable;
-import net.minecraft.entity.mob.EndermanEntity;
-import net.minecraft.entity.mob.MobEntity;
-import net.minecraft.entity.mob.PiglinEntity;
-import net.minecraft.entity.mob.ZombifiedPiglinEntity;
-import net.minecraft.entity.passive.WolfEntity;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.item.AxeItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.item.MaceItem;
-import net.minecraft.item.TridentItem;
-import net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.animal.wolf.Wolf;
+import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.piglin.Piglin;
+import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.AxeItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.MaceItem;
+import net.minecraft.world.item.TridentItem;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -174,7 +173,7 @@ public class KillAuraPlus extends Module {
         .build()
     );
 
-    private final Setting<List<net.minecraft.item.Item>> weapons = sgGeneral.add(new ItemListSetting.Builder()
+    private final Setting<List<net.minecraft.world.item.Item>> weapons = sgGeneral.add(new ItemListSetting.Builder()
         .name("weapons")
         .description("Which families of item count as a weapon, for both the switch and the check above. Pick the diamond one and every material of that family counts. Empty means anything in your hand will do.")
         .defaultValue(Items.DIAMOND_SWORD, Items.DIAMOND_AXE, Items.TRIDENT, Items.MACE)
@@ -537,7 +536,7 @@ public class KillAuraPlus extends Module {
         .build()
     );
 
-    private static final List<net.minecraft.item.Item> FILTER = List.of(
+    private static final List<net.minecraft.world.item.Item> FILTER = List.of(
         Items.DIAMOND_SWORD, Items.DIAMOND_AXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_SHOVEL,
         Items.DIAMOND_HOE, Items.MACE, Items.TRIDENT);
 
@@ -549,7 +548,7 @@ public class KillAuraPlus extends Module {
     private Entity current;
     private int switchTimer;
     private int ticksSinceHit;
-    private net.minecraft.item.Item lastHeld;
+    private net.minecraft.world.item.Item lastHeld;
     private int previousSlot = -1;
     private int ourSlot = -1;
     private int silentSlot = -1;
@@ -607,7 +606,7 @@ public class KillAuraPlus extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Pre event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         if (switchTimer > 0) switchTimer--;
         if (ticksSinceAim < 1000) ticksSinceAim++;
 
@@ -615,7 +614,7 @@ public class KillAuraPlus extends Module {
         // count of server ticks has to reset with it or it would credit a charge
         // the server never gave.
         ticksSinceHit++;
-        net.minecraft.item.Item held = mc.player.getMainHandStack().getItem();
+        net.minecraft.world.item.Item held = mc.player.getMainHandItem().getItem();
         if (held != lastHeld) {
             lastHeld = held;
             ticksSinceHit = 0;
@@ -664,7 +663,7 @@ public class KillAuraPlus extends Module {
             previousSlot = -1;
         }
 
-        if (mc.options.useKey.isPressed()) handsOffUntil = now + handsOff.get();
+        if (mc.options.keyUse.isDown()) handsOffUntil = now + handsOff.get();
 
         // Only at full charge, and this is not an optimisation. The damage figure
         // scales the base by 0.2 + charge^2 * 0.8 and the enchantments by charge
@@ -698,10 +697,10 @@ public class KillAuraPlus extends Module {
             }
         }
 
-        ItemStack weapon = silentSlot == -1 ? mc.player.getMainHandStack() : mc.player.getInventory().getStack(silentSlot);
+        ItemStack weapon = silentSlot == -1 ? mc.player.getMainHandItem() : mc.player.getInventory().getItem(silentSlot);
         if (requireWeapon.get() && !isWeapon(weapon)) return;
 
-        Vec3d point = aimPoint(target);
+        Vec3 point = aimPoint(target);
         double goalYaw = Rotations.getYaw(point);
         double goalPitch = Rotations.getPitch(point);
         double yaw = goalYaw;
@@ -714,10 +713,10 @@ public class KillAuraPlus extends Module {
         // possibly minutes ago. Stepping from that would step from nowhere.
         if (rotate.get() == RotationMode.Always && yawStep.get() > 0.0) {
             double from = Rotations.rotationTimer > Config.get().rotationHoldTicks.get()
-                ? mc.player.getYaw()
+                ? mc.player.getYRot()
                 : Rotations.serverYaw;
 
-            double diff = MathHelper.wrapDegrees(goalYaw - from);
+            double diff = Mth.wrapDegrees(goalYaw - from);
 
             if (Math.abs(diff) > yawStep.get()) {
                 yaw = from + Math.copySign(yawStep.get(), diff);
@@ -727,7 +726,7 @@ public class KillAuraPlus extends Module {
 
         double pitch = goalPitch;
         if (pitchJitter.get() > 0.0) pitch += (random.nextDouble() - 0.5) * pitchJitter.get();
-        pitch = MathHelper.clamp(pitch, -90.0, 90.0);
+        pitch = Mth.clamp(pitch, -90.0, 90.0);
 
         boolean hit = aimed && switchTimer <= 0 && ready() && (!onlyCrits.get() || crits());
 
@@ -769,10 +768,10 @@ public class KillAuraPlus extends Module {
     private String runningReason() {
         if (!mc.player.isAlive() || mc.player.isSpectator()) return "dead";
         if (minHealth.get() > 0 && mc.player.getHealth() <= minHealth.get()) return "health";
-        if (mc.player.currentScreenHandler != mc.player.playerScreenHandler || mc.currentScreen instanceof InventoryScreen) return "screen";
-        if (pauseGliding.get() && mc.player.isGliding()) return "gliding";
-        if (onlyOnClick.get() && !mc.options.attackKey.isPressed()) return "onlyOnClick";
-        if (pauseMining.get() && mc.interactionManager != null && mc.interactionManager.isBreakingBlock()) return "mining";
+        if (mc.player.containerMenu != mc.player.inventoryMenu || mc.screen instanceof InventoryScreen) return "screen";
+        if (pauseGliding.get() && mc.player.isFallFlying()) return "gliding";
+        if (onlyOnClick.get() && !mc.options.keyAttack.isDown()) return "onlyOnClick";
+        if (pauseMining.get() && mc.gameMode != null && mc.gameMode.isDestroying()) return "mining";
         if (pauseEating.get() && mc.player.isUsingItem()) return "using";
         if (pauseOnLag.get() && TickRate.INSTANCE.getTimeSinceLastTick() >= 1.0f) return "lag";
         return null;
@@ -783,7 +782,7 @@ public class KillAuraPlus extends Module {
         if (now - lastPausedLogMs < 1000) return;
 
         boolean hasTargets = false;
-        for (Entity entity : mc.world.getEntities()) {
+        for (Entity entity : mc.level.entitiesForRendering()) {
             if (valid(entity)) {
                 hasTargets = true;
                 break;
@@ -802,13 +801,13 @@ public class KillAuraPlus extends Module {
         }
         targetLogTimer = 10;
 
-        double yawDiff = MathHelper.wrapDegrees(goalYaw - mc.player.getYaw());
+        double yawDiff = Mth.wrapDegrees(goalYaw - mc.player.getYRot());
         float hp = target instanceof LivingEntity living ? living.getHealth() : 0.0f;
         int hurtTime = target instanceof LivingEntity living ? living.hurtTime : 0;
 
         HunterBuddyAddon.LOG.info(String.format(
             "[KillAuraPlus] target=%s id=%d reach=%.2f angle=%.1f yawDiff=%.1f aimed=%b ready=%b charged=%b switchTimer=%d hit=%b hurtTime=%d hp=%.1f canSee=%b",
-            Registries.ENTITY_TYPE.getId(target.getType()).toString(), target.getId(), reachTo(target), angleTo(target),
+            BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).toString(), target.getId(), reachTo(target), angleTo(target),
             yawDiff, aimed, ready(), charged(), switchTimer, hit, hurtTime, hp, PlayerUtils.canSeeEntity(target)));
     }
 
@@ -817,13 +816,13 @@ public class KillAuraPlus extends Module {
 
         HunterBuddyAddon.LOG.info(String.format(
             "[KillAuraPlus] attack target=%s id=%d reach=%.2f yaw=%.1f pitch=%.1f",
-            Registries.ENTITY_TYPE.getId(target.getType()).toString(), target.getId(), reachTo(target), yaw, pitch));
+            BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).toString(), target.getId(), reachTo(target), yaw, pitch));
     }
 
     private void gather() {
         targets.clear();
 
-        for (Entity entity : mc.world.getEntities()) {
+        for (Entity entity : mc.level.entitiesForRendering()) {
             if (valid(entity)) targets.add(entity);
         }
     }
@@ -831,11 +830,11 @@ public class KillAuraPlus extends Module {
     private boolean valid(Entity entity) {
         if (entity == mc.player || entity == mc.getCameraEntity()) return false;
         if (!entity.isAlive()) return false;
-        if (entity instanceof LivingEntity living && living.isDead()) return false;
+        if (entity instanceof LivingEntity living && living.isDeadOrDying()) return false;
         if (!entities.get().contains(entity.getType())) return false;
-        if (entity.age < minAge.get()) return false;
+        if (entity.tickCount < minAge.get()) return false;
         if (ignoreInvisible.get() && entity.isInvisible()) return false;
-        if (ignoreNamed.get() && entity.hasCustomName() && !(entity instanceof PlayerEntity)) return false;
+        if (ignoreNamed.get() && entity.hasCustomName() && !(entity instanceof Player)) return false;
 
         double reach = reachTo(entity);
         if (reach > range.get()) return false;
@@ -844,18 +843,18 @@ public class KillAuraPlus extends Module {
         if (!PlayerUtils.canSeeEntity(entity) && reach > wallsRange.get()) return false;
         if (fov.get() < 180.0 && angleTo(entity) > fov.get() / 2.0) return false;
 
-        if (ignoreTamed.get() && entity instanceof Tameable tameable
+        if (ignoreTamed.get() && entity instanceof OwnableEntity tameable
             && tameable.getOwner() != null && tameable.getOwner().equals(mc.player)) return false;
 
         if (ignorePassive.get()) {
-            if (entity instanceof EndermanEntity enderman && !enderman.isAngry()) return false;
-            if ((entity instanceof PiglinEntity || entity instanceof ZombifiedPiglinEntity
-                || entity instanceof WolfEntity) && !((MobEntity) entity).isAttacking()) return false;
+            if (entity instanceof EnderMan enderman && !enderman.isCreepy()) return false;
+            if ((entity instanceof Piglin || entity instanceof ZombifiedPiglin
+                || entity instanceof Wolf) && !((Mob) entity).isAggressive()) return false;
         }
 
         if (ignoreBaby.get() && entity instanceof LivingEntity living && living.isBaby()) return false;
 
-        if (entity instanceof PlayerEntity player) {
+        if (entity instanceof Player player) {
             if (player.isCreative()) return false;
             if (ignoreFriends.get() && !Friends.get().shouldAttack(player)) return false;
         }
@@ -868,8 +867,8 @@ public class KillAuraPlus extends Module {
      * the hitbox, not to the entity's feet and not centre to centre.
      */
     private double reachTo(Entity entity) {
-        Vec3d eye = mc.player.getEyePos();
-        Box box = entity.getBoundingBox();
+        Vec3 eye = mc.player.getEyePosition();
+        AABB box = entity.getBoundingBox();
 
         double dx = Math.max(box.minX - eye.x, Math.max(0.0, eye.x - box.maxX));
         double dy = Math.max(box.minY - eye.y, Math.max(0.0, eye.y - box.maxY));
@@ -886,24 +885,24 @@ public class KillAuraPlus extends Module {
      * setting promises.
      */
     private double angleTo(Entity entity) {
-        Vec3d eye = mc.player.getEyePos();
-        Vec3d to = nearestPoint(entity).subtract(eye);
+        Vec3 eye = mc.player.getEyePosition();
+        Vec3 to = nearestPoint(entity).subtract(eye);
         double length = to.length();
         if (length < 1.0E-4) return 0.0;
 
-        double cos = mc.player.getRotationVec(1.0f).dotProduct(to) / length;
-        return Math.toDegrees(Math.acos(MathHelper.clamp(cos, -1.0, 1.0)));
+        double cos = mc.player.getViewVector(1.0f).dot(to) / length;
+        return Math.toDegrees(Math.acos(Mth.clamp(cos, -1.0, 1.0)));
     }
 
     /** The point of the hitbox nearest your eyes, which is also what reach measures. */
-    private Vec3d nearestPoint(Entity entity) {
-        Vec3d eye = mc.player.getEyePos();
-        Box box = entity.getBoundingBox();
+    private Vec3 nearestPoint(Entity entity) {
+        Vec3 eye = mc.player.getEyePosition();
+        AABB box = entity.getBoundingBox();
 
-        return new Vec3d(
-            MathHelper.clamp(eye.x, box.minX, box.maxX),
-            MathHelper.clamp(eye.y, box.minY, box.maxY),
-            MathHelper.clamp(eye.z, box.minZ, box.maxZ));
+        return new Vec3(
+            Mth.clamp(eye.x, box.minX, box.maxX),
+            Mth.clamp(eye.y, box.minY, box.maxY),
+            Mth.clamp(eye.z, box.minZ, box.maxZ));
     }
 
     private Entity choose() {
@@ -917,7 +916,7 @@ public class KillAuraPlus extends Module {
         // swing can actually happen. Between two swings the last answer stands.
         if (priority.get() == Priority.Smart && charged()) {
             lethal.clear();
-            ItemStack weapon = mc.player.getMainHandStack();
+            ItemStack weapon = mc.player.getMainHandItem();
 
             for (Entity entity : targets) {
                 if (entity instanceof LivingEntity living
@@ -968,7 +967,7 @@ public class KillAuraPlus extends Module {
         float bestDamage = 0.0f;
 
         for (int i = 0; i < 9; i++) {
-            ItemStack stack = mc.player.getInventory().getStack(i);
+            ItemStack stack = mc.player.getInventory().getItem(i);
             if (stack.isEmpty()) continue;
             if (requireWeapon.get() && !isWeapon(stack)) continue;
 
@@ -989,14 +988,14 @@ public class KillAuraPlus extends Module {
      * the cursor, or with an empty weapon list, where anything at all would count as a weapon.
      */
     private void fetchWeapon(Entity target, int selected, long now) {
-        if (mc.currentScreen != null) return;
+        if (mc.screen != null) return;
         if (now < nextFetchMs || weapons.get().isEmpty()) return;
-        if (!mc.player.currentScreenHandler.getCursorStack().isEmpty()) return;
+        if (!mc.player.containerMenu.getCarried().isEmpty()) return;
 
         int bestInv = -1;
         float bestDamage = 0.0f;
         for (int i = 9; i < 36; i++) {
-            ItemStack stack = mc.player.getInventory().getStack(i);
+            ItemStack stack = mc.player.getInventory().getItem(i);
             if (stack.isEmpty() || !isWeapon(stack)) continue;
             float damage = damageTo(target, stack);
             if (damage > bestDamage) {
@@ -1008,7 +1007,7 @@ public class KillAuraPlus extends Module {
 
         int dest = selected;
         for (int i = 0; i < 9; i++) {
-            if (mc.player.getInventory().getStack(i).isEmpty()) {
+            if (mc.player.getInventory().getItem(i).isEmpty()) {
                 dest = i;
                 break;
             }
@@ -1046,11 +1045,11 @@ public class KillAuraPlus extends Module {
         if (stack.isEmpty()) return false;
         if (weapons.get().isEmpty()) return true;
 
-        if (weapons.get().contains(Items.DIAMOND_SWORD) && stack.isIn(ItemTags.SWORDS)) return true;
+        if (weapons.get().contains(Items.DIAMOND_SWORD) && stack.is(ItemTags.SWORDS)) return true;
         if (weapons.get().contains(Items.DIAMOND_AXE) && stack.getItem() instanceof AxeItem) return true;
-        if (weapons.get().contains(Items.DIAMOND_PICKAXE) && stack.isIn(ItemTags.PICKAXES)) return true;
-        if (weapons.get().contains(Items.DIAMOND_SHOVEL) && stack.isIn(ItemTags.SHOVELS)) return true;
-        if (weapons.get().contains(Items.DIAMOND_HOE) && stack.isIn(ItemTags.HOES)) return true;
+        if (weapons.get().contains(Items.DIAMOND_PICKAXE) && stack.is(ItemTags.PICKAXES)) return true;
+        if (weapons.get().contains(Items.DIAMOND_SHOVEL) && stack.is(ItemTags.SHOVELS)) return true;
+        if (weapons.get().contains(Items.DIAMOND_HOE) && stack.is(ItemTags.HOES)) return true;
         if (weapons.get().contains(Items.MACE) && stack.getItem() instanceof MaceItem) return true;
 
         return weapons.get().contains(Items.TRIDENT) && stack.getItem() instanceof TridentItem;
@@ -1094,13 +1093,13 @@ public class KillAuraPlus extends Module {
     }
 
     private float cooldownTicks() {
-        if (!hasSilentWeapon()) return mc.player.getAttackCooldownProgressPerTick();
-        return AttackCooldown.ticks(mc.player.getAttributeInstance(EntityAttributes.ATTACK_SPEED),
-            mc.player.getMainHandStack(), mc.player.getInventory().getStack(silentSlot));
+        if (!hasSilentWeapon()) return mc.player.getCurrentItemAttackStrengthDelay();
+        return AttackCooldown.ticks(mc.player.getAttribute(Attributes.ATTACK_SPEED),
+            mc.player.getMainHandItem(), mc.player.getInventory().getItem(silentSlot));
     }
 
     private float attackCharge() {
-        if (!hasSilentWeapon()) return mc.player.getAttackCooldownProgress(0.5f);
+        if (!hasSilentWeapon()) return mc.player.getAttackStrengthScale(0.5f);
         return AttackCooldown.progress(((LivingEntityAttackAccessor) mc.player).getTicksSinceLastAttack(), 0.5f, cooldownTicks());
     }
 
@@ -1115,8 +1114,8 @@ public class KillAuraPlus extends Module {
      */
     private boolean crits() {
         if (mc.player.fallDistance <= 0.0) return false;
-        if (mc.player.isOnGround() || mc.player.isClimbing()) return false;
-        if (mc.player.isTouchingWater() || mc.player.hasVehicle()) return false;
+        if (mc.player.onGround() || mc.player.onClimbable()) return false;
+        if (mc.player.isInWater() || mc.player.isPassenger()) return false;
 
         return sprintReset.get() || !mc.player.isSprinting();
     }
@@ -1128,7 +1127,7 @@ public class KillAuraPlus extends Module {
     }
 
     private void strike(Entity target, float charge) {
-        if (mc.interactionManager == null || mc.getNetworkHandler() == null) return;
+        if (mc.gameMode == null || mc.getConnection() == null) return;
 
         boolean sprinting = mc.player.isSprinting();
 
@@ -1145,8 +1144,8 @@ public class KillAuraPlus extends Module {
         // agreeing -- which is the half the original tap of the key gets for free.
         if (reset) sprint(false);
 
-        mc.interactionManager.attackEntity(mc.player, target);
-        mc.player.swingHand(Hand.MAIN_HAND);
+        mc.gameMode.attack(mc.player, target);
+        mc.player.swing(InteractionHand.MAIN_HAND);
 
         // Both sides, unconditionally. Hitting a player makes the client drop its
         // own sprint (a mob does not, the client damage path returns false there),
@@ -1180,8 +1179,8 @@ public class KillAuraPlus extends Module {
     }
 
     private void sprint(boolean on) {
-        mc.getNetworkHandler().sendPacket(new ClientCommandC2SPacket(mc.player,
-            on ? ClientCommandC2SPacket.Mode.START_SPRINTING : ClientCommandC2SPacket.Mode.STOP_SPRINTING));
+        mc.getConnection().send(new ServerboundPlayerCommandPacket(mc.player,
+            on ? ServerboundPlayerCommandPacket.Action.START_SPRINTING : ServerboundPlayerCommandPacket.Action.STOP_SPRINTING));
     }
 
     private void release() {
@@ -1207,13 +1206,13 @@ public class KillAuraPlus extends Module {
         silentSlot = -1;
     }
 
-    private Vec3d aimPoint(Entity target) {
-        Vec3d feet = target.getEntityPos();
+    private Vec3 aimPoint(Entity target) {
+        Vec3 feet = target.position();
 
         return switch (aimAt.get()) {
             case Feet -> feet;
-            case Torso -> feet.add(0.0, target.getHeight() / 2.0, 0.0);
-            case Eyes -> target.getEyePos();
+            case Torso -> feet.add(0.0, target.getBbHeight() / 2.0, 0.0);
+            case Eyes -> target.getEyePosition();
             // Inward, toward the middle of the box, and not along the ray. The
             // closest point sits exactly on the surface, so at a corner the ray
             // only grazes it and the float rounding of the yaw and pitch that go
@@ -1223,13 +1222,13 @@ public class KillAuraPlus extends Module {
             // horizontal direction and pitch from the eye, and a point moved along
             // eye-to-point keeps both. It has to move sideways to move the ray.
             case Closest -> {
-                Vec3d point = nearestPoint(target);
-                Vec3d inward = target.getBoundingBox().getCenter().subtract(point);
+                Vec3 point = nearestPoint(target);
+                Vec3 inward = target.getBoundingBox().getCenter().subtract(point);
                 double length = inward.length();
 
                 yield length < 1.0E-4
                     ? point
-                    : point.add(inward.multiply(Math.min(0.05, length * 0.5) / length));
+                    : point.add(inward.scale(Math.min(0.05, length * 0.5) / length));
             }
         };
     }
@@ -1241,9 +1240,9 @@ public class KillAuraPlus extends Module {
         if (render.get() == RenderMode.Off) return;
         if (current == null || !current.isAlive() || mc.player == null) return;
 
-        double x = MathHelper.lerp(event.tickDelta, current.lastX, current.getX());
-        double y = MathHelper.lerp(event.tickDelta, current.lastY, current.getY());
-        double z = MathHelper.lerp(event.tickDelta, current.lastZ, current.getZ());
+        double x = Mth.lerp(event.tickDelta, current.xo, current.getX());
+        double y = Mth.lerp(event.tickDelta, current.yo, current.getY());
+        double z = Mth.lerp(event.tickDelta, current.zo, current.getZ());
 
         if (render.get() == RenderMode.Box || render.get() == RenderMode.Both) {
             box(event, x, y, z);
@@ -1259,16 +1258,16 @@ public class KillAuraPlus extends Module {
     }
 
     private void box(Render3DEvent event, double x, double y, double z) {
-        Box shape = current.getBoundingBox()
-            .offset(-current.getX(), -current.getY(), -current.getZ())
-            .offset(x, y, z);
+        AABB shape = current.getBoundingBox()
+            .move(-current.getX(), -current.getY(), -current.getZ())
+            .move(x, y, z);
 
         Color side = sideColor.get();
         Color line = lineColor.get();
 
         switch (boxStyle.get()) {
             case Fade -> {
-                double t = MathHelper.clamp((System.currentTimeMillis() - lastHitMs) / 900.0, 0.0, 1.0);
+                double t = Mth.clamp((System.currentTimeMillis() - lastHitMs) / 900.0, 0.0, 1.0);
                 double f = 1.0 - t;
                 side = scaled(sideColor.get(), 0.15 + 0.85 * f);
                 line = scaled(lineColor.get(), 0.25 + 0.75 * f);
@@ -1279,8 +1278,8 @@ public class KillAuraPlus extends Module {
                 line = scaled(lineColor.get(), 0.35 + 0.65 * f);
             }
             case Shrink -> {
-                double t = MathHelper.clamp((System.currentTimeMillis() - lastHitMs) / 400.0, 0.0, 1.0);
-                shape = shape.expand(0.14 * (1.0 - t));
+                double t = Mth.clamp((System.currentTimeMillis() - lastHitMs) / 400.0, 0.0, 1.0);
+                shape = shape.inflate(0.14 * (1.0 - t));
             }
             case Solid -> {
             }
@@ -1298,8 +1297,8 @@ public class KillAuraPlus extends Module {
      * having a direction rather than blinking between two heights.
      */
     private void sweep(Render3DEvent event, double x, double y, double z) {
-        double height = Math.max(0.4, current.getHeight());
-        double radius = Math.max(0.15, current.getWidth() * sweepScale.get());
+        double height = Math.max(0.4, current.getBbHeight());
+        double radius = Math.max(0.15, current.getBbWidth() * sweepScale.get());
 
         double period = period();
         double phase = (System.currentTimeMillis() % (long) period) / period;
@@ -1355,8 +1354,8 @@ public class KillAuraPlus extends Module {
      * without a number and without a flash.
      */
     private void orbit(Render3DEvent event, double x, double y, double z) {
-        double height = Math.max(0.4, current.getHeight());
-        double radius = Math.max(0.15, current.getWidth() * sweepScale.get());
+        double height = Math.max(0.4, current.getBbHeight());
+        double radius = Math.max(0.15, current.getBbWidth() * sweepScale.get());
         double period = period();
 
         long now = System.currentTimeMillis();
@@ -1364,7 +1363,7 @@ public class KillAuraPlus extends Module {
         // The jolt: a quarter wider and running the other way for three tenths of
         // a second. Reversing rather than pausing is what makes it read as a knock
         // rather than as a stutter in the animation.
-        double since = MathHelper.clamp((now - lastHitMs) / 300.0, 0.0, 1.0);
+        double since = Mth.clamp((now - lastHitMs) / 300.0, 0.0, 1.0);
         boolean knocked = since < 1.0;
         double swell = 1.0 + 0.25 * (1.0 - since);
         double way = knocked ? -1.0 : 1.0;
@@ -1456,15 +1455,15 @@ public class KillAuraPlus extends Module {
      * the swing that has just gone.
      */
     private void heartbeat(Render3DEvent event, double x, double y, double z) {
-        double radius = Math.max(0.15, current.getWidth() * sweepScale.get());
+        double radius = Math.max(0.15, current.getBbWidth() * sweepScale.get());
         int segments = sweepSegments.get();
         double step = Math.PI * 2.0 / segments;
         double ground = y + 0.02;
 
         SettingColor line = lineColor.get();
-        float charge = mc.player == null ? 1.0f : mc.player.getAttackCooldownProgress(0.5f);
+        float charge = mc.player == null ? 1.0f : mc.player.getAttackStrengthScale(0.5f);
         Color ring = new Color(line.r, line.g, line.b,
-            (int) MathHelper.clamp(line.a * charge, 0.0f, 255.0f));
+            (int) Mth.clamp(line.a * charge, 0.0f, 255.0f));
 
         for (int i = 0; i < segments; i++) {
             double a = i * step;
@@ -1489,7 +1488,7 @@ public class KillAuraPlus extends Module {
 
         SettingColor base = sideColor.get();
         Color full = new Color(base.r, base.g, base.b,
-            (int) MathHelper.clamp(Math.min(255, base.a * 3) * (1.0 - since), 0.0, 255.0));
+            (int) Mth.clamp(Math.min(255, base.a * 3) * (1.0 - since), 0.0, 255.0));
         Color gone = new Color(base.r, base.g, base.b, 0);
 
         for (int i = 0; i < segments; i++) {
@@ -1510,7 +1509,7 @@ public class KillAuraPlus extends Module {
         double period = sweepPeriod.get();
 
         if (hurry.get() && current instanceof LivingEntity living && living.getMaxHealth() > 0.0f) {
-            double left = MathHelper.clamp(living.getHealth() / living.getMaxHealth(), 0.0f, 1.0f);
+            double left = Mth.clamp(living.getHealth() / living.getMaxHealth(), 0.0f, 1.0f);
             period *= 0.35 + 0.65 * left;
         }
 
@@ -1529,12 +1528,12 @@ public class KillAuraPlus extends Module {
 
     private static Color blend(Color from, Color to, double t) {
         return new Color(to.r, to.g, to.b,
-            (int) MathHelper.clamp(from.a + (to.a - from.a) * t, 0.0, 255.0));
+            (int) Mth.clamp(from.a + (to.a - from.a) * t, 0.0, 255.0));
     }
 
     private static Color scaled(SettingColor base, double factor) {
         return new Color(base.r, base.g, base.b,
-            (int) MathHelper.clamp(base.a * factor, 0.0, 255.0));
+            (int) Mth.clamp(base.a * factor, 0.0, 255.0));
     }
 
     @Override

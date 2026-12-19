@@ -12,13 +12,13 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.settings.SoundEventListSetting;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.gui.screen.DisconnectedScreen;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.sound.SoundEvents;
+import net.minecraft.client.gui.screens.DisconnectedScreen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 
 public class KickAlarm extends Module {
-    private static final SoundEvent DEFAULT_SOUND = SoundEvents.BLOCK_NOTE_BLOCK_PLING.value();
+    private static final SoundEvent DEFAULT_SOUND = SoundEvents.NOTE_BLOCK_PLING.value();
 
     private final SettingGroup sgMain = settings.getDefaultGroup();
 
@@ -66,6 +66,6 @@ public class KickAlarm extends Module {
     private void play() {
         List<SoundEvent> list = sounds.get();
         if (list == null || list.isEmpty()) return;
-        mc.getSoundManager().play(PositionedSoundInstance.master(list.get(0), pitch.get().floatValue(), volume.get().floatValue()));
+        mc.getSoundManager().play(SimpleSoundInstance.forUI(list.get(0), pitch.get().floatValue(), volume.get().floatValue()));
     }
 }

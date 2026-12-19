@@ -30,7 +30,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.LongPredicate;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public final class HunterMapVeil {
     private static final HunterMapVeil INSTANCE = new HunterMapVeil();
@@ -43,9 +43,9 @@ public final class HunterMapVeil {
 
     private record Start(double selectionX, double selectionZ, double arrivalX, double arrivalZ) {
         static Start of(HunterDimension selection) {
-            var player = MinecraftClient.getInstance().player;
-            var world = MinecraftClient.getInstance().world;
-            HunterDimension inside = player == null || world == null ? null : HunterDimension.from(world.getRegistryKey().getValue().toString());
+            var player = Minecraft.getInstance().player;
+            var world = Minecraft.getInstance().level;
+            HunterDimension inside = player == null || world == null ? null : HunterDimension.from(world.dimension().identifier().toString());
             if (inside == null) return new Start(0, 0, 0, 0);
             double x = player.getX() / 16, z = player.getZ() / 16;
             double toArrival = selection.project(1);
@@ -172,7 +172,7 @@ public final class HunterMapVeil {
     }
 
     private HunterLineTracks.Projection projection(HunterDimension dimension) {
-        return HunterLineTracks.projection(dimension, settings, MinecraftClient.getInstance().options.getClampedViewDistance());
+        return HunterLineTracks.projection(dimension, settings, Minecraft.getInstance().options.getEffectiveRenderDistance());
     }
 
     private void publish(HunterDimension dimension, Preview preview) {

@@ -6,7 +6,7 @@ import com.hunterbuddy.behavior.farmer.mining.MaterialSite;
 import com.hunterbuddy.behavior.farmer.knowledge.ZoneKnowledge;
 import java.util.Comparator;
 import java.util.function.Predicate;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class SiteSelection {
     private SiteSelection() {}
@@ -34,7 +34,7 @@ public final class SiteSelection {
     }
 
     private static double score(MaterialSite site, BlockPos from, long now, boolean layer) {
-        double distance = Math.sqrt(site.seed().getSquaredDistance(from));
+        double distance = Math.sqrt(site.seed().distSqr(from));
         double freshness = 1 / (1 + Math.max(0, now - site.observedAt()) / 86_400_000.0);
         double access = Math.max(1, Math.min(distance / 4.3, 40 + distance / 20));
         return site.quantity() * freshness / (access + (layer ? Math.max(0, from.getY() - site.y()) / 1.5 : 0));

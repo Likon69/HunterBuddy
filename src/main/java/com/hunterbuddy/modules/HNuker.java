@@ -10,11 +10,11 @@ import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.Block;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 public final class HNuker extends Module implements MiningSource {
     private final NukerSettings config = new NukerSettings(settings);
@@ -63,11 +63,11 @@ public final class HNuker extends Module implements MiningSource {
     }
 
     private void handlePickKey() {
-        boolean free = mc.currentScreen == null;
+        boolean free = mc.screen == null;
         boolean pressed = free && config.pickKey.get().isPressed();
         if (pressed && !pickKeyDown) {
-            if (mc.crosshairTarget instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK && mc.world != null) {
-                Block block = mc.world.getBlockState(hit.getBlockPos()).getBlock();
+            if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK && mc.level != null) {
+                Block block = mc.level.getBlockState(hit.getBlockPos()).getBlock();
                 boolean added = selection.toggle(block);
                 info("(highlight)%s(default) %s%s", block.getName().getString(),
                     added ? "added" : "removed",
@@ -79,11 +79,11 @@ public final class HNuker extends Module implements MiningSource {
 
     @Override
     public boolean ready() {
-        return isActive() && mc.player != null && mc.world != null && mc.interactionManager != null
-            && mc.getNetworkHandler() != null && mc.player.isAlive() && !mc.player.isCreative()
-            && !mc.player.isSpectator() && mc.player.getAbilities().allowModifyWorld
-            && !(mc.player.currentScreenHandler != mc.player.playerScreenHandler || mc.currentScreen instanceof InventoryScreen)
-            && !mc.options.attackKey.isPressed();
+        return isActive() && mc.player != null && mc.level != null && mc.gameMode != null
+            && mc.getConnection() != null && mc.player.isAlive() && !mc.player.isCreative()
+            && !mc.player.isSpectator() && mc.player.getAbilities().mayBuild
+            && !(mc.player.containerMenu != mc.player.inventoryMenu || mc.screen instanceof InventoryScreen)
+            && !mc.options.keyAttack.isDown();
     }
 
     @Override

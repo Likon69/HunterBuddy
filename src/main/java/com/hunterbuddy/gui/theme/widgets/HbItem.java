@@ -5,9 +5,9 @@ import com.hunterbuddy.modules.mixin.accessors.GuiRendererScissorAccessor;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.gui.widgets.WWidget;
 import meteordevelopment.meteorclient.gui.widgets.containers.WWindow;
+import net.minecraft.world.item.ItemStack;
 import meteordevelopment.meteorclient.gui.renderer.GuiRenderer;
 import meteordevelopment.meteorclient.gui.widgets.WItem;
-import net.minecraft.item.ItemStack;
 
 public class HbItem extends WItem {
     private static final double ITEM_PIXELS = 16;
@@ -37,7 +37,7 @@ public class HbItem extends WItem {
         if (itemStack.isEmpty()) return;
         double extent = side == 0 ? theme.scale(32) : side;
         clip.reset(x, y, extent, extent);
-        if (MeteorClient.mc.currentScreen instanceof HbModulesScreen screen) {
+        if (MeteorClient.mc.screen instanceof HbModulesScreen screen) {
             WWindow owner = null;
             for (WWidget widget = parent; widget != null; widget = widget.parent) {
                 if (widget instanceof WWindow window) { owner = window; break; }

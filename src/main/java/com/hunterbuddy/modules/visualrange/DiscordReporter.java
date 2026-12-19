@@ -5,7 +5,7 @@ import com.hunterbuddy.modules.regear.util.Utils;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.utils.network.MeteorExecutor;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public final class DiscordReporter {
     private static final String UNKNOWN_SENDER = "Unknown";
@@ -37,9 +37,9 @@ public final class DiscordReporter {
     }
 
     private static String senderName() {
-        MinecraftClient mc = MeteorClient.mc;
+        Minecraft mc = MeteorClient.mc;
         if (mc.player != null) return mc.player.getGameProfile().name();
-        if (mc.getSession() != null) return mc.getSession().getUsername();
+        if (mc.getUser() != null) return mc.getUser().getName();
         return UNKNOWN_SENDER;
     }
 }

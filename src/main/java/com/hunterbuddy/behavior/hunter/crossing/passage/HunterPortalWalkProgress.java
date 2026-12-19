@@ -3,7 +3,7 @@ package com.hunterbuddy.behavior.hunter.crossing.passage;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.nodes.progress.ProgressGuard;
 import java.util.function.Supplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterPortalWalkProgress {
     private static final double MIN_GAIN = 0.2;

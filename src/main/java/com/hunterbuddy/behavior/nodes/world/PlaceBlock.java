@@ -11,8 +11,8 @@ import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.resource.Outputs;
 import java.util.Objects;
 import java.util.function.Predicate;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
 
 public final class PlaceBlock extends Action {
     private final Key<BlockPos> posKey;
@@ -68,7 +68,7 @@ public final class PlaceBlock extends Action {
         BlockPos pos = ctx.bb().get(ctx.owner(), posKey).orElse(null);
         if (pos == null) return fail(FailureCode.NO_OPTION, "placement position is missing");
         if (!world.inBounds(pos) || !world.loaded(pos)) return fail(FailureCode.UNREACHABLE, "placement outside loaded world");
-        if (!world.state(pos).isReplaceable()) {
+        if (!world.state(pos).canBeReplaced()) {
             if (stage == Stage.CONFIRMING) return outputs.placement().confirmed(pos) ? Success.INSTANCE : new Running("waiting for server placement confirmation");
             if (filter.test(new ItemStack(world.state(pos).getBlock().asItem()))) return Success.INSTANCE;
             return fail(FailureCode.REFUSED, "placement is occupied by another block");

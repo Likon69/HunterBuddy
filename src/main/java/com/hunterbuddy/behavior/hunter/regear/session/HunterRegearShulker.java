@@ -11,8 +11,8 @@ import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.resource.Outputs;
 import java.util.List;
 import java.util.function.BiConsumer;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
 
 public final class HunterRegearShulker {
     private static final String SHULKER = "regear-shulker";
@@ -119,7 +119,7 @@ public final class HunterRegearShulker {
     }
 
     public void confirmSupplies() { suppliesTaken = true; }
-    public void locate(BlockPos point) { position = point.toImmutable(); }
+    public void locate(BlockPos point) { position = point.immutable(); }
     public void confirmTaken() { returns = 0; }
     public void noteNotTaken() { returns++; }
     void resetReturns() { returns = 0; }

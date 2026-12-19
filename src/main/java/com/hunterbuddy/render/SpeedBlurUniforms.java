@@ -4,7 +4,7 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
 import java.nio.ByteBuffer;
-import net.minecraft.client.gl.DynamicUniformStorage;
+import net.minecraft.client.renderer.DynamicUniformStorage;
 
 public final class SpeedBlurUniforms {
     private static final int POST_SIZE = new Std140SizeCalculator()
@@ -27,19 +27,19 @@ public final class SpeedBlurUniforms {
     private SpeedBlurUniforms() {}
 
     public static void flipFrame() {
-        POST.clear();
-        BLUR.clear();
+        POST.endFrame();
+        BLUR.endFrame();
     }
 
     public static GpuBufferSlice post(float sizeX, float sizeY) {
-        return POST.write(new PostData(sizeX, sizeY));
+        return POST.writeUniform(new PostData(sizeX, sizeY));
     }
 
     public static GpuBufferSlice blur(BlurData data) {
-        return BLUR.write(data);
+        return BLUR.writeUniform(data);
     }
 
-    private record PostData(float sizeX, float sizeY) implements DynamicUniformStorage.Uploadable {
+    private record PostData(float sizeX, float sizeY) implements DynamicUniformStorage.DynamicUniform {
         @Override
         public void write(ByteBuffer buffer) {
             Std140Builder.intoBuffer(buffer)
@@ -50,7 +50,7 @@ public final class SpeedBlurUniforms {
 
     public record BlurData(float focusU, float focusV, float panU, float panV,
                            float subjectU, float subjectV, float subjectRadius, float cap,
-                           float strength) implements DynamicUniformStorage.Uploadable {
+                           float strength) implements DynamicUniformStorage.DynamicUniform {
         @Override
         public void write(ByteBuffer buffer) {
             Std140Builder.intoBuffer(buffer)

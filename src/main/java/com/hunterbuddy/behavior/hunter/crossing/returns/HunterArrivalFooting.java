@@ -24,9 +24,9 @@ import com.hunterbuddy.behavior.nodes.world.PlaceBlock;
 import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Set;
-import net.minecraft.block.Blocks;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 
 public final class HunterArrivalFooting {
     private static final int PLACE_TICKS = 100;
@@ -71,13 +71,13 @@ public final class HunterArrivalFooting {
 
     private Node placeSupport(HunterRoute route) {
         Node place = new WithLease(Set.of(Resource.SLOT, Resource.LOOK, Resource.INTERACT), LeasePolicy.WAIT,
-            PlaceBlock.boxAgainstAir(block, stack -> stack.isOf(Items.OBSIDIAN), route.world(), route.outputs()));
+            PlaceBlock.boxAgainstAir(block, stack -> stack.is(Items.OBSIDIAN), route.world(), route.outputs()));
         return new Retry(PLACE_ATTEMPTS, 0, new Timeout(PLACE_TICKS, place));
     }
 
     private Node confirmSupport(HunterRoute route) {
         return new Sequence("confirm-arrival-support",
-            new WaitUntil(new Condition("support-confirmed-in-world", sensors -> route.world().state(cell.block()).isOf(Blocks.OBSIDIAN)), PLACE_TICKS),
+            new WaitUntil(new Condition("support-confirmed-in-world", sensors -> route.world().state(cell.block()).is(Blocks.OBSIDIAN)), PLACE_TICKS),
             new InventoryMilestone("note-footing-placed", ctx -> route.runtime().log("ARRIVAL_FOOTING placed=true side=" + cell.sideLetter())));
     }
 

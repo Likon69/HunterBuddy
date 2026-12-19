@@ -24,24 +24,23 @@ import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.entity.Entity;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.math.Box;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.s2c.play.BlockUpdateS2CPacket;
-import net.minecraft.network.packet.s2c.play.ChunkDeltaUpdateS2CPacket;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import com.hunterbuddy.behavior.mc.runtime.Conditions;
 import com.hunterbuddy.behavior.mc.inventory.ShulkerSignature;
 import com.hunterbuddy.behavior.mc.runtime.WorldIdentity;
@@ -70,12 +69,12 @@ public final class PlacementBridge {
     }
 
     public NodeResult placeTemporary(TickContext ctx, BlockPos pos, Predicate<ItemStack> filter) {
-        return place(ctx, pos, stack -> filter.test(stack) && (stack.isOf(net.minecraft.item.Items.ENDER_CHEST)
+        return place(ctx, pos, stack -> filter.test(stack) && (stack.is(net.minecraft.world.item.Items.ENDER_CHEST)
             || ShulkerSignature.isShulker(stack)), true, true);
     }
 
     public NodeResult placeBox(TickContext ctx, BlockPos pos, Predicate<ItemStack> filter, boolean strict) {
-        return place(ctx, pos, stack -> filter.test(stack) && stack.isOf(Items.OBSIDIAN), strict, true);
+        return place(ctx, pos, stack -> filter.test(stack) && stack.is(Items.OBSIDIAN), strict, true);
     }
 
     private NodeResult place(TickContext ctx, BlockPos pos, Predicate<ItemStack> filter, boolean strict, boolean ignoreReserve) {
@@ -89,7 +88,7 @@ public final class PlacementBridge {
         if (slot < 0) return new Failure(FailureCode.MISSING_ITEM, "No hotbar block outside reserves; reserve=25 enderChestsMin=2");
         if (!canPlace(pos, strict)) return new Running("waiting for free placement space");
         var hit = PlacementUtils.resolvePlaceHit(pos, PlacementUtils.DEFAULT_REACH);
-        if (hit == null || world.client().player.getEyePos().squaredDistanceTo(hit.getPos()) > PlacementUtils.DEFAULT_REACH * PlacementUtils.DEFAULT_REACH) {
+        if (hit == null || world.client().player.getEyePosition().distanceToSqr(hit.getLocation()) > PlacementUtils.DEFAULT_REACH * PlacementUtils.DEFAULT_REACH) {
             return new Failure(FailureCode.UNREACHABLE, "placement is out of reach");
         }
         float[] angles = PlacementUtils.rotationsForHit(hit);
@@ -101,13 +100,13 @@ public final class PlacementBridge {
         if (outputs.nativeTick() - emittedAt < 4) return new Running("placement cadence=4");
         NodeResult waiting = awaitingConfirmation(pos);
         if (waiting != null) return waiting;
-        ItemStack stack = world.client().player.getInventory().getStack(slot);
+        ItemStack stack = world.client().player.getInventory().getItem(slot);
         if (!filter.test(stack) || !ignoreReserve && !consumables.placement(stack)) return new Failure(FailureCode.MISSING_ITEM, "reserve=25");
         emittedAt = outputs.nativeTick();
-        receipt = new Receipt(world.identity(), pos.toImmutable(), ((BlockItem) stack.getItem()).getBlock());
+        receipt = new Receipt(world.identity(), pos.immutable(), ((BlockItem) stack.getItem()).getBlock());
         FindItemResult block = new FindItemResult(slot, stack.getCount());
         if (block.getHand() == null && !InvUtils.swap(block.slot(), false)) return new Running("placement not emitted");
-        Hand hand = block.getHand() != null ? block.getHand() : Hand.MAIN_HAND;
+        InteractionHand hand = block.getHand() != null ? block.getHand() : InteractionHand.MAIN_HAND;
         if (!PlacementUtils.placeHit(hit, hand, true)) return new Running("placement not emitted");
         noteClicked(pos);
         return Success.INSTANCE;
@@ -137,10 +136,10 @@ public final class PlacementBridge {
 
     String blockedBy(BlockPos pos) {
         BlockState state = world.state(pos);
-        StringBuilder text = new StringBuilder(" blockedBy[block=").append(Registries.BLOCK.getId(state.getBlock())).append(" replaceable=").append(state.isReplaceable());
-        for (Entity entity : world.client().world.getOtherEntities(null, new Box(pos), other -> true)) {
-            Box box = entity.getBoundingBox();
-            text.append(String.format(java.util.Locale.ROOT, " entity=%s%s box=%.2f,%.2f,%.2f>%.2f,%.2f,%.2f", Registries.ENTITY_TYPE.getId(entity.getType()),
+        StringBuilder text = new StringBuilder(" blockedBy[block=").append(BuiltInRegistries.BLOCK.getKey(state.getBlock())).append(" replaceable=").append(state.canBeReplaced());
+        for (Entity entity : world.client().level.getEntities(null, new AABB(pos), other -> true)) {
+            AABB box = entity.getBoundingBox();
+            text.append(String.format(java.util.Locale.ROOT, " entity=%s%s box=%.2f,%.2f,%.2f>%.2f,%.2f,%.2f", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()),
                 entity == world.client().player ? "(self)" : "", box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ));
         }
         return text.append("]").toString();
@@ -151,7 +150,7 @@ public final class PlacementBridge {
     }
 
     public NodeResult placeBoxAgainstAir(TickContext ctx, BlockPos pos, Predicate<ItemStack> filter) {
-        return placeAgainstAir(ctx, pos, stack -> filter.test(stack) && stack.isOf(Items.OBSIDIAN), true);
+        return placeAgainstAir(ctx, pos, stack -> filter.test(stack) && stack.is(Items.OBSIDIAN), true);
     }
 
     private NodeResult placeAgainstAir(TickContext ctx, BlockPos pos, Predicate<ItemStack> filter, boolean ignoreReserve) {
@@ -164,8 +163,8 @@ public final class PlacementBridge {
         int slot = world.findSlot(stack -> filter.test(stack) && (ignoreReserve || consumables.placement(stack)));
         if (slot < 0) return airWait(pos, new Failure(FailureCode.MISSING_ITEM, "No hotbar block outside reserves; reserve=25 enderChestsMin=2"));
         if (!canPlace(pos, false)) return airWait(pos, new Running("waiting for free placement space"), () -> blockedBy(pos));
-        BlockHitResult hit = new BlockHitResult(Vec3d.ofCenter(pos), Direction.UP, pos, false);
-        if (world.client().player.getEyePos().squaredDistanceTo(hit.getPos()) > PlacementUtils.DEFAULT_REACH * PlacementUtils.DEFAULT_REACH) {
+        BlockHitResult hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        if (world.client().player.getEyePosition().distanceToSqr(hit.getLocation()) > PlacementUtils.DEFAULT_REACH * PlacementUtils.DEFAULT_REACH) {
             return airWait(pos, new Failure(FailureCode.UNREACHABLE, "placement is out of reach"));
         }
         float[] angles = PlacementUtils.rotationsForHit(hit);
@@ -177,13 +176,13 @@ public final class PlacementBridge {
         if (outputs.nativeTick() - emittedAt < 1) return new Running("placement cadence=1");
         NodeResult waiting = awaitingConfirmation(pos);
         if (waiting != null) return airWait(pos, waiting);
-        ItemStack stack = world.client().player.getInventory().getStack(slot);
+        ItemStack stack = world.client().player.getInventory().getItem(slot);
         if (!filter.test(stack) || !ignoreReserve && !consumables.placement(stack)) return airWait(pos, new Failure(FailureCode.MISSING_ITEM, "reserve=25"));
         emittedAt = outputs.nativeTick();
-        receipt = new Receipt(world.identity(), pos.toImmutable(), ((BlockItem) stack.getItem()).getBlock());
+        receipt = new Receipt(world.identity(), pos.immutable(), ((BlockItem) stack.getItem()).getBlock());
         noteClicked(pos);
         PlacementUtils.grimPlace(hit);
-        airClicks.accept("pos=" + text(pos) + " tick=" + ctx.tick() + " against=" + text(hit.getBlockPos()) + " face=" + hit.getSide());
+        airClicks.accept("pos=" + text(pos) + " tick=" + ctx.tick() + " against=" + text(hit.getBlockPos()) + " face=" + hit.getDirection());
         return Success.INSTANCE;
     }
 
@@ -191,7 +190,7 @@ public final class PlacementBridge {
         long tick = outputs.nativeTick();
         clicked.values().forEach(cells -> cells.entrySet().removeIf(entry -> tick - entry.getValue() >= CONFIRM_WAIT_TICKS));
         clicked.entrySet().removeIf(entry -> entry.getValue().isEmpty());
-        clicked.computeIfAbsent(world.identity(), ignored -> new HashMap<>()).put(pos.toImmutable(), tick);
+        clicked.computeIfAbsent(world.identity(), ignored -> new HashMap<>()).put(pos.immutable(), tick);
     }
 
     private NodeResult awaitingConfirmation(BlockPos pos) {
@@ -206,8 +205,8 @@ public final class PlacementBridge {
     }
 
     private boolean canPlace(BlockPos pos, boolean strict) {
-        return world.client().world != null && world.client().player != null && world.state(pos).isReplaceable()
-            && world.client().world.canPlace(Blocks.OBSIDIAN.getDefaultState(), pos, ShapeContext.absent())
+        return world.client().level != null && world.client().player != null && world.state(pos).canBeReplaced()
+            && world.client().level.isUnobstructed(Blocks.OBSIDIAN.defaultBlockState(), pos, CollisionContext.empty())
             && (!strict || PlacementUtils.getPlaceSide(pos) != null);
     }
 
@@ -224,10 +223,10 @@ public final class PlacementBridge {
 
     @EventHandler
     private void onPacket(PacketEvent.Receive event) {
-        if (event.isCancelled() || world.client().getNetworkHandler() == null
-            || event.connection != world.client().getNetworkHandler().getConnection()) return;
-        if (event.packet instanceof BlockUpdateS2CPacket update) confirm(update.getPos(), update.getState());
-        else if (event.packet instanceof ChunkDeltaUpdateS2CPacket update) update.visitUpdates(this::confirm);
+        if (event.isCancelled() || world.client().getConnection() == null
+            || event.connection != world.client().getConnection().getConnection()) return;
+        if (event.packet instanceof ClientboundBlockUpdatePacket update) confirm(update.getPos(), update.getBlockState());
+        else if (event.packet instanceof ClientboundSectionBlocksUpdatePacket update) update.runUpdates(this::confirm);
     }
 
     private void confirm(BlockPos pos, BlockState state) {

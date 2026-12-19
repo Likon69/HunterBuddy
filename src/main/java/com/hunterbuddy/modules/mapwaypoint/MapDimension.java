@@ -1,7 +1,7 @@
 package com.hunterbuddy.modules.mapwaypoint;
 
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.world.World;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import xaero.map.MapProcessor;
 import xaero.map.WorldMapSession;
 import xaero.map.world.MapWorld;
@@ -16,13 +16,13 @@ public enum MapDimension {
 
     public static MapDimension viewed() {
         try {
-            return fromPath(viewedKey().getValue().getPath());
+            return fromPath(viewedKey().identifier().getPath());
         } catch (Exception failure) {
             return OVERWORLD;
         }
     }
 
-    private static RegistryKey<World> viewedKey() {
+    private static ResourceKey<Level> viewedKey() {
         WorldMapSession session = WorldMapSession.getCurrentSession();
         MapProcessor processor = session.getMapProcessor();
         MapWorld mapWorld = processor.getMapWorld();

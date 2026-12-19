@@ -21,12 +21,12 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.gui.hud.MessageIndicator;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.text.Text;
+import net.minecraft.client.GuiMessageTag;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 
 public class Messenger extends Module {
     private static final long SAVE_INTERVAL_MS = 5000L;
@@ -109,11 +109,11 @@ public class Messenger extends Module {
 
     @EventHandler
     private void onMessage(ReceiveMessageEvent event) {
-        Text raw = event.getMessage();
+        Component raw = event.getMessage();
         String line = raw.getString();
         if (line.startsWith(METEOR_PREFIX) || line.contains(OWN_MARKER)) return;
 
-        MessageIndicator indicator = event.getIndicator();
+        GuiMessageTag indicator = event.getIndicator();
         int id = event.id;
 
         if (cfg.debugRaw.get()) logRaw(raw);
@@ -141,13 +141,13 @@ public class Messenger extends Module {
         if (cfg.hideFromMainChat.get()) event.cancel();
     }
 
-    private void logRaw(Text raw) {
+    private void logRaw(Component raw) {
         String described = parser.describe(raw).replace('\n', ' ').replace('\r', ' ');
         if (described.length() > RAW_LIMIT) described = described.substring(0, RAW_LIMIT);
         HunterBuddyAddon.LOG.info("Messenger raw: {}", described);
     }
 
-    private static void restore(ReceiveMessageEvent event, Text raw, MessageIndicator indicator, int id) {
+    private static void restore(ReceiveMessageEvent event, Component raw, GuiMessageTag indicator, int id) {
         event.setMessage(raw);
         event.setIndicator(indicator);
         event.id = id;
@@ -166,7 +166,7 @@ public class Messenger extends Module {
         if (!message.incoming()) return true;
 
         conversation.addUnread();
-        boolean chatOpen = mc.currentScreen instanceof ChatScreen;
+        boolean chatOpen = mc.screen instanceof ChatScreen;
         if (chatOpen && cfg.autoOpen.get()) overlay.openWindow(conversation.peer(), false);
 
         playSound();
@@ -240,7 +240,7 @@ public class Messenger extends Module {
         }
 
         if (!present) {
-            hud.add(MessengerBubbleHud.INFO, -4, mc.getWindow().getFramebufferHeight() / 2, XAnchor.Right, YAnchor.Top);
+            hud.add(MessengerBubbleHud.INFO, -4, mc.getWindow().getHeight() / 2, XAnchor.Right, YAnchor.Top);
             hud.save();
         }
 
@@ -301,7 +301,7 @@ public class Messenger extends Module {
     }
 
     private void openLast() {
-        if (!isActive() || mc.currentScreen != null || lastPeer == null) return;
+        if (!isActive() || mc.screen != null || lastPeer == null) return;
         openChat(lastPeer);
     }
 
@@ -314,12 +314,12 @@ public class Messenger extends Module {
     private void playSound() {
         SoundEvent event = switch (cfg.sound.get()) {
             case None -> null;
-            case Pling -> SoundEvents.BLOCK_NOTE_BLOCK_PLING.value();
-            case Bell -> SoundEvents.BLOCK_NOTE_BLOCK_BELL.value();
-            case Orb -> SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP;
+            case Pling -> SoundEvents.NOTE_BLOCK_PLING.value();
+            case Bell -> SoundEvents.NOTE_BLOCK_BELL.value();
+            case Orb -> SoundEvents.EXPERIENCE_ORB_PICKUP;
         };
         if (event == null) return;
-        mc.getSoundManager().play(PositionedSoundInstance.master(event, 1.0f, cfg.soundVolume.get().floatValue()));
+        mc.getSoundManager().play(SimpleSoundInstance.forUI(event, 1.0f, cfg.soundVolume.get().floatValue()));
     }
 
     private static String key(String peer) {

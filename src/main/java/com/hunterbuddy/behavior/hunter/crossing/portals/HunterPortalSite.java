@@ -6,10 +6,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
-import net.minecraft.block.Blocks;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Blocks;
 
 public record HunterPortalSite(BlockPos origin, Direction along, Direction front, List<BlockPos> frame, BlockPos stand, boolean corners) {
     private static final int INTERIOR_WIDTH = 2;
@@ -25,53 +25,53 @@ public record HunterPortalSite(BlockPos origin, Direction along, Direction front
     }
 
     private static HunterPortalSite loweredSite(WorldReader world, BlockPos feet, Direction direction, Predicate<BlockPos> pending) {
-        BlockPos origin = feet.offset(direction, 2).down();
-        return fits(world, origin, direction, pending) && approachFree(world, feet.offset(direction), pending) ? placed(origin, direction, origin.up()) : null;
+        BlockPos origin = feet.relative(direction, 2).below();
+        return fits(world, origin, direction, pending) && approachFree(world, feet.relative(direction), pending) ? placed(origin, direction, origin.above()) : null;
     }
 
     private static HunterPortalSite levelSite(WorldReader world, BlockPos feet, Direction direction, Predicate<BlockPos> pending) {
-        BlockPos origin = feet.offset(direction, 2);
-        return fits(world, origin, direction, pending) && approachFree(world, feet.offset(direction), pending) ? placed(origin, direction, origin) : null;
+        BlockPos origin = feet.relative(direction, 2);
+        return fits(world, origin, direction, pending) && approachFree(world, feet.relative(direction), pending) ? placed(origin, direction, origin) : null;
     }
 
     private static boolean fits(WorldReader world, BlockPos origin, Direction direction, Predicate<BlockPos> pending) {
         if (HunterDimension.hasCeiling(world) && (origin.getY() < 2 || origin.getY() + 4 >= 127)) return false;
         if (!dry(world, origin)) return false;
-        Direction along = direction.rotateYClockwise();
+        Direction along = direction.getClockWise();
         return frame(origin, along, false).stream().allMatch(pos -> frameCell(world, pos)) && interiorClear(world, origin, along, pending);
     }
 
     private static HunterPortalSite placed(BlockPos origin, Direction direction, BlockPos standBase) {
-        Direction along = direction.rotateYClockwise();
+        Direction along = direction.getClockWise();
         Direction front = direction.getOpposite();
-        return new HunterPortalSite(origin.toImmutable(), along, front, frame(origin, along, false), standBase.offset(front, 2), false);
+        return new HunterPortalSite(origin.immutable(), along, front, frame(origin, along, false), standBase.relative(front, 2), false);
     }
 
     public static List<BlockPos> frame(BlockPos origin, Direction along, boolean corners) {
         List<BlockPos> frame = new ArrayList<>();
-        frame.add(origin); frame.add(origin.offset(along));
-        if (corners) { frame.add(origin.offset(along, -1)); frame.add(origin.offset(along, 2)); }
-        for (int y = 1; y <= 3; y++) frame.add(origin.offset(along, -1).up(y));
-        for (int y = 1; y <= 3; y++) frame.add(origin.offset(along, 2).up(y));
+        frame.add(origin); frame.add(origin.relative(along));
+        if (corners) { frame.add(origin.relative(along, -1)); frame.add(origin.relative(along, 2)); }
+        for (int y = 1; y <= 3; y++) frame.add(origin.relative(along, -1).above(y));
+        for (int y = 1; y <= 3; y++) frame.add(origin.relative(along, 2).above(y));
         if (corners) {
-            frame.add(origin.offset(along, -1).up(4)); frame.add(origin.offset(along, 2).up(4));
-            frame.add(origin.offset(along).up(4)); frame.add(origin.up(4));
+            frame.add(origin.relative(along, -1).above(4)); frame.add(origin.relative(along, 2).above(4));
+            frame.add(origin.relative(along).above(4)); frame.add(origin.above(4));
         } else {
-            frame.add(origin.up(4)); frame.add(origin.offset(along).up(4));
+            frame.add(origin.above(4)); frame.add(origin.relative(along).above(4));
         }
         return List.copyOf(frame);
     }
 
     public static boolean dry(WorldReader world, BlockPos center) {
         for (int x = -3; x <= 3; x++) for (int y = -3; y <= 3; y++) for (int z = -3; z <= 3; z++) {
-            BlockPos pos = center.add(x, y, z);
-            if (!world.inBounds(pos) || !world.loaded(pos) || world.state(pos).isOf(Blocks.LAVA)) return false;
+            BlockPos pos = center.offset(x, y, z);
+            if (!world.inBounds(pos) || !world.loaded(pos) || world.state(pos).is(Blocks.LAVA)) return false;
         }
         return true;
     }
 
     private static boolean frameCell(WorldReader world, BlockPos pos) {
-        return world.inBounds(pos) && world.loaded(pos) && (world.state(pos).isReplaceable() || world.state(pos).isOf(Blocks.OBSIDIAN));
+        return world.inBounds(pos) && world.loaded(pos) && (world.state(pos).canBeReplaced() || world.state(pos).is(Blocks.OBSIDIAN));
     }
 
     public boolean bodyOverlaps(double x, double y, double z) {
@@ -81,7 +81,7 @@ public record HunterPortalSite(BlockPos origin, Direction along, Direction front
 
     public BlockPos clearStandCell(BlockPos feet, Predicate<BlockPos> standable) {
         List<BlockPos> candidates = new ArrayList<>(List.of(feet));
-        for (Direction side : Direction.Type.HORIZONTAL) candidates.add(feet.offset(side));
+        for (Direction side : Direction.Plane.HORIZONTAL) candidates.add(feet.relative(side));
         return candidates.stream().filter(cell -> !bodyOverlaps(cell.getX() + CELL_CENTRE, cell.getY(), cell.getZ() + CELL_CENTRE) && standable.test(cell)).findFirst().orElse(null);
     }
 
@@ -91,7 +91,7 @@ public record HunterPortalSite(BlockPos origin, Direction along, Direction front
 
     private static List<BlockPos> interior(BlockPos origin, Direction along) {
         List<BlockPos> cells = new ArrayList<>();
-        for (int x = 0; x < INTERIOR_WIDTH; x++) for (int y = 1; y <= INTERIOR_HEIGHT; y++) cells.add(origin.offset(along, x).up(y));
+        for (int x = 0; x < INTERIOR_WIDTH; x++) for (int y = 1; y <= INTERIOR_HEIGHT; y++) cells.add(origin.relative(along, x).above(y));
         return cells;
     }
 
@@ -100,11 +100,11 @@ public record HunterPortalSite(BlockPos origin, Direction along, Direction front
     }
 
     private static boolean approachFree(WorldReader world, BlockPos approach, Predicate<BlockPos> pending) {
-        return Stream.of(approach, approach.up(), approach.up(2)).allMatch(pos -> air(world, pos) && !pending.test(pos));
+        return Stream.of(approach, approach.above(), approach.above(2)).allMatch(pos -> air(world, pos) && !pending.test(pos));
     }
 
     private static boolean interiorCell(WorldReader world, BlockPos pos) {
-        return world.inBounds(pos) && world.loaded(pos) && (world.state(pos).isAir() || world.state(pos).isIn(BlockTags.FIRE));
+        return world.inBounds(pos) && world.loaded(pos) && (world.state(pos).isAir() || world.state(pos).is(BlockTags.FIRE));
     }
 
     public static boolean air(WorldReader world, BlockPos pos) { return world.inBounds(pos) && world.loaded(pos) && world.state(pos).isAir(); }

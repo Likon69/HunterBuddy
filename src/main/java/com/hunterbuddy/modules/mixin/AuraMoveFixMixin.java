@@ -3,9 +3,9 @@ package com.hunterbuddy.modules.mixin;
 import com.hunterbuddy.modules.KillAuraPlus;
 import com.hunterbuddy.modules.mixin.accessors.InputMovementAccessor;
 import com.hunterbuddy.util.BaritoneNextRotation;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec2f;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec2;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -46,19 +46,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * follow it, forward is toward the target rather than toward the camera. Outside
  * that window nothing is touched.
  */
-@Mixin(ClientPlayerEntity.class)
+@Mixin(LocalPlayer.class)
 public abstract class AuraMoveFixMixin {
     @Inject(
-        method = "tickMovement",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/input/Input;tick()V", shift = At.Shift.AFTER)
+        method = "aiStep",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/ClientInput;tick()V", shift = At.Shift.AFTER)
     )
     private void hunterBuddy$turnMovementWithTheAim(CallbackInfo ci) {
         float aim = KillAuraPlus.moveFixYaw();
         if (Float.isNaN(aim)) return;
 
-        ClientPlayerEntity player = (ClientPlayerEntity) (Object) this;
+        LocalPlayer player = (LocalPlayer) (Object) this;
         InputMovementAccessor input = (InputMovementAccessor) player.input;
-        Vec2f movementVector = input.hunterBuddy$getMovementVector();
+        Vec2 movementVector = input.hunterBuddy$getMovementVector();
         if (movementVector == null) return;
 
         float sideways = movementVector.x;
@@ -70,7 +70,7 @@ public abstract class AuraMoveFixMixin {
         // walks. Meteor writes the aim onto the movement packet at
         // the end of the tick, long after this and after travel().
         float[] next = BaritoneNextRotation.get();
-        double delta = Math.toRadians(MathHelper.wrapDegrees(aim - (next == null ? player.getYaw() : next[0])));
+        double delta = Math.toRadians(Mth.wrapDegrees(aim - (next == null ? player.getYRot() : next[0])));
         float cos = (float) Math.cos(delta);
         float sin = (float) Math.sin(delta);
 
@@ -82,7 +82,7 @@ public abstract class AuraMoveFixMixin {
         // Written straight onto the field. The addon's Input mixin renormalises to
         // one when both components are set through it, which would throw the scale
         // above away and leave the speed wrong in exactly the case it fixes.
-        input.hunterBuddy$setMovementVector(new Vec2f(turnedSideways * scale, turnedForward * scale));
+        input.hunterBuddy$setMovementVector(new Vec2(turnedSideways * scale, turnedForward * scale));
     }
 
     /** The direction factor of {@code getDirectionalMovementSpeedMultiplier}, same formula. */

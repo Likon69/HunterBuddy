@@ -6,9 +6,9 @@ import meteordevelopment.meteorclient.settings.DoubleSetting;
 import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.chunk.ChunkStatus;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.phys.Vec3;
 
 public class TimerPace {
     private final Setting<Double> multiplier;
@@ -24,7 +24,7 @@ public class TimerPace {
 
     private double currentSpeed = 1.0;
     private int ticks;
-    private Vec3d lastPos;
+    private Vec3 lastPos;
     private double measuredSpeed;
 
     public TimerPace(SettingGroup group, Setting<Double> multiplier) {
@@ -115,12 +115,12 @@ public class TimerPace {
     }
 
     public void tick() {
-        MinecraftClient mc = MeteorClient.mc;
-        if (!enabled.get() || mc.player == null || mc.world == null) {
+        Minecraft mc = MeteorClient.mc;
+        if (!enabled.get() || mc.player == null || mc.level == null) {
             return;
         }
 
-        Vec3d pos = mc.player.getEntityPos();
+        Vec3 pos = mc.player.position();
         if (lastPos != null) {
             double dx = pos.x - lastPos.x;
             double dz = pos.z - lastPos.z;
@@ -141,12 +141,12 @@ public class TimerPace {
         }
 
         int reach = scanRadius.get();
-        int centerX = mc.player.getChunkPos().x;
-        int centerZ = mc.player.getChunkPos().z;
+        int centerX = mc.player.chunkPosition().x;
+        int centerZ = mc.player.chunkPosition().z;
         int missing = 0;
         for (int dx = -reach; dx <= reach; dx++) {
             for (int dz = -reach; dz <= reach; dz++) {
-                if (mc.world.getChunkManager().getChunk(centerX + dx, centerZ + dz, ChunkStatus.FULL, false) == null) {
+                if (mc.level.getChunkSource().getChunk(centerX + dx, centerZ + dz, ChunkStatus.FULL, false) == null) {
                     missing++;
                 }
             }

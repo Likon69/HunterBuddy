@@ -3,8 +3,7 @@ package com.hunterbuddy.behavior.farmer.mission;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.util.Rockets;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.mc.flight.FlightBudget;
 import com.hunterbuddy.behavior.mc.flight.FlightPerformance;
 import com.hunterbuddy.behavior.mc.flight.FlightPlan;

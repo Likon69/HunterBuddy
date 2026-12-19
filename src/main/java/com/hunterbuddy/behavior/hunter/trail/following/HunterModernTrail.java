@@ -5,6 +5,7 @@ import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPlayerView;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import java.util.function.LongConsumer;
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCheckPoint;
@@ -32,7 +33,6 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
 
 public final class HunterModernTrail {
     private static final int HEADING_DELAY_TICKS = 40;
@@ -280,7 +280,7 @@ public final class HunterModernTrail {
                 continue;
             }
             int y = HunterCruiseAltitude.cruiseY(session.dimension(), settings, world, List.of(player, target), sensors.feetY());
-            unseenTarget = BlockPos.ofFloored(target.x(), y, target.z());
+            unseenTarget = BlockPos.containing(target.x(), y, target.z());
             return unseenTarget;
         }
         return null;

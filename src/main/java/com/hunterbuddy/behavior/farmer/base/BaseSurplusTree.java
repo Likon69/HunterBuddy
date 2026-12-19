@@ -8,9 +8,8 @@ import com.hunterbuddy.behavior.mc.inventory.ShulkerSignature;
 import com.hunterbuddy.behavior.nodes.flow.Deferred;
 import com.hunterbuddy.behavior.nodes.recovery.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
-import net.minecraft.item.ItemStack;
-
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
+import net.minecraft.world.item.ItemStack;
 import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
 public final class BaseSurplusTree {

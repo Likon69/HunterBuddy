@@ -9,33 +9,33 @@ import java.util.List;
 import java.util.function.BiConsumer;
 import meteordevelopment.meteorclient.events.world.ChunkDataEvent;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 public final class HunterChunkSource {
-    private final MinecraftClient client;
-    private final BiConsumer<WorldChunk, Boolean> receiver;
+    private final Minecraft client;
+    private final BiConsumer<LevelChunk, Boolean> receiver;
     private final Deque<Long> bootstrap = new ArrayDeque<>();
 
-    public HunterChunkSource(MinecraftClient client, BiConsumer<WorldChunk, Boolean> receiver) {
+    public HunterChunkSource(Minecraft client, BiConsumer<LevelChunk, Boolean> receiver) {
         this.client = client;
         this.receiver = receiver;
     }
 
     @EventHandler
     private void received(ChunkDataEvent event) {
-        if (client.world != null && client.player != null) receiver.accept(event.chunk(), true);
+        if (client.level != null && client.player != null) receiver.accept(event.chunk(), true);
     }
 
     public void bootstrap() {
         bootstrap.clear();
-        if (client.world == null || client.player == null) return;
+        if (client.level == null || client.player == null) return;
         int playerX = client.player.getBlockX() >> 4;
         int playerZ = client.player.getBlockZ() >> 4;
         List<Long> keys = new ArrayList<>();
-        var chunks = client.world.getChunkManager().chunks.chunks;
+        var chunks = client.level.getChunkSource().storage.chunks;
         for (int i = 0; i < chunks.length(); i++) {
-            WorldChunk chunk = chunks.get(i);
+            LevelChunk chunk = chunks.get(i);
             if (chunk != null) keys.add(HunterCell.key(chunk.getPos().x, chunk.getPos().z));
         }
         keys.sort(Comparator.comparingLong(key -> {
@@ -47,10 +47,10 @@ public final class HunterChunkSource {
     }
 
     public void poll() {
-        if (client.world == null) return;
+        if (client.level == null) return;
         for (int i = 0; i < 4 && !bootstrap.isEmpty(); i++) {
             long key = bootstrap.removeFirst();
-            WorldChunk chunk = client.world.getChunkManager().getWorldChunk(HunterCell.x(key), HunterCell.z(key));
+            LevelChunk chunk = client.level.getChunkSource().getChunkNow(HunterCell.x(key), HunterCell.z(key));
             if (chunk != null) receiver.accept(chunk, false);
         }
     }

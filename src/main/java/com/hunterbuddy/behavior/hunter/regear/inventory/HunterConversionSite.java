@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hunter.regear.inventory;
 
 import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearBox;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterConversionSite {
     private HunterConversionSite() {}

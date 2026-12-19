@@ -4,9 +4,9 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.decoration.ArmorStandEntity;
-import net.minecraft.item.Items;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.decoration.ArmorStand;
+import net.minecraft.world.item.Items;
 
 public final class HunterNaturalEquipment {
     private static final Set<String> ARMOR_TIERS = armorTiers();
@@ -25,13 +25,13 @@ public final class HunterNaturalEquipment {
         return table != null && table.accepts(item);
     }
 
-    public boolean naturalArmorStand(ArmorStandEntity stand) {
-        boolean helmet = stand.getEquippedStack(EquipmentSlot.HEAD).isOf(Items.IRON_HELMET) && stand.getEquippedStack(EquipmentSlot.HEAD).getCount() == 1;
-        boolean chestplate = stand.getEquippedStack(EquipmentSlot.CHEST).isOf(Items.IRON_CHESTPLATE);
-        boolean others = stand.getEquippedStack(EquipmentSlot.MAINHAND).isEmpty() && stand.getEquippedStack(EquipmentSlot.OFFHAND).isEmpty()
-            && stand.getEquippedStack(EquipmentSlot.LEGS).isEmpty() && stand.getEquippedStack(EquipmentSlot.FEET).isEmpty();
-        boolean headEmpty = stand.getEquippedStack(EquipmentSlot.HEAD).isEmpty();
-        boolean chestEmpty = stand.getEquippedStack(EquipmentSlot.CHEST).isEmpty();
+    public boolean naturalArmorStand(ArmorStand stand) {
+        boolean helmet = stand.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET) && stand.getItemBySlot(EquipmentSlot.HEAD).getCount() == 1;
+        boolean chestplate = stand.getItemBySlot(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE);
+        boolean others = stand.getItemBySlot(EquipmentSlot.MAINHAND).isEmpty() && stand.getItemBySlot(EquipmentSlot.OFFHAND).isEmpty()
+            && stand.getItemBySlot(EquipmentSlot.LEGS).isEmpty() && stand.getItemBySlot(EquipmentSlot.FEET).isEmpty();
+        boolean headEmpty = stand.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
+        boolean chestEmpty = stand.getItemBySlot(EquipmentSlot.CHEST).isEmpty();
         return others && (helmet && chestEmpty || chestplate && headEmpty);
     }
 

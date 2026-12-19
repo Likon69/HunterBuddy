@@ -2,7 +2,7 @@ package com.hunterbuddy.modules.tradingsystem.stages;
 
 import baritone.api.pathing.goals.GoalBlock;
 import meteordevelopment.meteorclient.utils.network.MeteorExecutor;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.modules.tradingsystem.ExperienceTraderModule;
 import com.hunterbuddy.modules.tradingsystem.utilites.Stage;
 import com.hunterbuddy.modules.tradingsystem.utilites.TraderUtils;
@@ -21,7 +21,7 @@ public class ValidateStage extends Stage {
             if (super.mainModule.doOutput()) {
                 super.mainModule.info("Home position: " + super.mainModule.forwardingBackPosition.get().toShortString());
             }
-            if (!super.mainModule.forwardingBackPosition.get().equals(BlockPos.ORIGIN)) {
+            if (!super.mainModule.forwardingBackPosition.get().equals(BlockPos.ZERO)) {
                 if (super.mainModule.doOutput()) {
                     super.mainModule.info("Home goal set: " + super.mainModule.forwardingBackPosition.get().toShortString());
                 }

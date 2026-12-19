@@ -7,8 +7,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 
 final class PortalClusterFinder {
     private static final int MIN_WIDTH = 4;
@@ -46,7 +46,7 @@ final class PortalClusterFinder {
 
     private void enqueueNeighbours(BlockPos cell, Set<BlockPos> unvisited, Deque<BlockPos> frontier) {
         for (Direction direction : Direction.values()) {
-            BlockPos neighbour = cell.offset(direction);
+            BlockPos neighbour = cell.relative(direction);
             if (unvisited.remove(neighbour)) {
                 frontier.add(neighbour);
             }

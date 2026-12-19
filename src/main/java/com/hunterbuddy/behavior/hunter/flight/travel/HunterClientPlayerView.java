@@ -5,10 +5,10 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterTrailChunks;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.Objects;
-import net.minecraft.block.Blocks;
-import net.minecraft.item.Items;
-import net.minecraft.registry.tag.ItemTags;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 
 public final class HunterClientPlayerView implements HunterPlayerView {
     private final WorldReader world;
@@ -19,7 +19,7 @@ public final class HunterClientPlayerView implements HunterPlayerView {
     public boolean present() { return world.client().player != null; }
 
     @Override
-    public float yaw() { return world.client().player.getYaw(); }
+    public float yaw() { return world.client().player.getYRot(); }
 
     @Override
     public double x() { return world.client().player.getX(); }
@@ -31,7 +31,7 @@ public final class HunterClientPlayerView implements HunterPlayerView {
     public BlockPos feet() { return world.feet(); }
 
     @Override
-    public int viewDistance() { return world.client().options.getClampedViewDistance(); }
+    public int viewDistance() { return world.client().options.getEffectiveRenderDistance(); }
 
     @Override
     public String dimensionKey() { return world.identity().dimensionKey(); }
@@ -55,7 +55,7 @@ public final class HunterClientPlayerView implements HunterPlayerView {
     public int obsidian() { return world.count(Items.OBSIDIAN); }
 
     @Override
-    public int usableFlintAndSteel() { return world.countMatching(stack -> stack.isOf(Items.FLINT_AND_STEEL) && !stack.willBreakNextUse()); }
+    public int usableFlintAndSteel() { return world.countMatching(stack -> stack.is(Items.FLINT_AND_STEEL) && !stack.nextDamageWillBreak()); }
 
     @Override
     public long nowMs() { return System.nanoTime() / 1_000_000; }
@@ -66,7 +66,7 @@ public final class HunterClientPlayerView implements HunterPlayerView {
     @Override
     public int obsidianPickaxes() {
         return world.countMatching(stack -> {
-            return stack.isIn(ItemTags.PICKAXES) && stack.getMaxDamage() - stack.getDamage() > 10 && stack.isSuitableFor(Blocks.OBSIDIAN.getDefaultState());
+            return stack.is(ItemTags.PICKAXES) && stack.getMaxDamage() - stack.getDamageValue() > 10 && stack.isCorrectToolForDrops(Blocks.OBSIDIAN.defaultBlockState());
         });
     }
 }

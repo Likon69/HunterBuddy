@@ -26,8 +26,7 @@ import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.trees.inventory.EquipmentTree;
 
 public final class FlightLaunchPreparationTree {
@@ -76,7 +75,7 @@ public final class FlightLaunchPreparationTree {
             new Timeout(24 * (3 * 301 + 1800 + 1), new WithLease(
                 Set.of(Resource.MOVEMENT, Resource.LOOK, Resource.SLOT, Resource.INTERACT, Resource.MINING), LeasePolicy.WAIT,
                 new RepeatUntil("through-pillar-height-reached", () -> plan.world().available()
-                    && plan.world().client().player.isOnGround() && plan.world().client().player.getY() >= target.get(), 24,
+                    && plan.world().client().player.onGround() && plan.world().client().player.getY() >= target.get(), 24,
                     new Deferred("clear-and-rise-one-block", () -> {
                         int nextHeight = Math.min(target.get(), plan.world().feet().getY() + 1);
                         return new Sequence("clear-headroom-and-pillar-once",

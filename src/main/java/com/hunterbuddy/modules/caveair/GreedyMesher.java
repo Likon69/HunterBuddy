@@ -5,7 +5,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class GreedyMesher {
     private static final Comparator<BlockPos> SCAN_ORDER = Comparator.comparingInt(BlockPos::getY)
@@ -37,7 +37,7 @@ final class GreedyMesher {
 
         private CellBox growBox(BlockPos start) {
             int cellsX = 1;
-            while (available.contains(start.add(cellsX, 0, 0))) {
+            while (available.contains(start.offset(cellsX, 0, 0))) {
                 cellsX++;
             }
             int cellsZ = 1;
@@ -54,14 +54,14 @@ final class GreedyMesher {
 
         private boolean isLayerAvailable(BlockPos start, int cellsX, int cellsZ, int yOffset) {
             for (int dz = 0; dz < cellsZ; dz++) {
-                if (!isRowAvailable(start.add(0, yOffset, 0), cellsX, dz)) return false;
+                if (!isRowAvailable(start.offset(0, yOffset, 0), cellsX, dz)) return false;
             }
             return true;
         }
 
         private boolean isRowAvailable(BlockPos start, int cellsX, int zOffset) {
             for (int dx = 0; dx < cellsX; dx++) {
-                if (!available.contains(start.add(dx, 0, zOffset))) return false;
+                if (!available.contains(start.offset(dx, 0, zOffset))) return false;
             }
             return true;
         }
@@ -70,7 +70,7 @@ final class GreedyMesher {
             for (int dx = 0; dx < cellsX; dx++) {
                 for (int dy = 0; dy < cellsY; dy++) {
                     for (int dz = 0; dz < cellsZ; dz++) {
-                        available.remove(start.add(dx, dy, dz));
+                        available.remove(start.offset(dx, dy, dz));
                     }
                 }
             }

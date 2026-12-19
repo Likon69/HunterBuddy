@@ -12,7 +12,7 @@ import com.hunterbuddy.behavior.hunter.flight.travel.HunterMoveKind;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import java.util.Objects;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterReachOrderPoint extends Action {
     private final HunterRoute route;

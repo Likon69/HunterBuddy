@@ -17,7 +17,7 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.misc.NbtUtils;
 import meteordevelopment.meteorclient.utils.render.prompts.OkPrompt;
-import net.minecraft.nbt.NbtCompound;
+import net.minecraft.nbt.CompoundTag;
 
 import static meteordevelopment.meteorclient.utils.Utils.getWindowWidth;
 import static meteordevelopment.meteorclient.MeteorClient.mc;
@@ -47,7 +47,7 @@ public class HbModuleSettings extends WVerticalList implements HbWidget {
         favorite = heading.add(theme.favorite(module.favorite)).widget();
         favorite.action = () -> {
             module.favorite = favorite.checked;
-            if (mc.currentScreen instanceof HbModulesScreen screen) screen.refreshFavorites();
+            if (mc.screen instanceof HbModulesScreen screen) screen.refreshFavorites();
         };
         description = (HbMultiLabel) heading.add(theme.label(module.description, getWindowWidth() / 2.0)).expandX().widget();
 
@@ -73,7 +73,7 @@ public class HbModuleSettings extends WVerticalList implements HbWidget {
         WHorizontalList bind = bindRow.controls();
         keybind = bind.add(theme.keybind(module.keybind)).expandX().widget();
         keybind.actionOnSet = () -> {
-            if (mc.currentScreen instanceof HbModulesScreen screen) screen.cancelBindings();
+            if (mc.screen instanceof HbModulesScreen screen) screen.cancelBindings();
             binding = true;
             Modules.get().setModuleToBind(module);
         };
@@ -195,16 +195,16 @@ public class HbModuleSettings extends WVerticalList implements HbWidget {
     }
 
     public boolean toClipboard() {
-        NbtCompound tag = new NbtCompound();
+        CompoundTag tag = new CompoundTag();
         tag.putString("name", module.name);
-        NbtCompound settingsTag = module.settings.toTag();
+        CompoundTag settingsTag = module.settings.toTag();
         if (!settingsTag.isEmpty()) tag.put("settings", settingsTag);
         return NbtUtils.toClipboard(tag);
     }
 
     public boolean fromClipboard() {
-        NbtCompound tag = NbtUtils.fromClipboard();
-        if (tag == null || !tag.getString("name", "").equals(module.name)) return false;
+        CompoundTag tag = NbtUtils.fromClipboard();
+        if (tag == null || !tag.getStringOr("name", "").equals(module.name)) return false;
         var settingsTag = tag.getCompound("settings");
         if (settingsTag.isPresent()) module.settings.fromTag(settingsTag.get());
         else module.settings.reset();

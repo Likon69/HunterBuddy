@@ -6,9 +6,9 @@ import com.hunterbuddy.behavior.mc.inventory.InventoryBridge.Stage;
 import com.hunterbuddy.behavior.mc.inventory.InventoryCursor.StackValue;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.util.QuietClicks;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
 final class InventoryConfirmations {
     private final WorldReader world;
@@ -48,20 +48,20 @@ final class InventoryConfirmations {
         if (source == null) return;
         ItemStack before = tickets.current().beforeAt(tx.fromSlot());
         boolean received = false;
-        if (tx.action() == SlotActionType.SWAP) {
+        if (tx.action() == ClickType.SWAP) {
             ItemStack destination = tickets.current().receivedAt(tx.toSlot());
-            received = destination != null && ItemStack.areEqual(destination, before)
-                && ItemStack.areEqual(source, tickets.current().beforeAt(tx.toSlot()));
-        } else if (tx.action() == SlotActionType.QUICK_MOVE) {
-            int remaining = source.isEmpty() ? 0 : ItemStack.areItemsAndComponentsEqual(source, before) ? source.getCount() : before.getCount();
+            received = destination != null && ItemStack.matches(destination, before)
+                && ItemStack.matches(source, tickets.current().beforeAt(tx.toSlot()));
+        } else if (tx.action() == ClickType.QUICK_MOVE) {
+            int remaining = source.isEmpty() ? 0 : ItemStack.isSameItemSameComponents(source, before) ? source.getCount() : before.getCount();
             int moved = before.getCount() - remaining;
             int gained = 0;
-            boolean fromPlayer = session.handler().slots.get(tx.fromSlot()).inventory == world.client().player.getInventory();
+            boolean fromPlayer = session.handler().slots.get(tx.fromSlot()).container == world.client().player.getInventory();
             for (Slot slot : session.handler().slots) {
-                if ((slot.inventory == world.client().player.getInventory()) == fromPlayer) continue;
-                ItemStack next = tickets.current().receivedAt(slot.id);
+                if ((slot.container == world.client().player.getInventory()) == fromPlayer) continue;
+                ItemStack next = tickets.current().receivedAt(slot.index);
                 if (next == null) continue;
-                ItemStack previous = tickets.current().beforeAt(slot.id);
+                ItemStack previous = tickets.current().beforeAt(slot.index);
                 gained += matchingCount(next, before) - matchingCount(previous, before);
             }
             received = moved > 0 && gained == moved;
@@ -112,6 +112,6 @@ final class InventoryConfirmations {
         tickets.current().clearReceived();
         if (returning) tickets.current().receive(tx.toSlot(), destination == null ? tickets.current().beforeAt(tx.toSlot()) : destination);
         tickets.current().cursor(null);
-        emitter.emit(returning ? tx.fromSlot() : tx.toSlot(), returning ? 0 : 1, SlotActionType.PICKUP);
+        emitter.emit(returning ? tx.fromSlot() : tx.toSlot(), returning ? 0 : 1, ClickType.PICKUP);
     }
 }

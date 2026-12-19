@@ -13,8 +13,7 @@ import com.hunterbuddy.behavior.nodes.recovery.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.item.ItemStack;
-
+import net.minecraft.world.item.ItemStack;
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
 import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 import com.hunterbuddy.behavior.farmer.logistics.MaterialWorkTree;
@@ -70,15 +69,15 @@ public final class BasePackTree {
 
     private static boolean capacity(BaseVisitContext visit) {
         List<ItemStack> carried = new ArrayList<>(LogisticsInventory.player(visit.logistics().world()));
-        carried.add(visit.logistics().world().client().player.getOffHandStack());
+        carried.add(visit.logistics().world().client().player.getOffhandItem());
         for (int i = 0; i < visit.enderContents().size(); i++) {
             ItemStack stack = visit.enderContents().get(i);
             if (!ShulkerSignature.isShulker(stack) || visit.roleSlot(i, LogisticsRoles.RESERVE) || visit.roleSlot(i, LogisticsRoles.MISCELLANEOUS)) continue;
             ShulkerSignature signature = ShulkerSignature.of(stack, visit.logistics().world());
             if (signature.empty() || LogisticsInventory.pure(signature, visit.logistics().profile()) && signature.contents().stream()
-                .anyMatch(destination -> destination.isEmpty() || destination.getCount() < destination.getMaxCount()
+                .anyMatch(destination -> destination.isEmpty() || destination.getCount() < destination.getMaxStackSize()
                     && carried.stream().anyMatch(item -> LogisticsInventory.accepted(visit.logistics().profile()).test(item)
-                        && ItemStack.areItemsAndComponentsEqual(item, destination)))) return true;
+                        && ItemStack.isSameItemSameComponents(item, destination)))) return true;
         }
         return false;
     }

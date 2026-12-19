@@ -12,14 +12,14 @@ import com.hunterbuddy.behavior.nodes.timing.Timeout;
 import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Set;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterResumeFrameSupport {
     private HunterResumeFrameSupport() {}
 
     public static boolean available(HunterCheckContext check) {
         BlockPos support = check.platform().cell();
-        return due(!check.noFrameBlockPlaced(), support, check.route().world().feet()) && HunterAnchorSupport.solidStand(check.route().world(), support.up());
+        return due(!check.noFrameBlockPlaced(), support, check.route().world().feet()) && HunterAnchorSupport.solidStand(check.route().world(), support.above());
     }
 
     static boolean due(boolean frameStarted, BlockPos support, BlockPos feet) { return frameStarted && support != null && !HunterHoldOnSupport.onSupport(feet, support); }
@@ -30,7 +30,7 @@ public final class HunterResumeFrameSupport {
                 + " keptBlocks=" + check.portalState().placed().size())),
             new Timeout(HunterReusedPortalTree.REACH_TICKS, HunterTravelTree.supportLanding(check)),
             new Timeout(HunterReusedPortalTree.REACH_TICKS, new WithLease(Set.of(Resource.MOVEMENT, Resource.LOOK), LeasePolicy.WAIT,
-                new HunterStepOnto(check, () -> check.platform().cell().up()))),
+                new HunterStepOnto(check, () -> check.platform().cell().above()))),
             new InventoryMilestone("note-frame-support-resumed", ctx -> check.route().runtime().log("FRAME_SUPPORT_RESUMED check=" + check.id()
                 + " keptBlocks=" + check.portalState().placed().size())));
     }

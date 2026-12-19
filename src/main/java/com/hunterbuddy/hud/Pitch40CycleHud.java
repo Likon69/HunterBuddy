@@ -96,7 +96,7 @@ public class Pitch40CycleHud extends HudElement {
 
         double[] bounds = activeBounds();
         boolean live = bounds != null
-            && MeteorClient.mc.player != null && MeteorClient.mc.world != null;
+            && MeteorClient.mc.player != null && MeteorClient.mc.level != null;
 
         double lower;
         double upper;
@@ -108,7 +108,7 @@ public class Pitch40CycleHud extends HudElement {
             lower = bounds[0];
             upper = bounds[1];
             altitude = MeteorClient.mc.player.getY();
-            verticalSpeed = pulse.ease("vy", MeteorClient.mc.player.getVelocity().y * 20.0, dt, 0.4);
+            verticalSpeed = pulse.ease("vy", MeteorClient.mc.player.getDeltaMovement().y * 20.0, dt, 0.4);
             climbing = verticalSpeed >= 0.0;
         } else if (HudEditing.active()) {
             lower = 120.0;

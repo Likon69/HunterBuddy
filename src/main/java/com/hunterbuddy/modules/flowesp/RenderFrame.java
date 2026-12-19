@@ -1,8 +1,8 @@
 package com.hunterbuddy.modules.flowesp;
 
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.phys.Vec3;
 
-record RenderFrame(Vec3d viewer, double renderDistanceSquared, Pulse pulse, double fadeStep) {
+record RenderFrame(Vec3 viewer, double renderDistanceSquared, Pulse pulse, double fadeStep) {
     record Pulse(double value, double alpha, double size) {
         static final Pulse STEADY = new Pulse(1.0, 0.0, 0.0);
     }

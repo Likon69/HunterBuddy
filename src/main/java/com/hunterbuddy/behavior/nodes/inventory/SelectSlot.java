@@ -11,7 +11,7 @@ import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.behavior.resource.SlotIntent;
 import java.util.Objects;
 import java.util.function.Predicate;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 
 public final class SelectSlot extends Action {
     private final Predicate<ItemStack> filter;

@@ -4,15 +4,15 @@ import com.hunterbuddy.behavior.nodes.world.BlockReach;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 
 final class HunterAscentCeiling {
     private static final double COLLISION_EPSILON = 1.0E-6;
 
     private HunterAscentCeiling() {}
 
-    static List<BlockPos> cells(double maxY, Vec3d eye, double reach, Predicate<BlockPos> full) {
+    static List<BlockPos> cells(double maxY, Vec3 eye, double reach, Predicate<BlockPos> full) {
         int x = (int) Math.floor(eye.x), z = (int) Math.floor(eye.z);
         List<BlockPos> found = new ArrayList<>();
         for (int y = (int) Math.floor(maxY + COLLISION_EPSILON); rowReachable(y, eye, reach); y++) {
@@ -22,7 +22,7 @@ final class HunterAscentCeiling {
         return found;
     }
 
-    private static boolean rowReachable(int y, Vec3d eye, double reach) {
+    private static boolean rowReachable(int y, Vec3 eye, double reach) {
         double gap = Math.max(Math.max(y - eye.y, eye.y - (y + 1)), 0);
         return gap < reach;
     }

@@ -1,6 +1,7 @@
 package com.hunterbuddy.behavior.hunter.flight.recovery;
 
 import com.hunterbuddy.behavior.mc.world.WorldReader;
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRouteRuntime;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRunState;
 import com.hunterbuddy.behavior.core.result.ExitReason;
@@ -10,7 +11,6 @@ import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterDropFlight;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterGroundBelow;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterPathReason;
-import net.minecraft.util.math.BlockPos;
 
 public final class HunterFlightRecovery {
     private final HunterRunState runState;
@@ -33,7 +33,7 @@ public final class HunterFlightRecovery {
 
     public void noteBlockedFlight(BlockPos goal, HunterPathReason reason) {
         if (rejectedFlight(goal) != null || blockedMove != null && blockedMove.matches(goal)) return;
-        blockedMove = new HunterBlockedMove(goal.toImmutable(), reason, runState.clockTick());
+        blockedMove = new HunterBlockedMove(goal.immutable(), reason, runState.clockTick());
         runtime.log("CARROT_BLOCKED reason=" + reason.label() + " target=" + goal.toShortString());
     }
 

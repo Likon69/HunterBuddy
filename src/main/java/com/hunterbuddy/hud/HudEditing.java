@@ -7,8 +7,8 @@ import meteordevelopment.meteorclient.systems.hud.screens.HudEditorScreen;
 import meteordevelopment.meteorclient.systems.hud.screens.HudElementPresetsScreen;
 import meteordevelopment.meteorclient.systems.hud.screens.HudElementScreen;
 import meteordevelopment.meteorclient.utils.Utils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 
 public final class HudEditing {
     private HudEditing() {
@@ -16,7 +16,7 @@ public final class HudEditing {
 
     public static boolean active() {
         if (!Utils.canUpdate() || HudEditorScreen.isOpen()) return true;
-        Screen screen = MinecraftClient.getInstance().currentScreen;
+        Screen screen = Minecraft.getInstance().screen;
         for (int depth = 0; screen != null && depth < 16; depth++) {
             if (isHudEditorScreen(screen)) return true;
             screen = screen instanceof WidgetScreen widget ? widget.parent : null;

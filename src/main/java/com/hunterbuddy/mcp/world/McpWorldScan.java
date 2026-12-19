@@ -7,14 +7,14 @@ import java.util.Comparator;
 import java.util.PriorityQueue;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.BedBlock;
-import net.minecraft.block.ShulkerBoxBlock;
-import net.minecraft.block.AbstractSignBlock;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.level.block.SignBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import com.hunterbuddy.mcp.server.McpInputs;
 import com.hunterbuddy.mcp.server.McpPermissions;
 import com.hunterbuddy.mcp.game.McpPositions;
@@ -22,9 +22,9 @@ import com.hunterbuddy.mcp.game.McpPositions;
 public final class McpWorldScan {
     private record Hit(BlockPos pos, BlockState state, double distance) {}
     private final McpPositions positions;
-    private final ArrayDeque<net.minecraft.util.math.ChunkPos> chunks = new ArrayDeque<>();
+    private final ArrayDeque<net.minecraft.world.level.ChunkPos> chunks = new ArrayDeque<>();
     private final PriorityQueue<Hit> hits = new PriorityQueue<>(Comparator.comparingDouble(Hit::distance).reversed());
-    private ClientWorld world;
+    private ClientLevel world;
     private BlockPos center;
     private int radius;
     private int found;
@@ -42,9 +42,9 @@ public final class McpWorldScan {
         }
         if (names.isEmpty()) throw new IllegalArgumentException("blocks list must not be empty");
         radius = (int) McpInputs.integer(args, "radius", 16, 0, 64); wanted = Set.copyOf(names);
-        var mc = MinecraftClient.getInstance(); world = mc.world; center = mc.player.getBlockPos(); found = 0; hits.clear(); chunks.clear();
+        var mc = Minecraft.getInstance(); world = mc.level; center = mc.player.blockPosition(); found = 0; hits.clear(); chunks.clear();
         for (int x = (center.getX() - radius) >> 4; x <= (center.getX() + radius) >> 4; x++) for (int z = (center.getZ() - radius) >> 4;
-            z <= (center.getZ() + radius) >> 4; z++) chunks.addLast(new net.minecraft.util.math.ChunkPos(x, z));
+            z <= (center.getZ() + radius) >> 4; z++) chunks.addLast(new net.minecraft.world.level.ChunkPos(x, z));
         result = new CompletableFuture<>(); return result;
     }
     public void tick() {
@@ -54,27 +54,27 @@ public final class McpWorldScan {
             if (response != null) response.completeExceptionally(error); }
     }
     private void advance() {
-        if (MinecraftClient.getInstance().world != world) { cancel(); return; }
+        if (Minecraft.getInstance().level != world) { cancel(); return; }
         var next = chunks.pollFirst();
         if (next != null) scanChunk(next);
         if (!chunks.isEmpty()) return;
         JsonArray blocks = new JsonArray();
         hits.stream().sorted(Comparator.comparingDouble(Hit::distance)).forEach(hit -> {
-            JsonObject block = positions.json(hit.pos().toCenterPos()); block.addProperty("block", Registries.BLOCK.getId(hit.state().getBlock()).toString());
+            JsonObject block = positions.json(hit.pos().getCenter()); block.addProperty("block", BuiltInRegistries.BLOCK.getKey(hit.state().getBlock()).toString());
                 block.addProperty("state", hit.state().toString()); block.addProperty("distance", Math.sqrt(hit.distance())); block.addProperty("provenance",
                 "loaded"); blocks.add(block);
         });
         JsonObject done = new JsonObject(); done.add("blocks", blocks); done.addProperty("truncated", found > 500); done.addProperty("provenance", "loaded");
         var response = result; result = null; hits.clear(); chunks.clear(); world = null; response.complete(done);
     }
-    private void scanChunk(net.minecraft.util.math.ChunkPos next) {
-        var chunk = world.getChunkManager().getWorldChunk(next.x, next.z);
+    private void scanChunk(net.minecraft.world.level.ChunkPos next) {
+        var chunk = world.getChunkSource().getChunkNow(next.x, next.z);
         if (chunk == null) return;
-        int bottom = Math.max(world.getBottomY(), center.getY() - radius), top = Math.min(world.getTopYInclusive(), center.getY() + radius);
+        int bottom = Math.max(world.getMinY(), center.getY() - radius), top = Math.min(world.getMaxY(), center.getY() + radius);
         for (int x = Math.max(next.x * 16, center.getX() - radius); x <= Math.min(next.x * 16 + 15, center.getX() + radius);
             x++) for (int z = Math.max(next.z * 16, center.getZ() - radius); z <= Math.min(next.z * 16 + 15, center.getZ() + radius);
             z++) for (int y = bottom; y <= top; y++) {
-            BlockPos pos = new BlockPos(x, y, z); double distance = pos.getSquaredDistance(center);
+            BlockPos pos = new BlockPos(x, y, z); double distance = pos.distSqr(center);
             if (distance > (double) radius * radius) continue;
             BlockState state = chunk.getBlockState(pos);
             if (!wanted.contains(blockName(state))) continue;
@@ -86,8 +86,8 @@ public final class McpWorldScan {
     private static String blockName(BlockState state) {
         if (state.getBlock() instanceof ShulkerBoxBlock) return "shulker_box";
         if (state.getBlock() instanceof BedBlock) return "bed";
-        if (state.getBlock() instanceof AbstractSignBlock) return "sign";
-        return Registries.BLOCK.getId(state.getBlock()).getPath();
+        if (state.getBlock() instanceof SignBlock) return "sign";
+        return BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
     }
     public void cancel() { if (result != null) { var response = result; result = null; hits.clear(); chunks.clear(); world = null;
         response.completeExceptionally(new IllegalArgumentException("world scan cancelled")); } }

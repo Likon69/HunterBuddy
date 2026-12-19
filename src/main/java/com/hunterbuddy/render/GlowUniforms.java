@@ -4,7 +4,7 @@ import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
 import java.nio.ByteBuffer;
-import net.minecraft.client.gl.DynamicUniformStorage;
+import net.minecraft.client.renderer.DynamicUniformStorage;
 
 /**
  * Uniform buffers for the glow post-process passes.
@@ -49,25 +49,25 @@ public final class GlowUniforms {
         new DynamicUniformStorage<>("HunterBuddy - Glow Composite UBO", GLOW_SIZE, 8);
 
     public static void flipFrame() {
-        POST.clear();
-        MASK.clear();
-        GLOW.clear();
+        POST.endFrame();
+        MASK.endFrame();
+        GLOW.endFrame();
     }
 
     public static GpuBufferSlice post(float sizeX, float sizeY, float time) {
-        return POST.write(new PostData(sizeX, sizeY, time));
+        return POST.writeUniform(new PostData(sizeX, sizeY, time));
     }
 
     public static GpuBufferSlice mask(float radius) {
-        return MASK.write(new MaskData(radius));
+        return MASK.writeUniform(new MaskData(radius));
     }
 
     public static GpuBufferSlice glow(float thickness, float radius, float intensity,
                                       float fillOpacity, int quality, int flags) {
-        return GLOW.write(new GlowData(thickness, radius, intensity, fillOpacity, quality, flags));
+        return GLOW.writeUniform(new GlowData(thickness, radius, intensity, fillOpacity, quality, flags));
     }
 
-    private record PostData(float sizeX, float sizeY, float time) implements DynamicUniformStorage.Uploadable {
+    private record PostData(float sizeX, float sizeY, float time) implements DynamicUniformStorage.DynamicUniform {
         @Override
         public void write(ByteBuffer buffer) {
             Std140Builder.intoBuffer(buffer)
@@ -76,7 +76,7 @@ public final class GlowUniforms {
         }
     }
 
-    private record MaskData(float radius) implements DynamicUniformStorage.Uploadable {
+    private record MaskData(float radius) implements DynamicUniformStorage.DynamicUniform {
         @Override
         public void write(ByteBuffer buffer) {
             Std140Builder.intoBuffer(buffer)
@@ -85,7 +85,7 @@ public final class GlowUniforms {
     }
 
     private record GlowData(float thickness, float radius, float intensity,
-                            float fillOpacity, int quality, int flags) implements DynamicUniformStorage.Uploadable {
+                            float fillOpacity, int quality, int flags) implements DynamicUniformStorage.DynamicUniform {
         @Override
         public void write(ByteBuffer buffer) {
             Std140Builder.intoBuffer(buffer)

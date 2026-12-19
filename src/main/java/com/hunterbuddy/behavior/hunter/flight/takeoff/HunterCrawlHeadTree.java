@@ -17,7 +17,7 @@ import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Set;
 import java.util.function.Consumer;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterCrawlHeadTree {
     private static final Key<BlockPos> HEAD = new Key<>("hunter-crawl-head", BlockPos.class, Scope.OWNER, false);

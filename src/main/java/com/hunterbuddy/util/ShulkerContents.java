@@ -4,16 +4,16 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ContainerComponent;
-import net.minecraft.component.type.NbtComponent;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtList;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemContainerContents;
 
 public final class ShulkerContents {
     private ShulkerContents() {
@@ -22,7 +22,7 @@ public final class ShulkerContents {
     public static Map<Item, Integer> totals(ItemStack shulker) {
         Map<Item, Integer> totals = new LinkedHashMap<>();
 
-        ContainerComponent container = shulker.get(DataComponentTypes.CONTAINER);
+        ItemContainerContents container = shulker.get(DataComponents.CONTAINER);
         if (container != null) {
             container.stream().forEach(inner -> {
                 if (!inner.isEmpty()) totals.merge(inner.getItem(), inner.getCount(), Integer::sum);
@@ -30,30 +30,30 @@ public final class ShulkerContents {
             if (!totals.isEmpty()) return totals;
         }
 
-        NbtComponent custom = shulker.get(DataComponentTypes.CUSTOM_DATA);
+        CustomData custom = shulker.get(DataComponents.CUSTOM_DATA);
         if (custom == null || custom.isEmpty()) return totals;
 
-        NbtCompound root = custom.copyNbt();
-        NbtCompound blockEntity = root.getCompound("BlockEntityTag").orElse(null);
+        CompoundTag root = custom.copyTag();
+        CompoundTag blockEntity = root.getCompound("BlockEntityTag").orElse(null);
         if (blockEntity == null) return totals;
-        NbtList items = blockEntity.getList("Items").orElse(null);
+        ListTag items = blockEntity.getList("Items").orElse(null);
         if (items == null) return totals;
 
         for (int i = 0; i < items.size(); i++) {
-            NbtCompound entry = items.getCompound(i).orElse(null);
+            CompoundTag entry = items.getCompound(i).orElse(null);
             if (entry == null) continue;
 
-            String id = entry.getString("id", "");
+            String id = entry.getStringOr("id", "");
             if (id.isEmpty()) continue;
 
             int count = 1;
-            if (entry.contains("count")) count = entry.getInt("count", 1);
-            else if (entry.contains("Count")) count = entry.getByte("Count", (byte) 1);
+            if (entry.contains("count")) count = entry.getIntOr("count", 1);
+            else if (entry.contains("Count")) count = entry.getByteOr("Count", (byte) 1);
 
             Identifier identifier = Identifier.tryParse(id);
             if (identifier == null) continue;
 
-            Item item = Registries.ITEM.get(identifier);
+            Item item = BuiltInRegistries.ITEM.getValue(identifier);
             if (item == Items.AIR) continue;
 
             totals.merge(item, count, Integer::sum);
@@ -64,7 +64,7 @@ public final class ShulkerContents {
     public static List<ItemStack> stacks(ItemStack shulker) {
         List<ItemStack> result = new ArrayList<>();
 
-        ContainerComponent container = shulker.get(DataComponentTypes.CONTAINER);
+        ItemContainerContents container = shulker.get(DataComponents.CONTAINER);
         if (container != null) {
             container.stream().forEach(inner -> {
                 if (!inner.isEmpty()) result.add(inner.copy());
@@ -74,7 +74,7 @@ public final class ShulkerContents {
 
         for (Map.Entry<Item, Integer> entry : totals(shulker).entrySet()) {
             Item item = entry.getKey();
-            int max = Math.max(1, item.getMaxCount());
+            int max = Math.max(1, item.getDefaultMaxStackSize());
             int remaining = entry.getValue();
             while (remaining > 0) {
                 int size = Math.min(max, remaining);

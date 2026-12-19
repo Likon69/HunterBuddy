@@ -4,16 +4,16 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 import com.hunterbuddy.modules.SpeedBlur;
 import com.hunterbuddy.modules.mixin.accessors.GameRendererFovAccessor;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import meteordevelopment.meteorclient.renderer.MeshRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.SimpleFramebuffer;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.client.render.Camera;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Camera;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector2d;
 import org.joml.Vector3f;
 
@@ -37,11 +37,11 @@ public final class SpeedBlurPass {
     private static final double SUBJECT_HALF_WIDTH = 1.25;
     private static final double TICKS_PER_SECOND = 20.0;
 
-    private static Framebuffer scene;
-    private static Vec3d previousPosition;
+    private static RenderTarget scene;
+    private static Vec3 previousPosition;
     private static float previousYaw;
     private static float previousPitch;
-    private static Vec3d direction;
+    private static Vec3 direction;
     private static double strength;
     private static double panX;
     private static double panY;
@@ -51,21 +51,21 @@ public final class SpeedBlurPass {
 
     public static void apply() {
         SpeedBlur module = Modules.get().get(SpeedBlur.class);
-        ClientPlayerEntity player = mc.player;
-        if (module == null || !module.isActive() || player == null || mc.world == null) {
+        LocalPlayer player = mc.player;
+        if (module == null || !module.isActive() || player == null || mc.level == null) {
             reset();
             return;
         }
 
-        Camera camera = mc.gameRenderer.getCamera();
+        Camera camera = mc.gameRenderer.getMainCamera();
         long now = System.nanoTime();
         double dt = (now - lastFrameNanos) / 1.0e9;
         boolean first = lastFrameNanos == 0L || previousPosition == null;
         lastFrameNanos = now;
 
-        Vec3d position = camera.getCameraPos();
-        float yaw = camera.getYaw();
-        float pitch = camera.getPitch();
+        Vec3 position = camera.position();
+        float yaw = camera.yRot();
+        float pitch = camera.xRot();
 
         if (first || dt < MIN_FRAME_SECONDS) {
             previousPosition = position;
@@ -76,9 +76,9 @@ public final class SpeedBlurPass {
 
         dt = Math.min(dt, MAX_FRAME_SECONDS);
 
-        float fov = ((GameRendererFovAccessor) mc.gameRenderer).hb$getFov(camera, camera.getLastTickProgress(), true);
+        float fov = ((GameRendererFovAccessor) mc.gameRenderer).hb$getFov(camera, camera.getPartialTickTime(), true);
         double tanHalf = Math.tan(Math.toRadians(fov) * 0.5);
-        double aspect = (double) mc.getWindow().getFramebufferWidth() / mc.getWindow().getFramebufferHeight();
+        double aspect = (double) mc.getWindow().getWidth() / mc.getWindow().getHeight();
 
         trackTranslation(position, dt, module.strength());
         trackRotation(yaw, pitch, dt, tanHalf, aspect, module.strength());
@@ -103,8 +103,8 @@ public final class SpeedBlurPass {
         ));
     }
 
-    private static void trackTranslation(Vec3d position, double dt, double setting) {
-        Vec3d moved = position.subtract(previousPosition);
+    private static void trackTranslation(Vec3 position, double dt, double setting) {
+        Vec3 moved = position.subtract(previousPosition);
         double speed = moved.length() / dt / TICKS_PER_SECOND;
 
         if (speed > TELEPORT_SPEED) {
@@ -113,24 +113,24 @@ public final class SpeedBlurPass {
             return;
         }
 
-        double target = MathHelper.clamp((speed - IDLE_SPEED) / (FULL_SPEED - IDLE_SPEED), 0.0, 1.0) * setting;
+        double target = Mth.clamp((speed - IDLE_SPEED) / (FULL_SPEED - IDLE_SPEED), 0.0, 1.0) * setting;
         double tau = target > strength ? RISE_TAU : FALL_TAU;
         strength += (target - strength) * DroneEasing.follow(dt, tau);
 
         if (speed < DIRECTION_MIN_SPEED) return;
 
-        Vec3d unit = moved.normalize();
+        Vec3 unit = moved.normalize();
         if (direction == null) {
             direction = unit;
             return;
         }
 
-        Vec3d blended = direction.lerp(unit, DroneEasing.follow(dt, DIRECTION_TAU));
-        direction = blended.lengthSquared() < 1.0e-6 ? unit : blended.normalize();
+        Vec3 blended = direction.lerp(unit, DroneEasing.follow(dt, DIRECTION_TAU));
+        direction = blended.lengthSqr() < 1.0e-6 ? unit : blended.normalize();
     }
 
     private static void trackRotation(float yaw, float pitch, double dt, double tanHalf, double aspect, double setting) {
-        double yawRate = Math.toRadians(MathHelper.wrapDegrees(yaw - previousYaw)) / dt;
+        double yawRate = Math.toRadians(Mth.wrapDegrees(yaw - previousYaw)) / dt;
         double pitchRate = Math.toRadians(pitch - previousPitch) / dt;
 
         double targetX = -yawRate / (tanHalf * aspect) * 0.5 * SHUTTER_SECONDS * setting;
@@ -143,24 +143,24 @@ public final class SpeedBlurPass {
 
     private static Vector2d focus(Camera camera, double tanHalf, double aspect) {
         Vector3f view = new Vector3f((float) direction.x, (float) direction.y, (float) direction.z);
-        camera.getRotation().transformInverse(view);
+        camera.rotation().transformInverse(view);
         if (view.z > 0.0f) view.negate();
 
         double depth = Math.max(-view.z, MIN_DEPTH);
-        double ndcX = MathHelper.clamp(view.x / depth / (tanHalf * aspect), -MAX_FOCUS_NDC, MAX_FOCUS_NDC);
-        double ndcY = MathHelper.clamp(view.y / depth / tanHalf, -MAX_FOCUS_NDC, MAX_FOCUS_NDC);
+        double ndcX = Mth.clamp(view.x / depth / (tanHalf * aspect), -MAX_FOCUS_NDC, MAX_FOCUS_NDC);
+        double ndcY = Mth.clamp(view.y / depth / tanHalf, -MAX_FOCUS_NDC, MAX_FOCUS_NDC);
 
         return new Vector2d(ndcX * 0.5 + 0.5, ndcY * 0.5 + 0.5);
     }
 
-    private static double[] subject(Camera camera, ClientPlayerEntity player, double tanHalf, double aspect) {
+    private static double[] subject(Camera camera, LocalPlayer player, double tanHalf, double aspect) {
         double[] none = {0.0, 0.0, 0.0};
-        if (!camera.isThirdPerson()) return none;
+        if (!camera.isDetached()) return none;
 
-        Vec3d centre = player.getLerpedPos(camera.getLastTickProgress()).add(0.0, player.getHeight() * 0.5, 0.0);
-        Vec3d offset = centre.subtract(camera.getCameraPos());
+        Vec3 centre = player.getPosition(camera.getPartialTickTime()).add(0.0, player.getBbHeight() * 0.5, 0.0);
+        Vec3 offset = centre.subtract(camera.position());
         Vector3f view = new Vector3f((float) offset.x, (float) offset.y, (float) offset.z);
-        camera.getRotation().transformInverse(view);
+        camera.rotation().transformInverse(view);
 
         double depth = -view.z;
         if (depth < MIN_DEPTH) return none;
@@ -173,15 +173,15 @@ public final class SpeedBlurPass {
     }
 
     private static void draw(SpeedBlurUniforms.BlurData data) {
-        Framebuffer main = mc.getFramebuffer();
-        ensureScene(main.textureWidth, main.textureHeight);
+        RenderTarget main = mc.getMainRenderTarget();
+        ensureScene(main.width, main.height);
 
-        int width = Math.min(main.textureWidth, scene.textureWidth);
-        int height = Math.min(main.textureHeight, scene.textureHeight);
+        int width = Math.min(main.width, scene.width);
+        int height = Math.min(main.height, scene.height);
         if (width <= 0 || height <= 0) return;
 
         RenderSystem.getDevice().createCommandEncoder().copyTextureToTexture(
-            main.getColorAttachment(), scene.getColorAttachment(), 0, 0, 0, 0, 0, width, height
+            main.getColorTexture(), scene.getColorTexture(), 0, 0, 0, 0, 0, width, height
         );
 
         SpeedBlurUniforms.flipFrame();
@@ -190,16 +190,16 @@ public final class SpeedBlurPass {
             .attachments(main)
             .pipeline(HbRenderPipelines.SPEED_BLUR)
             .fullscreen()
-            .uniform("PostData", SpeedBlurUniforms.post(main.textureWidth, main.textureHeight))
+            .uniform("PostData", SpeedBlurUniforms.post(main.width, main.height))
             .uniform("BlurData", SpeedBlurUniforms.blur(data))
-            .sampler("u_Scene", scene.getColorAttachmentView(), RenderSystem.getSamplerCache().get(FilterMode.LINEAR))
+            .sampler("u_Scene", scene.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR))
             .end();
     }
 
     private static void ensureScene(int width, int height) {
         if (scene == null) {
-            scene = new SimpleFramebuffer("HunterBuddy Speed Blur Scene", width, height, false);
-        } else if (scene.textureWidth != width || scene.textureHeight != height) {
+            scene = new TextureTarget("HunterBuddy Speed Blur Scene", width, height, false);
+        } else if (scene.width != width || scene.height != height) {
             scene.resize(width, height);
         }
     }

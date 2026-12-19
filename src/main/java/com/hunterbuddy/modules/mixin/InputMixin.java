@@ -1,19 +1,19 @@
 package com.hunterbuddy.modules.mixin;
 
 import com.hunterbuddy.modules.regear.accessor.InputAccessor;
-import net.minecraft.client.input.Input;
-import net.minecraft.util.math.Vec2f;
+import net.minecraft.client.player.ClientInput;
+import net.minecraft.world.phys.Vec2;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 
-@Mixin(Input.class)
+@Mixin(ClientInput.class)
 public abstract class InputMixin implements InputAccessor {
     @Unique
     private static final float NORMALIZE_THRESHOLD = 1.0E-4F;
 
     @Shadow
-    protected Vec2f movementVector;
+    protected Vec2 moveVector;
 
     @Unique
     private float hunterBuddy$forwardOverride = Float.NaN;
@@ -23,13 +23,13 @@ public abstract class InputMixin implements InputAccessor {
     @Override
     public float getMovementForward() {
         if (!Float.isNaN(hunterBuddy$forwardOverride)) return hunterBuddy$forwardOverride;
-        return movementVector == null ? 0.0F : movementVector.y;
+        return moveVector == null ? 0.0F : moveVector.y;
     }
 
     @Override
     public float getMovementSideways() {
         if (!Float.isNaN(hunterBuddy$sidewaysOverride)) return hunterBuddy$sidewaysOverride;
-        return movementVector == null ? 0.0F : movementVector.x;
+        return moveVector == null ? 0.0F : moveVector.x;
     }
 
     @Override
@@ -46,9 +46,9 @@ public abstract class InputMixin implements InputAccessor {
 
     @Unique
     private void hunterBuddy$apply() {
-        if (movementVector == null) return;
-        float sideways = Float.isNaN(hunterBuddy$sidewaysOverride) ? movementVector.x : hunterBuddy$sidewaysOverride;
-        float forward = Float.isNaN(hunterBuddy$forwardOverride) ? movementVector.y : hunterBuddy$forwardOverride;
+        if (moveVector == null) return;
+        float sideways = Float.isNaN(hunterBuddy$sidewaysOverride) ? moveVector.x : hunterBuddy$sidewaysOverride;
+        float forward = Float.isNaN(hunterBuddy$forwardOverride) ? moveVector.y : hunterBuddy$forwardOverride;
         if (hunterBuddy$bothOverridden()) {
             float length = (float) Math.sqrt(sideways * sideways + forward * forward);
             if (length > NORMALIZE_THRESHOLD) {
@@ -56,7 +56,7 @@ public abstract class InputMixin implements InputAccessor {
                 forward /= length;
             }
         }
-        movementVector = new Vec2f(sideways, forward);
+        moveVector = new Vec2(sideways, forward);
         hunterBuddy$forwardOverride = Float.NaN;
         hunterBuddy$sidewaysOverride = Float.NaN;
     }

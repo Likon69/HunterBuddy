@@ -5,7 +5,7 @@ import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import com.hunterbuddy.behavior.mc.runtime.Conditions;
 import java.util.Optional;
 import java.util.function.Predicate;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class HunterChooseTakeoff {
     private static final float SECTOR_DEGREES = 11.25f;

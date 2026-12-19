@@ -165,14 +165,14 @@ public class PerformanceHud extends HudElement {
     @Override
     public void tick(HudRenderer renderer) {
         long now = System.currentTimeMillis();
-        live = MeteorClient.mc.player != null && MeteorClient.mc.getNetworkHandler() != null;
+        live = MeteorClient.mc.player != null && MeteorClient.mc.getConnection() != null;
         if (live && !wasLive) {
             fpsHead = 0;
             fpsFilled = 0;
             lastFpsSampleAt = 0L;
         }
         wasLive = live;
-        fps = MeteorClient.mc.getCurrentFps();
+        fps = MeteorClient.mc.getFps();
         sampleFps(fps, now);
         ping = live ? PingSampler.get().current() : -1;
         tps = live ? Math.min(TPS_MAX, TpsSampler.get().current()) : -1.0f;

@@ -28,16 +28,16 @@ import meteordevelopment.meteorclient.utils.render.NametagUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.Block;
-import net.minecraft.block.Blocks;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
-import net.minecraft.world.chunk.ChunkSection;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import xaero.common.minimap.waypoints.Waypoint;
 import xaero.hud.minimap.BuiltInHudModules;
 import xaero.hud.minimap.module.MinimapSession;
@@ -648,7 +648,7 @@ public class ChunkRadar extends Module {
 
     private static final int ARRIVAL_LIMIT = 8192;
 
-    private static final String OVERWORLD = World.OVERWORLD.getValue().toString();
+    private static final String OVERWORLD = Level.OVERWORLD.identifier().toString();
 
     public enum Kind {
         HIT,
@@ -746,7 +746,7 @@ public class ChunkRadar extends Module {
         }
 
         double heading() {
-            return MathHelper.wrapDegrees((float) (Math.toDegrees(Math.atan2(dirZ, dirX)) - 90.0));
+            return Mth.wrapDegrees((float) (Math.toDegrees(Math.atan2(dirZ, dirX)) - 90.0));
         }
     }
 
@@ -940,19 +940,19 @@ public class ChunkRadar extends Module {
      * is already on the screen.
      */
     private boolean live() {
-        return mc.world != null && mc.world.getRegistryKey().equals(World.OVERWORLD);
+        return mc.level != null && mc.level.dimension().equals(Level.OVERWORLD);
     }
 
     /** The dimension the store and the waypoints are keyed by: the one you are in. */
     private String dim() {
-        return mc.world == null ? OVERWORLD : mc.world.getRegistryKey().getValue().toString();
+        return mc.level == null ? OVERWORLD : mc.level.dimension().identifier().toString();
     }
 
     @net.lenni0451.lambdaevents.EventHandler(priority = -1)
     public void onChunkData(ChunkDataEvent event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
         if (!live()) return;
-        if (!event.chunk().getWorld().getRegistryKey().equals(mc.world.getRegistryKey())) return;
+        if (!event.chunk().getLevel().dimension().equals(mc.level.dimension())) return;
         if (arrivals.size() >= ARRIVAL_LIMIT) return;
 
         arrivals.addLast(event.chunk().getPos());
@@ -960,10 +960,10 @@ public class ChunkRadar extends Module {
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        if (mc.player == null || mc.world == null) return;
+        if (mc.player == null || mc.level == null) return;
 
         // Watched before the overworld gate, so a portal is seen going both ways.
-        String dimension = mc.world.getRegistryKey().getValue().toString();
+        String dimension = mc.level.dimension().identifier().toString();
         if (!dimension.equals(lastDimension)) {
             boolean returning = lastDimension != null && OVERWORLD.equals(dimension);
             lastDimension = dimension;
@@ -1002,10 +1002,10 @@ public class ChunkRadar extends Module {
             ChunkPos pos = arrivals.pollFirst();
             if (pos == null) break;
 
-            long key = ChunkPos.toLong(pos.x, pos.z);
+            long key = ChunkPos.asLong(pos.x, pos.z);
             if (seen.containsKey(key)) continue;
 
-            WorldChunk chunk = mc.world.getChunkManager().getWorldChunk(pos.x, pos.z);
+            LevelChunk chunk = mc.level.getChunkSource().getChunkNow(pos.x, pos.z);
             if (chunk == null) continue;
 
             int[] counts = scan(chunk);
@@ -1069,7 +1069,7 @@ public class ChunkRadar extends Module {
             rows.add(new Row(pos, kind, counts));
 
             if (mc.player != null) {
-                Vec3d at = mc.player.getEntityPos();
+                Vec3 at = mc.player.position();
                 recent.addLast(new double[]{at.x / 16.0, at.z / 16.0, kind == Kind.HIT ? 1.0 : 0.0});
                 while (recent.size() > 4096) recent.removeFirst();
             }
@@ -1119,35 +1119,35 @@ public class ChunkRadar extends Module {
      * way an old chunk does, for no reason at all, and one stray verdict in a
      * thousand is exactly the shape of a false trail.
      */
-    private boolean readable(WorldChunk chunk) {
-        ChunkSection[] sections = chunk.getSectionArray();
-        int index = (0 - chunk.getBottomY()) >> 4;
+    private boolean readable(LevelChunk chunk) {
+        LevelChunkSection[] sections = chunk.getSections();
+        int index = (0 - chunk.getMinY()) >> 4;
 
         if (index < 0 || index >= sections.length) return false;
 
-        ChunkSection section = sections[index];
-        return section != null && !section.isEmpty();
+        LevelChunkSection section = sections[index];
+        return section != null && !section.hasOnlyAir();
     }
 
     /** Marker counts above y=0, one slot per family. */
-    private int[] scan(WorldChunk chunk) {
-        ChunkSection[] sections = chunk.getSectionArray();
-        int bottomY = chunk.getBottomY();
+    private int[] scan(LevelChunk chunk) {
+        LevelChunkSection[] sections = chunk.getSections();
+        int bottomY = chunk.getMinY();
         int[] counts = new int[MARKER_COUNT];
 
         for (int i = 0; i < sections.length; i++) {
-            ChunkSection section = sections[i];
-            if (section == null || section.isEmpty()) continue;
+            LevelChunkSection section = sections[i];
+            if (section == null || section.hasOnlyAir()) continue;
             if (bottomY + (i << 4) < 0) continue;
 
-            section.getBlockStateContainer().count((state, count) -> {
+            section.getStates().count((state, count) -> {
                 Integer marker = MARKERS.get(state.getBlock());
                 if (marker != null) counts[marker] += count;
             });
 
             // The one band worth a positional pass, and only when the palette says
             // there is deepslate in the section at all.
-            if (bottomY + (i << 4) == 0 && section.hasAny(state -> DEEPSLATE.contains(state.getBlock()))) {
+            if (bottomY + (i << 4) == 0 && section.maybeHas(state -> DEEPSLATE.contains(state.getBlock()))) {
                 for (int y = 5; y < 16 && counts[DEEPSLATE_HIGH] == 0; y++) {
                     for (int x = 0; x < 16 && counts[DEEPSLATE_HIGH] == 0; x++) {
                         for (int z = 0; z < 16; z++) {
@@ -1195,7 +1195,7 @@ public class ChunkRadar extends Module {
         // cannot have it at all, so a chunk that does is modern however clean the
         // rest of it looks.
         if (counts[DEEPSLATE_HIGH] > 0) {
-            return ModuleManager.getModule(PaletteNewChunks.class).isNewChunk(pos.x, pos.z, World.OVERWORLD)
+            return ModuleManager.getModule(PaletteNewChunks.class).isNewChunk(pos.x, pos.z, Level.OVERWORLD)
                 ? Kind.NONE
                 : Kind.STORED;
         }
@@ -1217,7 +1217,7 @@ public class ChunkRadar extends Module {
 
         if (copperEdge || oneOther) return Kind.NEAR;
 
-        return ModuleManager.getModule(PaletteNewChunks.class).isNewChunk(pos.x, pos.z, World.OVERWORLD)
+        return ModuleManager.getModule(PaletteNewChunks.class).isNewChunk(pos.x, pos.z, Level.OVERWORLD)
             ? Kind.NONE
             : Kind.STORED;
     }
@@ -1236,7 +1236,7 @@ public class ChunkRadar extends Module {
         PaletteNewChunks module = ModuleManager.getModule(PaletteNewChunks.class);
         if (module == null) return false;
 
-        return module.isInverseNewChunk(pos.x, pos.z, World.OVERWORLD);
+        return module.isInverseNewChunk(pos.x, pos.z, Level.OVERWORLD);
     }
 
     // Line
@@ -1283,7 +1283,7 @@ public class ChunkRadar extends Module {
             double off = lateral(pos.x, pos.z);
             if (Math.abs(off) > forkDistance.get()) continue;
 
-            inliers.add(ChunkPos.toLong(pos.x, pos.z));
+            inliers.add(ChunkPos.asLong(pos.x, pos.z));
             double at = along(pos.x, pos.z);
             min = Math.min(min, at);
             max = Math.max(max, at);
@@ -1321,7 +1321,7 @@ public class ChunkRadar extends Module {
             // The aligned part of the pool becomes the line. What did not fit
             // stays behind as a candidate for the next one.
             pool.removeIf(pos -> {
-                if (!inliers.contains(ChunkPos.toLong(pos.x, pos.z))) return false;
+                if (!inliers.contains(ChunkPos.asLong(pos.x, pos.z))) return false;
                 line.add(pos);
                 return true;
             });
@@ -1339,7 +1339,7 @@ public class ChunkRadar extends Module {
             // Announcing it would be announcing a turn that never happened.
             if (Double.isNaN(announcedHeading)) {
                 announcedHeading = heading;
-            } else if (Math.abs(MathHelper.wrapDegrees((float) (heading - announcedHeading))) >= headingChange.get()) {
+            } else if (Math.abs(Mth.wrapDegrees((float) (heading - announcedHeading))) >= headingChange.get()) {
                 announcedHeading = heading;
                 alert("Trail turning", String.format(Locale.ROOT, "Heading now %.1f degrees.", heading));
             }
@@ -1366,7 +1366,7 @@ public class ChunkRadar extends Module {
         }
 
         double heading() {
-            return MathHelper.wrapDegrees((float) (Math.toDegrees(Math.atan2(dirZ, dirX)) - 90.0));
+            return Mth.wrapDegrees((float) (Math.toDegrees(Math.atan2(dirZ, dirX)) - 90.0));
         }
     }
 
@@ -1441,7 +1441,7 @@ public class ChunkRadar extends Module {
 
     /** Angle between two lines, which have no direction: never more than a right angle. */
     private static double between(double a, double b) {
-        double delta = Math.abs(MathHelper.wrapDegrees((float) (a - b)));
+        double delta = Math.abs(Mth.wrapDegrees((float) (a - b)));
         return delta > 90.0 ? 180.0 - delta : delta;
     }
 
@@ -1559,12 +1559,12 @@ public class ChunkRadar extends Module {
     private double[] forward() {
         if (mc.player == null) return new double[]{1.0, 0.0};
 
-        Vec3d velocity = mc.player.getVelocity();
-        if (velocity.horizontalLengthSquared() > 1.0E-4) {
+        Vec3 velocity = mc.player.getDeltaMovement();
+        if (velocity.horizontalDistanceSqr() > 1.0E-4) {
             return new double[]{velocity.x, velocity.z};
         }
 
-        double yaw = Math.toRadians(mc.player.getYaw());
+        double yaw = Math.toRadians(mc.player.getYRot());
         return new double[]{-Math.sin(yaw), Math.cos(yaw)};
     }
 
@@ -1592,7 +1592,7 @@ public class ChunkRadar extends Module {
     private double[] playerIndex(double toOverworld) {
         if (mc.player == null) return new double[]{0.0, 0.0};
 
-        Vec3d at = mc.player.getEntityPos();
+        Vec3 at = mc.player.position();
         return new double[]{at.x * toOverworld / 16.0 - 0.5, at.z * toOverworld / 16.0 - 0.5};
     }
 
@@ -1627,7 +1627,7 @@ public class ChunkRadar extends Module {
     }
 
     private double heading() {
-        return MathHelper.wrapDegrees((float) (Math.toDegrees(Math.atan2(dirZ, dirX)) - 90.0));
+        return Mth.wrapDegrees((float) (Math.toDegrees(Math.atan2(dirZ, dirX)) - 90.0));
     }
 
     public boolean isAligned() {
@@ -1676,7 +1676,7 @@ public class ChunkRadar extends Module {
         while (hitMarks.size() > 256) hitMarks.remove(0);
 
         alert("Old chunk", describe(pos));
-        putWaypoint(dim(), "Old " + tag(ChunkPos.toLong(pos.x, pos.z)), "O", 5,
+        putWaypoint(dim(), "Old " + tag(ChunkPos.asLong(pos.x, pos.z)), "O", 5,
             (pos.x << 4) + 8, (pos.z << 4) + 8, temporaryWaypoints.get());
     }
 
@@ -1696,7 +1696,7 @@ public class ChunkRadar extends Module {
             double at = along(pos.x, pos.z);
             if (at < spanEnd - spread || at > spanEnd) return false;
 
-            dropWaypoint(dim(), "Old " + tag(ChunkPos.toLong(pos.x, pos.z)));
+            dropWaypoint(dim(), "Old " + tag(ChunkPos.asLong(pos.x, pos.z)));
             SupportMods.xaeroMinimap.requestWaypointsRefresh();
             return true;
         });
@@ -1796,7 +1796,7 @@ public class ChunkRadar extends Module {
             if (dx * dx + dz * dz < ZONE_SPACING * ZONE_SPACING) return;
         }
 
-        long zone = ChunkPos.toLong(Math.floorDiv(centre.x, 5), Math.floorDiv(centre.z, 5));
+        long zone = ChunkPos.asLong(Math.floorDiv(centre.x, 5), Math.floorDiv(centre.z, 5));
         if (!announcedZones.add(zone)) return;
 
         zoneMarks.add(centre);
@@ -1822,7 +1822,7 @@ public class ChunkRadar extends Module {
     private void checkLost() {
         if (!acquired || !fitted || mc.player == null) return;
 
-        Vec3d at = mc.player.getEntityPos();
+        Vec3 at = mc.player.position();
 
         // Inside an old region the clock does not run: the hits are still arriving,
         // they are simply not being fitted, and losing a trail because the ground
@@ -1957,7 +1957,7 @@ public class ChunkRadar extends Module {
     }
 
     private void handleReleaseKey() {
-        if (mc.currentScreen != null || !releaseKey.get().isPressed()) {
+        if (mc.screen != null || !releaseKey.get().isPressed()) {
             releasePressed = false;
             return;
         }
@@ -1969,7 +1969,7 @@ public class ChunkRadar extends Module {
     }
 
     private void handleClearMarksKey() {
-        if (mc.currentScreen != null || !clearMarksKey.get().isPressed()) {
+        if (mc.screen != null || !clearMarksKey.get().isPressed()) {
             clearMarksPressed = false;
             return;
         }
@@ -2082,10 +2082,10 @@ public class ChunkRadar extends Module {
         // setting would show exactly what it showed before. The chunks the client
         // still holds go back in the queue instead. The lists guard against
         // duplicates on their own, and the map they were checked against is empty.
-        if (mc.world == null || mc.player == null) return 0;
+        if (mc.level == null || mc.player == null) return 0;
 
-        int radius = mc.options.getClampedViewDistance();
-        ChunkPos me = mc.player.getChunkPos();
+        int radius = mc.options.getEffectiveRenderDistance();
+        ChunkPos me = mc.player.chunkPosition();
         int requeued = 0;
 
         for (int dx = -radius; dx <= radius; dx++) {
@@ -2093,7 +2093,7 @@ public class ChunkRadar extends Module {
                 int cx = me.x + dx;
                 int cz = me.z + dz;
 
-                if (!mc.world.getChunkManager().isChunkLoaded(cx, cz)) continue;
+                if (!mc.level.getChunkSource().hasChunk(cx, cz)) continue;
 
                 arrivals.addLast(new ChunkPos(cx, cz));
                 requeued++;
@@ -2197,7 +2197,7 @@ public class ChunkRadar extends Module {
     }
 
     private void handleAlignKey() {
-        if (mc.currentScreen != null || !alignKey.get().isPressed()) {
+        if (mc.screen != null || !alignKey.get().isPressed()) {
             alignPressed = false;
             return;
         }
@@ -2216,9 +2216,9 @@ public class ChunkRadar extends Module {
             return;
         }
 
-        double yaw = mc.player.getYaw();
-        boolean reversed = Math.abs(MathHelper.wrapDegrees((float) (target - yaw))) > 90.0;
-        alignTarget = MathHelper.wrapDegrees((float) (target + (reversed ? 180.0 : 0.0)));
+        double yaw = mc.player.getYRot();
+        boolean reversed = Math.abs(Mth.wrapDegrees((float) (target - yaw))) > 90.0;
+        alignTarget = Mth.wrapDegrees((float) (target + (reversed ? 180.0 : 0.0)));
         info("Lining up on %.1f degrees.", alignTarget);
     }
 
@@ -2234,24 +2234,24 @@ public class ChunkRadar extends Module {
     private void stepAlign() {
         if (Float.isNaN(alignTarget) || mc.player == null) return;
 
-        float current = mc.player.getYaw();
-        float delta = MathHelper.wrapDegrees(alignTarget - current);
+        float current = mc.player.getYRot();
+        float delta = Mth.wrapDegrees(alignTarget - current);
 
         if (Math.abs(delta) <= 0.5F) {
-            mc.player.lastYaw = current;
-            mc.player.setYaw(alignTarget);
+            mc.player.yRotO = current;
+            mc.player.setYRot(alignTarget);
             alignTarget = Float.NaN;
             return;
         }
 
-        mc.player.lastYaw = current;
-        mc.player.setYaw(current + MathHelper.clamp(delta, -ALIGN_STEP_DEGREES, ALIGN_STEP_DEGREES));
+        mc.player.yRotO = current;
+        mc.player.setYRot(current + Mth.clamp(delta, -ALIGN_STEP_DEGREES, ALIGN_STEP_DEGREES));
     }
 
     private void sampleCourse() {
         if (mc.player == null) return;
 
-        Vec3d at = mc.player.getEntityPos();
+        Vec3 at = mc.player.position();
         long now = System.currentTimeMillis();
         course.addLast(new Sample(now, at.x, at.z));
 
@@ -2269,7 +2269,7 @@ public class ChunkRadar extends Module {
 
         if (dx * dx + dz * dz < 400.0) return Double.NaN;
 
-        return MathHelper.wrapDegrees((float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0));
+        return Mth.wrapDegrees((float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0));
     }
 
     /**
@@ -2287,8 +2287,8 @@ public class ChunkRadar extends Module {
                 double dz = sample.z() - previous.z();
 
                 if (dx * dx + dz * dz >= 4.0) {
-                    double leg = MathHelper.wrapDegrees((float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0));
-                    if (Math.abs(MathHelper.wrapDegrees((float) (leg - heading))) > COURSE_STABLE_DEGREES) return false;
+                    double leg = Mth.wrapDegrees((float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0));
+                    if (Math.abs(Mth.wrapDegrees((float) (leg - heading))) > COURSE_STABLE_DEGREES) return false;
                 }
             }
 
@@ -2505,8 +2505,8 @@ public class ChunkRadar extends Module {
             if (dx * dx + dz * dz <= limitSq) continue;
 
             it.remove();
-            seen.remove(ChunkPos.toLong(pos.x, pos.z));
-            inliers.remove(ChunkPos.toLong(pos.x, pos.z));
+            seen.remove(ChunkPos.asLong(pos.x, pos.z));
+            inliers.remove(ChunkPos.asLong(pos.x, pos.z));
             removed = true;
         }
 
@@ -2569,7 +2569,7 @@ public class ChunkRadar extends Module {
         // asked for is already known to the one person the feed would tell.
         if (announce) {
             HuntFeed.get().publish(HuntFeed.Type.OLD_CHUNK, message,
-                hideCoordinates.get() || mc.player == null ? null : mc.player.getBlockPos());
+                hideCoordinates.get() || mc.player == null ? null : mc.player.blockPosition());
         }
     }
 
@@ -2690,7 +2690,7 @@ public class ChunkRadar extends Module {
         if (mc.player == null || !fitted) return false;
 
         double course = courseHeading();
-        if (Double.isNaN(course)) course = mc.player.getYaw();
+        if (Double.isNaN(course)) course = mc.player.getYRot();
 
         return between(course, heading()) > DRIFT_ANGLE_DEGREES;
     }
@@ -2704,7 +2704,7 @@ public class ChunkRadar extends Module {
      * is about where you now are. The next alignment starts from nothing.
      */
     private void checkTeleport() {
-        ChunkPos now = mc.player.getChunkPos();
+        ChunkPos now = mc.player.chunkPosition();
 
         if (lastPlayerChunk != null) {
             double dx = now.x - lastPlayerChunk.x;
@@ -2742,7 +2742,7 @@ public class ChunkRadar extends Module {
      */
     private boolean onHighwayOrSpawn() {
         if (mc.player != null && spawnRadius.get() > 0) {
-            Vec3d at = mc.player.getEntityPos();
+            Vec3 at = mc.player.position();
             if (Math.hypot(at.x, at.z) <= spawnRadius.get()) return true;
         }
 
@@ -2776,7 +2776,7 @@ public class ChunkRadar extends Module {
     private boolean inOldRegion() {
         if (regionDensity.get() <= 0 || mc.player == null || recent.size() < 8) return false;
 
-        Vec3d at = mc.player.getEntityPos();
+        Vec3 at = mc.player.position();
         double cx = at.x / 16.0;
         double cz = at.z / 16.0;
 
@@ -2810,7 +2810,7 @@ public class ChunkRadar extends Module {
     private void rebaseAfterPortal() {
         if (!acquired || !fitted || mc.player == null) return;
 
-        Vec3d at = mc.player.getEntityPos();
+        Vec3 at = mc.player.position();
         if (Math.abs(playerLateral()) > forkDistance.get() * DRIFT_MULTIPLIER) return;
 
         spanEnd = playerAlong();
@@ -2836,7 +2836,7 @@ public class ChunkRadar extends Module {
         // frozen geometry and keeps working after the live fit is gone — which is
         // the usual case, since the hits behind it are what got forgotten.
         if (awaitingReturn && mc.player != null) {
-            Vec3d back = mc.player.getEntityPos();
+            Vec3 back = mc.player.position();
             if (Math.abs(playerRelLateral()) < threshold) awaitingReturn = false;
         }
 
@@ -2845,7 +2845,7 @@ public class ChunkRadar extends Module {
             return;
         }
 
-        Vec3d where = mc.player.getEntityPos();
+        Vec3 where = mc.player.position();
         double off = Math.abs(playerLateral());
         // Sideways is not enough: a sweep ten chunks off the line while still
         // pointing along it is how you look for the next cluster, not how you give
@@ -2891,7 +2891,7 @@ public class ChunkRadar extends Module {
         info(message);
         writeEvent(out ? "Off the line" : "Back on the line", message);
         HuntFeed.get().publish(HuntFeed.Type.OLD_CHUNK, message,
-            hideCoordinates.get() ? null : mc.player.getBlockPos());
+            hideCoordinates.get() ? null : mc.player.blockPosition());
     }
 
     /**
@@ -2914,7 +2914,7 @@ public class ChunkRadar extends Module {
 
         // The feed is read by HUDs that can print a position. With coordinates
         // hidden the entry carries none, so there is nothing for them to print.
-        BlockPos where = mc.player == null || hideCoordinates.get() ? null : mc.player.getBlockPos();
+        BlockPos where = mc.player == null || hideCoordinates.get() ? null : mc.player.blockPosition();
         HuntFeed.get().publish(HuntFeed.Type.OLD_CHUNK, title + " · " + message, where);
 
         if (!toDiscord || !webhook.get() || webhookLink.get().trim().isEmpty()) return;
@@ -2973,7 +2973,7 @@ public class ChunkRadar extends Module {
         if (!hideCoordinates.get()) return (pos.x << 4) + ", " + (pos.z << 4);
         if (mc.player == null) return "somewhere";
 
-        Vec3d at = mc.player.getEntityPos();
+        Vec3 at = mc.player.position();
         double dx = (pos.x << 4) + 8 - at.x;
         double dz = (pos.z << 4) + 8 - at.z;
 
@@ -3171,7 +3171,7 @@ public class ChunkRadar extends Module {
         // saying a trail was found and not where is a notification you have to
         // come back to the game to act on.
         if (!hideCoordinates.get() && current != null && mc.player != null) {
-            BlockPos you = mc.player.getBlockPos();
+            BlockPos you = mc.player.blockPosition();
             message += String.format(Locale.ROOT, " First %d, %d. Latest %d, %d. You %d, %d.",
                 current.startX, current.startZ, current.endX, current.endZ, you.getX(), you.getZ());
         }
@@ -3196,7 +3196,7 @@ public class ChunkRadar extends Module {
         // entry is overwritten. A fresh entry has no way yet and agrees with
         // anything.
         boolean sameWay = current.endWaypoint == null
-            || Math.abs(MathHelper.wrapDegrees((float) (heading() - current.heading))) <= switchDegrees.get();
+            || Math.abs(Mth.wrapDegrees((float) (heading() - current.heading))) <= switchDegrees.get();
 
         current.hits = line.size();
         current.lastSeen = System.currentTimeMillis();
@@ -3273,7 +3273,7 @@ public class ChunkRadar extends Module {
             current.dirZ = dirZ;
         }
 
-        current.heading = MathHelper.wrapDegrees(
+        current.heading = Mth.wrapDegrees(
             (float) (Math.toDegrees(Math.atan2(current.dirZ, current.dirX)) - 90.0));
 
         // The name carries the heading, and the heading moves as the fit settles.
@@ -3649,7 +3649,7 @@ public class ChunkRadar extends Module {
     /** Where the chunk plates lie: under you, or pinned to a height. */
     private double plateHeight() {
         if (plateHeightMode.get() == PlateHeight.FIXED) return plateY.get();
-        return (mc.player == null ? 0.0 : mc.player.getEntityPos().y) + plateOffset.get();
+        return (mc.player == null ? 0.0 : mc.player.position().y) + plateOffset.get();
     }
 
     /**
@@ -3660,12 +3660,12 @@ public class ChunkRadar extends Module {
      * terrain.
      */
     private double lineHeight() {
-        return (mc.player == null ? 0.0 : mc.player.getEntityPos().y) + lineOffset.get();
+        return (mc.player == null ? 0.0 : mc.player.position().y) + lineOffset.get();
     }
 
     @EventHandler
     private void onRender(Render3DEvent event) {
-        if (!render.get() || mc.player == null || mc.world == null) return;
+        if (!render.get() || mc.player == null || mc.level == null) return;
 
         if (!live()) {
             drawNetherGuide(event);
@@ -3718,10 +3718,10 @@ public class ChunkRadar extends Module {
 
             SettingColor pale = lineColor.get();
             int fade = (int) (pale.a * 0.4 * (1.0 - (double) age / RELEASE_FADE_MS));
-            Vec3d at = mc.player.getEntityPos();
+            Vec3 at = mc.player.position();
             double here = playerAlongReleased();
-            Vec3d from = relPoint(here - tail.get(), lineHeight());
-            Vec3d to = relPoint(here + projection.get(), lineHeight());
+            Vec3 from = relPoint(here - tail.get(), lineHeight());
+            Vec3 to = relPoint(here + projection.get(), lineHeight());
 
             event.renderer.line(from.x, from.y, from.z, to.x, to.y, to.z,
                 new Color(pale.r, pale.g, pale.b, Math.max(0, fade / 3)),
@@ -3731,13 +3731,13 @@ public class ChunkRadar extends Module {
 
         if (!fitted) return;
 
-        Vec3d at = mc.player.getEntityPos();
+        Vec3 at = mc.player.position();
         double here = playerAlong();
         SettingColor color = lineColor.get();
         int alpha = aligned ? color.a : color.a / 3;
 
-        Vec3d from = point(here + tailEnd(), lineHeight());
-        Vec3d to = point(here + headEnd(), lineHeight());
+        Vec3 from = point(here + tailEnd(), lineHeight());
+        Vec3 to = point(here + headEnd(), lineHeight());
         event.renderer.line(from.x, from.y, from.z, to.x, to.y, to.z,
             new Color(color.r, color.g, color.b, Math.max(0, alpha / 3)),
             new Color(color.r, color.g, color.b, alpha));
@@ -3754,7 +3754,7 @@ public class ChunkRadar extends Module {
     private double facing() {
         if (mc.player == null) return 1.0;
 
-        double yaw = Math.toRadians(mc.player.getYaw());
+        double yaw = Math.toRadians(mc.player.getYRot());
         double dot = dirX * -Math.sin(yaw) + dirZ * Math.cos(yaw);
         return dot >= 0.0 ? 1.0 : -1.0;
     }
@@ -3785,9 +3785,9 @@ public class ChunkRadar extends Module {
             for (int[] chunk : trail.chunks) plate(event, new ChunkPos(chunk[0], chunk[1]), y, colour);
 
             double lineY = lineHeight();
-            Vec3d from = new Vec3d((trail.originX + trail.dirX * trail.spanMin) * 16.0 + 8.0, lineY,
+            Vec3 from = new Vec3((trail.originX + trail.dirX * trail.spanMin) * 16.0 + 8.0, lineY,
                 (trail.originZ + trail.dirZ * trail.spanMin) * 16.0 + 8.0);
-            Vec3d to = new Vec3d((trail.originX + trail.dirX * trail.spanMax) * 16.0 + 8.0, lineY,
+            Vec3 to = new Vec3((trail.originX + trail.dirX * trail.spanMax) * 16.0 + 8.0, lineY,
                 (trail.originZ + trail.dirZ * trail.spanMax) * 16.0 + 8.0);
 
             event.renderer.line(from.x, from.y, from.z, to.x, to.y, to.z,
@@ -3843,8 +3843,8 @@ public class ChunkRadar extends Module {
         double y = lineHeight();
         double here = guideAlong();
 
-        Vec3d from = guidePoint(guide, here - tail.get(), y);
-        Vec3d to = guidePoint(guide, here + projection.get(), y);
+        Vec3 from = guidePoint(guide, here - tail.get(), y);
+        Vec3 to = guidePoint(guide, here + projection.get(), y);
 
         event.renderer.line(from.x, from.y, from.z, to.x, to.y, to.z,
             new Color(colour.r, colour.g, colour.b, Math.max(0, colour.a / 3)), colour);
@@ -4000,16 +4000,16 @@ public class ChunkRadar extends Module {
         };
     }
 
-    private static Vec3d guidePoint(double[] guide, double alongChunks, double y) {
+    private static Vec3 guidePoint(double[] guide, double alongChunks, double y) {
         double[] block = netherBlockAt(guide, alongChunks);
-        return new Vec3d(block[0], y, block[1]);
+        return new Vec3(block[0], y, block[1]);
     }
 
     /** Heading of the guide, or NaN when there is nothing to follow down here. */
     public double guideHeading() {
         double[] guide = guideGeometry();
         if (guide == null) return Double.NaN;
-        return MathHelper.wrapDegrees((float) (Math.toDegrees(Math.atan2(guide[3], guide[2])) - 90.0));
+        return Mth.wrapDegrees((float) (Math.toDegrees(Math.atan2(guide[3], guide[2])) - 90.0));
     }
 
     private void plate(Render3DEvent event, ChunkPos pos, double y, SettingColor color) {
@@ -4020,7 +4020,7 @@ public class ChunkRadar extends Module {
         Color side = new Color(color.r, color.g, color.b, (int) Math.max(0, color.a / 4 * opacity));
         Color outline = new Color(color.r, color.g, color.b, (int) Math.max(0, color.a * opacity));
 
-        event.renderer.box(new Box(x, y, z, x + 16.0, y, z + 16.0), side, outline, ShapeMode.Both, 0);
+        event.renderer.box(new AABB(x, y, z, x + 16.0, y, z + 16.0), side, outline, ShapeMode.Both, 0);
     }
 
     private double relLateral(double chunkX, double chunkZ) {
@@ -4028,7 +4028,7 @@ public class ChunkRadar extends Module {
     }
 
     private double relHeading() {
-        return MathHelper.wrapDegrees((float) (Math.toDegrees(Math.atan2(relDirZ, relDirX)) - 90.0));
+        return Mth.wrapDegrees((float) (Math.toDegrees(Math.atan2(relDirZ, relDirX)) - 90.0));
     }
 
     /**
@@ -4047,47 +4047,47 @@ public class ChunkRadar extends Module {
     private boolean sameAsReleased() {
         if (Math.abs(relLateral(originX, originZ)) > forkDistance.get() * DRIFT_MULTIPLIER) return false;
 
-        double delta = Math.abs(MathHelper.wrapDegrees((float) (heading() - relHeading())));
+        double delta = Math.abs(Mth.wrapDegrees((float) (heading() - relHeading())));
         if (delta > 90.0) delta = 180.0 - delta;
 
         return delta <= SAME_LINE_DEGREES;
     }
 
     /** Same as {@link #point} but on the frozen geometry of a released line. */
-    private Vec3d relPoint(double alongChunks, double y) {
+    private Vec3 relPoint(double alongChunks, double y) {
         double cx = relOriginX + relDirX * alongChunks;
         double cz = relOriginZ + relDirZ * alongChunks;
-        return new Vec3d(cx * 16.0 + 8.0, y, cz * 16.0 + 8.0);
+        return new Vec3(cx * 16.0 + 8.0, y, cz * 16.0 + 8.0);
     }
 
-    private Vec3d point(double alongChunks, double y) {
+    private Vec3 point(double alongChunks, double y) {
         double cx = originX + dirX * alongChunks;
         double cz = originZ + dirZ * alongChunks;
-        return new Vec3d(cx * 16.0 + 8.0, y, cz * 16.0 + 8.0);
+        return new Vec3(cx * 16.0 + 8.0, y, cz * 16.0 + 8.0);
     }
 
     @EventHandler
     private void onRender2D(Render2DEvent event) {
-        if (!render.get() || !readout.get() || !hasLine() || mc.player == null || mc.world == null) return;
+        if (!render.get() || !readout.get() || !hasLine() || mc.player == null || mc.level == null) return;
         if (!live()) return;
 
-        Vec3d at = mc.player.getEntityPos();
+        Vec3 at = mc.player.position();
         double here = playerAlong();
         // A fixed distance ahead rather than the end of the projection: near
         // enough that the anchor holds still, and on the side you are facing.
-        Vec3d target = point(here + facing() * readoutDistance.get(), lineHeight());
+        Vec3 target = point(here + facing() * readoutDistance.get(), lineHeight());
 
         org.joml.Vector3d screen = new org.joml.Vector3d(target.x, target.y, target.z);
         if (!NametagUtils.to2D(screen, 1.0)) return;
 
         String text = String.format(Locale.ROOT, "%.1f deg  drift %+.1f  %s",
             heading(), drift(), aligned ? inliers.size() + " on line" : "unaligned");
-        int width = mc.textRenderer.getWidth(text);
+        int width = mc.font.width(text);
         SettingColor color = lineColor.get();
 
         NametagUtils.begin(screen, event.drawContext);
         event.drawContext.fill(-width / 2 - 2, -1, width / 2 + 2, 9, new Color(0, 0, 0, 150).getPacked());
-        event.drawContext.drawText(mc.textRenderer, text, -width / 2, 0,
+        event.drawContext.drawString(mc.font, text, -width / 2, 0,
             new Color(color.r, color.g, color.b, 255).getPacked(), true);
         NametagUtils.end(event.drawContext);
     }
@@ -4097,7 +4097,7 @@ public class ChunkRadar extends Module {
     /** Answers for the live line only: a released one is no longer being claimed. */
     public double drift() {
         if (!hasLine() || mc.player == null) return 0.0;
-        Vec3d at = mc.player.getEntityPos();
+        Vec3 at = mc.player.position();
         return playerLateral();
     }
 
@@ -4224,7 +4224,7 @@ public class ChunkRadar extends Module {
     private void writePosition() {
         if (mc.player == null) return;
 
-        ChunkPos pos = mc.player.getChunkPos();
+        ChunkPos pos = mc.player.chunkPosition();
 
         write(String.join(",",
             "pos",
@@ -4233,9 +4233,9 @@ public class ChunkRadar extends Module {
             Integer.toString(pos.z),
             "", "", "", "", "", "", "", "",
             aligned ? "1" : "0",
-            String.format(Locale.ROOT, "%.2f", MathHelper.wrapDegrees(mc.player.getYaw())),
+            String.format(Locale.ROOT, "%.2f", Mth.wrapDegrees(mc.player.getYRot())),
             fitted ? String.format(Locale.ROOT, "%.2f", drift()) : "",
-            String.format(Locale.ROOT, "%.1f", mc.player.getEntityPos().y)));
+            String.format(Locale.ROOT, "%.1f", mc.player.position().y)));
     }
 
     private void writeEvent(String title, String message) {
@@ -4247,7 +4247,7 @@ public class ChunkRadar extends Module {
      *              lines that are the only copy of something about to be deleted.
      */
     private void writeEvent(String title, String message, boolean force) {
-        ChunkPos pos = mc.player == null ? new ChunkPos(0, 0) : mc.player.getChunkPos();
+        ChunkPos pos = mc.player == null ? new ChunkPos(0, 0) : mc.player.chunkPosition();
 
         write(String.join(",",
             "event",

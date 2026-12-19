@@ -8,9 +8,9 @@ import java.io.IOException;
 import java.io.Writer;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.world.World;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 
 public final class AreaSaveFiles {
     public static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -23,7 +23,7 @@ public final class AreaSaveFiles {
 
     private final AreaLoader area;
     private final AreaDebug debug;
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
     private String rememberedSuffix;
 
     AreaSaveFiles(AreaLoader area, AreaDebug debug) {
@@ -31,9 +31,9 @@ public final class AreaSaveFiles {
         this.debug = debug;
     }
 
-    public static String suffixOf(RegistryKey<World> dimension) {
-        if (dimension == World.NETHER) return "_nether";
-        if (dimension == World.END) return "_end";
+    public static String suffixOf(ResourceKey<Level> dimension) {
+        if (dimension == Level.NETHER) return "_nether";
+        if (dimension == Level.END) return "_end";
         return "_overworld";
     }
 
@@ -44,8 +44,8 @@ public final class AreaSaveFiles {
     }
 
     String currentSuffix() {
-        if (mc.world != null) {
-            rememberedSuffix = suffixOf(mc.world.getRegistryKey());
+        if (mc.level != null) {
+            rememberedSuffix = suffixOf(mc.level.dimension());
         }
         return rememberedSuffix;
     }
@@ -67,8 +67,8 @@ public final class AreaSaveFiles {
         if (data == null) return;
         File file = file(fileName);
         if (file == null) return;
-        if (!goingToStart && mc.world != null && mc.player != null) {
-            data.currPos = mc.player.getBlockPos();
+        if (!goingToStart && mc.level != null && mc.player != null) {
+            data.currPos = mc.player.blockPosition();
         }
         try {
             writeJson(file, data);

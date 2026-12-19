@@ -1,7 +1,7 @@
 package com.hunterbuddy.hud.movement;
 
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.text.Text;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
 
 public final class ActionBarStatus {
     private static final long MS_PER_TICK = 50;
@@ -14,8 +14,8 @@ public final class ActionBarStatus {
         this.options = options;
     }
 
-    public void update(ClientPlayerEntity player) {
-        boolean sneaking = options.showSneaking.get() && player.isSneaking();
+    public void update(LocalPlayer player) {
+        boolean sneaking = options.showSneaking.get() && player.isShiftKeyDown();
         boolean sprinting = options.showSprinting.get() && player.isSprinting();
         if (sneaking || sprinting) {
             announce(player, message(sneaking, sprinting));
@@ -38,18 +38,18 @@ public final class ActionBarStatus {
         return text.append(options.suffix.get()).toString();
     }
 
-    private void announce(ClientPlayerEntity player, String message) {
+    private void announce(LocalPlayer player, String message) {
         if (message.isEmpty()) return;
-        player.sendMessage(Text.literal(message), true);
+        player.displayClientMessage(Component.literal(message), true);
         lastMessageAt = System.currentTimeMillis();
         wasActive = true;
     }
 
-    private void fadeOut(ClientPlayerEntity player) {
+    private void fadeOut(LocalPlayer player) {
         if (!wasActive) return;
         long lingerMs = options.fadeDelay.get() * MS_PER_TICK;
         if (System.currentTimeMillis() - lastMessageAt < lingerMs) return;
-        player.sendMessage(Text.literal(""), true);
+        player.displayClientMessage(Component.literal(""), true);
         wasActive = false;
     }
 }

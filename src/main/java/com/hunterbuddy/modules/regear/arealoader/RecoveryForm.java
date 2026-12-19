@@ -7,7 +7,7 @@ import meteordevelopment.meteorclient.gui.widgets.containers.WSection;
 import meteordevelopment.meteorclient.gui.widgets.input.WIntEdit;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WButton;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 final class RecoveryForm {
     private static final int CHUNK_SIZE = 16;
@@ -51,7 +51,7 @@ final class RecoveryForm {
     }
 
     private void useCurrentPosition() {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         resume.set(new RecoveryPoint(mc.player.getBlockX(), mc.player.getBlockZ()));
         ChatUtils.info("Resume position set to your current position");

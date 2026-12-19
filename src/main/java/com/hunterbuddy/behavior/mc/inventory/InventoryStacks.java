@@ -1,25 +1,25 @@
 package com.hunterbuddy.behavior.mc.inventory;
 
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.screen.slot.Slot;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
 final class InventoryStacks {
     private InventoryStacks() {
     }
 
     static int matchingCount(ItemStack stack, ItemStack expected) {
-        return !stack.isEmpty() && ItemStack.areItemsAndComponentsEqual(stack, expected) ? stack.getCount() : 0;
+        return !stack.isEmpty() && ItemStack.isSameItemSameComponents(stack, expected) ? stack.getCount() : 0;
     }
 
     static int capacity(Slot slot, ItemStack stack) {
-        ItemStack present = slot.getStack();
-        return present.isEmpty() ? slot.getMaxItemCount(stack)
-            : ItemStack.areItemsAndComponentsEqual(present, stack) ? Math.max(0, slot.getMaxItemCount(stack) - present.getCount()) : 0;
+        ItemStack present = slot.getItem();
+        return present.isEmpty() ? slot.getMaxStackSize(stack)
+            : ItemStack.isSameItemSameComponents(present, stack) ? Math.max(0, slot.getMaxStackSize(stack) - present.getCount()) : 0;
     }
 
     static String item(ItemStack stack) {
-        return Registries.ITEM.getId(stack.getItem()).toString();
+        return BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
     }
 
     static boolean matches(ItemStack stack, String id, int count) {

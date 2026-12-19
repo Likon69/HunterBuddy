@@ -4,7 +4,6 @@ import com.hunterbuddy.behavior.core.runtime.Action;
 import com.hunterbuddy.behavior.core.result.NodeResult;
 import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
-import net.minecraft.util.math.BlockPos;
 
 public final class HunterBeginTakeoffRetry extends Action {
     private final HunterNativeCourse course;

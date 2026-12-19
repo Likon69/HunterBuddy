@@ -7,7 +7,7 @@ import com.hunterbuddy.hud.glass.HudGlowPanel;
 import com.hunterbuddy.hud.text.HudText;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.item.ItemStack;
 
 public final class PlayerCardsPainter {
     private static final double NAME = 0.88;

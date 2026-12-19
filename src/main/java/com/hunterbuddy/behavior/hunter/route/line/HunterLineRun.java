@@ -36,7 +36,6 @@ import com.hunterbuddy.behavior.hunter.route.selection.HunterSelectionPlanner;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import net.minecraft.util.math.BlockPos;
 
 public final class HunterLineRun {
     private enum Finish {

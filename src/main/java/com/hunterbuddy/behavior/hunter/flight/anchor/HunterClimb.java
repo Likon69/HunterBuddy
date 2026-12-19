@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hunter.flight.anchor;
 
 import java.util.OptionalInt;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterClimb {
     public static final int BLOCKED_TICKS = 100;
@@ -27,7 +27,7 @@ public final class HunterClimb {
         double x = length < 1e-6 ? playerX : playerX + dx / length * lead;
         double z = length < 1e-6 ? playerZ : playerZ + dz / length * lead;
         int y = Math.min(ceiling, Math.max(target.getY(), safeY) + EXTRA_BLOCKS);
-        return BlockPos.ofFloored(x, y, z);
+        return BlockPos.containing(x, y, z);
     }
 
     public Event step(long tick, int feetY, boolean tooLow) {

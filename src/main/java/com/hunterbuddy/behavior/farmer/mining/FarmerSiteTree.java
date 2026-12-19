@@ -15,8 +15,7 @@ import com.hunterbuddy.behavior.nodes.recovery.Succeed;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
 import com.hunterbuddy.behavior.farmer.survey.VerifySite;
 import java.util.function.LongConsumer;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.trees.inventory.ContainerTree;
 import com.hunterbuddy.behavior.trees.flight.FlyToTree;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
@@ -80,7 +79,7 @@ public final class FarmerSiteTree {
             new Deferred("reach-site-zone", () -> {
                 double distance = Math.hypot(mission.world().feet().getX() - mission.selected().x(),
                     mission.world().feet().getZ() - mission.selected().z());
-                if (mission.world().client().player.isOnGround() && distance <= 64) return new Succeed();
+                if (mission.world().client().player.onGround() && distance <= 64) return new Succeed();
                 return FlyToTree.build(() -> mission.selected().seed(), () -> mission.step().deliveryChest(), false,
                     mission.world(), mission.baritone(), mission.outputs());
             }),

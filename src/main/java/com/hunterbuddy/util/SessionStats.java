@@ -10,19 +10,19 @@ import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.events.world.BlockUpdateEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.Blocks;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.network.packet.c2s.play.PlayerInteractBlockC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerInteractItemC2SPacket;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 /**
  * What this session has cost and turned up, counted once for everyone who wants to show it.
@@ -72,7 +72,7 @@ public final class SessionStats {
     private double lastZ = Double.NaN;
 
     /**
-     * Set when a {@link PlayerPositionLookS2CPacket} lands, cleared on the next tick's reading.
+     * Set when a {@link ClientboundPlayerPositionPacket} lands, cleared on the next tick's reading.
      *
      * <p>A Grim setback arrives as exactly this packet: the server snapping us back after our
      * own flight went further than it allows. That snap is small enough to sail under the
@@ -241,14 +241,14 @@ public final class SessionStats {
      */
     @EventHandler
     private void onPacketSend(PacketEvent.Send event) {
-        if (!(event.packet instanceof PlayerInteractItemC2SPacket packet)) return;
+        if (!(event.packet instanceof ServerboundUseItemPacket packet)) return;
         if (MeteorClient.mc.player == null) return;
 
-        ItemStack stack = MeteorClient.mc.player.getStackInHand(
-            packet.getHand() == Hand.OFF_HAND ? Hand.OFF_HAND : Hand.MAIN_HAND);
+        ItemStack stack = MeteorClient.mc.player.getItemInHand(
+            packet.getHand() == InteractionHand.OFF_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
 
-        if (stack.isOf(Items.FIREWORK_ROCKET)) rocketsUsed++;
-        else if (stack.isOf(Items.EXPERIENCE_BOTTLE)) xpBottlesUsed++;
+        if (stack.is(Items.FIREWORK_ROCKET)) rocketsUsed++;
+        else if (stack.is(Items.EXPERIENCE_BOTTLE)) xpBottlesUsed++;
     }
 
     /**
@@ -257,7 +257,7 @@ public final class SessionStats {
      */
     @EventHandler
     private void onPacketReceive(PacketEvent.Receive event) {
-        if (event.packet instanceof PlayerPositionLookS2CPacket) positionCorrected = true;
+        if (event.packet instanceof ClientboundPlayerPositionPacket) positionCorrected = true;
     }
 
     /**
@@ -270,14 +270,14 @@ public final class SessionStats {
      */
     @EventHandler
     private void onInteractBlock(PacketEvent.Send event) {
-        if (!(event.packet instanceof PlayerInteractBlockC2SPacket packet)) return;
+        if (!(event.packet instanceof ServerboundUseItemOnPacket packet)) return;
         if (MeteorClient.mc.player == null) return;
 
-        ItemStack stack = MeteorClient.mc.player.getStackInHand(
-            packet.getHand() == Hand.OFF_HAND ? Hand.OFF_HAND : Hand.MAIN_HAND);
+        ItemStack stack = MeteorClient.mc.player.getItemInHand(
+            packet.getHand() == InteractionHand.OFF_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
 
-        if (stack.isOf(Items.FLINT_AND_STEEL) || stack.isOf(Items.FIRE_CHARGE)) {
-            onPortalLit(packet.getBlockHitResult().getBlockPos());
+        if (stack.is(Items.FLINT_AND_STEEL) || stack.is(Items.FIRE_CHARGE)) {
+            onPortalLit(packet.getHitResult().getBlockPos());
         }
     }
 
@@ -289,7 +289,7 @@ public final class SessionStats {
      * {@code interactionManager.interactBlock} is picked up on its own and needs no call.
      */
     public void onPortalLit(BlockPos pos) {
-        ignitionPos = pos.toImmutable();
+        ignitionPos = pos.immutable();
         ignitionAge = 0;
     }
 
@@ -310,17 +310,17 @@ public final class SessionStats {
         // crossing has no ignition behind it either, so one rule now covers both that and every
         // portal lit by somebody else.
         if (ignitionAge > IGNITION_WINDOW_TICKS || ignitionPos == null) return;
-        if (!ignitionPos.isWithinDistance(event.pos, IGNITION_RADIUS)) return;
+        if (!ignitionPos.closerThan(event.pos, IGNITION_RADIUS)) return;
 
         for (BlockPos counted : countedPortals) {
-            if (counted.isWithinDistance(event.pos, PORTAL_CLUSTER_RADIUS)) return;
+            if (counted.closerThan(event.pos, PORTAL_CLUSTER_RADIUS)) return;
         }
 
         // Bounded rather than unbounded: the list is walked on every portal block update, and a
         // long session lighting its way across the Nether would otherwise grow it without end.
         if (countedPortals.size() >= MAX_TRACKED_PORTALS) countedPortals.remove(0);
 
-        countedPortals.add(event.pos.toImmutable());
+        countedPortals.add(event.pos.immutable());
         portalsBuilt++;
         HuntFeed.get().publish(HuntFeed.Type.PORTAL, "Portal lit", event.pos);
     }
@@ -333,19 +333,19 @@ public final class SessionStats {
      */
     @EventHandler
     private void onOpenScreen(OpenScreenEvent event) {
-        if (!(event.screen instanceof HandledScreen<?>)) return;
-        if (MeteorClient.mc.player == null || MeteorClient.mc.world == null) return;
+        if (!(event.screen instanceof AbstractContainerScreen<?>)) return;
+        if (MeteorClient.mc.player == null || MeteorClient.mc.level == null) return;
 
-        if (!(MeteorClient.mc.crosshairTarget instanceof BlockHitResult hit)
-            || MeteorClient.mc.crosshairTarget.getType() != HitResult.Type.BLOCK) {
+        if (!(MeteorClient.mc.hitResult instanceof BlockHitResult hit)
+            || MeteorClient.mc.hitResult.getType() != HitResult.Type.BLOCK) {
             // No block under the crosshair means this is your own inventory or a screen opened by
             // something else; there is nothing out in the world to attribute a find to.
             return;
         }
 
-        BlockPos pos = hit.getBlockPos().toImmutable();
+        BlockPos pos = hit.getBlockPos().immutable();
 
-        if (MeteorClient.mc.world.getBlockState(pos).getBlock() == Blocks.ENDER_CHEST) {
+        if (MeteorClient.mc.level.getBlockState(pos).getBlock() == Blocks.ENDER_CHEST) {
             enderChestsOpened++;
 
             // And nothing more. An ender chest is your own storage: the shulkers inside are the
@@ -369,9 +369,9 @@ public final class SessionStats {
 
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        if (MeteorClient.mc.player == null || MeteorClient.mc.world == null) return;
+        if (MeteorClient.mc.player == null || MeteorClient.mc.level == null) return;
 
-        String world = MeteorClient.mc.world.getRegistryKey().getValue().toString();
+        String world = MeteorClient.mc.level.dimension().identifier().toString();
         if (!world.equals(lastWorld)) {
             lastWorld = world;
             // The jump in coordinates is not distance travelled, and a strike left over from the
@@ -385,12 +385,12 @@ public final class SessionStats {
 
         // Every kind of gliding, whether a module is flying or you are. Firework boosts and the
         // gaps between them are all flight; what this excludes is walking, and standing still.
-        if (MeteorClient.mc.player.isGliding()) flightTicks++;
+        if (MeteorClient.mc.player.isFallFlying()) flightTicks++;
 
         // Leaving the ground upwards. A jump starts at about 0.42 and a fall is negative, so the
         // threshold separates the two without counting a walk off a ledge.
-        boolean onGround = MeteorClient.mc.player.isOnGround();
-        if (wasOnGround && !onGround && MeteorClient.mc.player.getVelocity().y > 0.3) jumps++;
+        boolean onGround = MeteorClient.mc.player.onGround();
+        if (wasOnGround && !onGround && MeteorClient.mc.player.getDeltaMovement().y > 0.3) jumps++;
         wasOnGround = onGround;
 
         double x = MeteorClient.mc.player.getX();
@@ -416,7 +416,7 @@ public final class SessionStats {
             if (containerDirty) scanOpenContainer();
 
             // The screen closing is the signal that nothing more is coming.
-            if (!(MeteorClient.mc.currentScreen instanceof HandledScreen<?>)) finishContainer();
+            if (!(MeteorClient.mc.screen instanceof AbstractContainerScreen<?>)) finishContainer();
         }
     }
 
@@ -430,18 +430,18 @@ public final class SessionStats {
     private void scanOpenContainer() {
         containerDirty = false;
 
-        if (!(MeteorClient.mc.currentScreen instanceof HandledScreen<?> screen)) return;
+        if (!(MeteorClient.mc.screen instanceof AbstractContainerScreen<?> screen)) return;
 
         int found = 0;
 
-        for (Slot slot : screen.getScreenHandler().slots) {
+        for (Slot slot : screen.getMenu().slots) {
             // The player's own inventory is stitched onto the bottom of every container screen;
             // counting those slots would tally the shulkers you are carrying as ones you found.
-            if (slot.inventory == MeteorClient.mc.player.getInventory()) continue;
+            if (slot.container == MeteorClient.mc.player.getInventory()) continue;
 
-            ItemStack stack = slot.getStack();
+            ItemStack stack = slot.getItem();
             if (stack.getItem() instanceof BlockItem item
-                && item.getBlock().getTranslationKey().contains("shulker_box")) {
+                && item.getBlock().getDescriptionId().contains("shulker_box")) {
                 found += stack.getCount();
             }
         }

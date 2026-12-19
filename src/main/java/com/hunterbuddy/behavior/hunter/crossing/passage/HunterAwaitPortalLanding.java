@@ -6,7 +6,7 @@ import com.hunterbuddy.behavior.core.result.Running;
 import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterAwaitPortalLanding extends Action {
     private final HunterCheckContext check;
@@ -18,7 +18,7 @@ public final class HunterAwaitPortalLanding extends Action {
         if (check.insideReusedPortal()) return Success.INSTANCE;
         if (!ctx.sensors().onGround() || ctx.sensors().gliding()) return new Running("waiting for native portal landing");
         BlockPos stand = check.reused().stand();
-        double distance = Math.sqrt(stand.getSquaredDistance(ctx.sensors().x() - 0.5, ctx.sensors().y(), ctx.sensors().z() - 0.5));
+        double distance = Math.sqrt(stand.distToLowCornerSqr(ctx.sensors().x() - 0.5, ctx.sensors().y(), ctx.sensors().z() - 0.5));
         check.route().runtime().log("PORTAL_LANDING check=" + check.id() + " distance=" + distance);
         return Success.INSTANCE;
     }

@@ -4,12 +4,12 @@ import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
 
 public final class HunterMapTooltip {
-    private record Pending(TextRenderer text, List<Text> lines, int x, int y, boolean bounded, int swatch) {}
+    private record Pending(Font text, List<Component> lines, int x, int y, boolean bounded, int swatch) {}
 
     private static final int OFFSET = 12;
     private static final int PADDING = 4;
@@ -27,26 +27,26 @@ public final class HunterMapTooltip {
 
     private HunterMapTooltip() {}
 
-    public static void show(TextRenderer text, Text label, int x, int y) { show(text, List.of(label), x, y); }
+    public static void show(Font text, Component label, int x, int y) { show(text, List.of(label), x, y); }
 
-    public static void show(TextRenderer text, List<Text> lines, int x, int y) { pending = new Pending(text, List.copyOf(lines), x, y, false, 0); }
+    public static void show(Font text, List<Component> lines, int x, int y) { pending = new Pending(text, List.copyOf(lines), x, y, false, 0); }
 
-    public static void showBounded(TextRenderer text, String label, int x, int y) { showBounded(text, label, x, y, 0); }
+    public static void showBounded(Font text, String label, int x, int y) { showBounded(text, label, x, y, 0); }
 
-    public static void showBounded(TextRenderer text, String label, int x, int y, int swatch) {
-        pending = new Pending(text, List.of(Text.literal(label)), x, y, true, swatch);
+    public static void showBounded(Font text, String label, int x, int y, int swatch) {
+        pending = new Pending(text, List.of(Component.literal(label)), x, y, true, swatch);
     }
 
-    public static void flush(DrawContext context) {
+    public static void flush(GuiGraphics context) {
         Pending shown = pending;
         pending = null;
         if (shown == null) return;
         if (shown.bounded()) { drawBounded(context, shown); return; }
         var metrics = HunterMapUiScale.Metrics.now();
-        TextRenderer font = shown.text();
+        Font font = shown.text();
         int line = HunterMapFont.height(font) + LINE_GAP;
         int widest = 0;
-        for (Text text : shown.lines()) widest = Math.max(widest, HunterMapFont.width(font, text));
+        for (Component text : shown.lines()) widest = Math.max(widest, HunterMapFont.width(font, text));
         int width = widest + PADDING * 2, height = shown.lines().size() * line - LINE_GAP + PADDING * 2;
         int x = Math.clamp(shown.x() + OFFSET, 0, Math.max(0, metrics.width() - width));
         int y = Math.clamp(shown.y() - OFFSET, 0, Math.max(0, metrics.height() - height));
@@ -55,10 +55,10 @@ public final class HunterMapTooltip {
         for (int index = 0; index < shown.lines().size(); index++) HunterMapFont.draw(context, font, shown.lines().get(index), x + PADDING, y + PADDING + index * line, TEXT);
     }
 
-    private static void drawBounded(DrawContext context, Pending shown) {
+    private static void drawBounded(GuiGraphics context, Pending shown) {
         String label = CoordinateCensor.apply(shown.lines().getFirst().getString());
         var metrics = HunterMapUiScale.Metrics.now();
-        TextRenderer font = shown.text();
+        Font font = shown.text();
         int swatch = shown.swatch() == 0 ? 0 : SWATCH_WIDTH;
         int roomWidth = Math.min(MAX_WIDTH, metrics.width() - MARGIN * 2) - 2;
         int roomHeight = Math.min(MAX_HEIGHT, metrics.height() - MARGIN * 2) - 2;
@@ -81,7 +81,7 @@ public final class HunterMapTooltip {
             x + PADDING + swatch, y + PADDING + index * line, TEXT);
     }
 
-    private static List<String> wrap(TextRenderer font, String label, int width, int limit) {
+    private static List<String> wrap(Font font, String label, int width, int limit) {
         List<String> lines = new ArrayList<>();
         boolean truncated = false;
         paragraphs: for (String paragraph : label.split("\\R", -1)) {

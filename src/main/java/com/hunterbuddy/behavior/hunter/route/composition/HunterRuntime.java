@@ -28,10 +28,10 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.function.Consumer;
 import meteordevelopment.meteorclient.MeteorClient;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
-    private final MinecraftClient client = MinecraftClient.getInstance();
+    private final Minecraft client = Minecraft.getInstance();
     private final HunterSettings settings;
     private final Consumer<String> traceSink;
     private final Consumer<String> log;
@@ -121,7 +121,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
             analysis.clearWindows();
             chunks.clearWaiting();
             signals.clearWaiting();
-            chunks.move(client.player.getChunkPos().x, client.player.getChunkPos().z);
+            chunks.move(client.player.chunkPosition().x, client.player.chunkPosition().z);
             chunks.bootstrap();
             signals.bind();
         }
@@ -140,15 +140,15 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
             mapShown = true;
         }
         if (available && regions.memory() != null) {
-            int x = client.player.getChunkPos().x;
-            int z = client.player.getChunkPos().z;
+            int x = client.player.chunkPosition().x;
+            int z = client.player.chunkPosition().z;
             regions.tick(x, z);
             chunks.move(x, z);
             chunks.poll();
             java.util.Set<Long> loaded = new java.util.HashSet<>();
-            int radius = client.options.getClampedViewDistance() + 2;
+            int radius = client.options.getEffectiveRenderDistance() + 2;
             for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
-                if (client.world.getChunkManager().isChunkLoaded(x + dx, z + dz)) loaded.add(HunterCell.key(x + dx, z + dz));
+                if (client.level.getChunkSource().hasChunk(x + dx, z + dz)) loaded.add(HunterCell.key(x + dx, z + dz));
             }
             regions.grid().publishLoaded(loaded);
             signals.poll();

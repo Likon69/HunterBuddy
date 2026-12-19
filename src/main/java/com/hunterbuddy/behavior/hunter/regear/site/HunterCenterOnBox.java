@@ -13,7 +13,7 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.hunter.flight.travel.HunterKeyWalk;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.resource.BaritoneIntent;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterCenterOnBox extends Action {
     public static final double DONE_DISTANCE = 0.2;
@@ -45,7 +45,7 @@ public final class HunterCenterOnBox extends Action {
         ticks = 0;
         goalTick = -1;
         BlockPos center = route.regear().box().center();
-        intent = center == null ? null : new BaritoneIntent(new GoalBlock(center.up()), false, false);
+        intent = center == null ? null : new BaritoneIntent(new GoalBlock(center.above()), false, false);
     }
 
     @Override
@@ -84,11 +84,11 @@ public final class HunterCenterOnBox extends Action {
     }
 
     private NodeResult settle(TickContext ctx, HunterRegearBox box, Sensors sensors, boolean atLevel) {
-        BlockPos beneath = route.world().feet().down();
+        BlockPos beneath = route.world().feet().below();
         if (!box.wallsStarted() && sensors.onGround() && !sensors.inWater() && !sensors.inLava() && beneath.getY() < box.center().getY()
             && route.navigation().areaTargets().platform(beneath) && HunterRegearBox.floorFilled(route.world(), beneath) && !HunterRegearBox.lavaNear(route.world(), beneath, 0, 3)) {
             route.runtime().log("REGEAR_BOX_REANCHORED from=" + box.center().toShortString() + " to=" + beneath.toShortString());
-            box.locate(beneath.toImmutable());
+            box.locate(beneath.immutable());
             route.regear().save(ctx, "box-reanchored");
             return centered(box);
         }

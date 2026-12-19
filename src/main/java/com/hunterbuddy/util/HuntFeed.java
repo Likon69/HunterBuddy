@@ -6,7 +6,7 @@ import java.util.List;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.events.game.GameJoinedEvent;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 /**
  * The running log of what the hunt has turned up, one entry per event.
@@ -77,9 +77,9 @@ public final class HuntFeed {
     public synchronized void publish(Type type, String label, BlockPos pos) {
         // Taken here rather than asked of the publishers: every one of them already knows where it
         // is, and none of them should have to remember to say so.
-        String dimension = MeteorClient.mc.world == null
+        String dimension = MeteorClient.mc.level == null
             ? null
-            : MeteorClient.mc.world.getRegistryKey().getValue().toString();
+            : MeteorClient.mc.level.dimension().identifier().toString();
 
         switch (type) {
             case PLAYER_ENTER -> com.hunterbuddy.pet.PetEvents.publish(com.hunterbuddy.pet.PetEvent.PLAYER_ARRIVE);
@@ -89,7 +89,7 @@ public final class HuntFeed {
             default -> { }
         }
         entries.addFirst(new Entry(type, System.currentTimeMillis(), label,
-            pos == null ? null : pos.toImmutable(), dimension));
+            pos == null ? null : pos.immutable(), dimension));
 
         while (entries.size() > MAX_ENTRIES) entries.removeLast();
     }

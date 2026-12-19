@@ -1,7 +1,7 @@
 package com.hunterbuddy.modules.mixin.render;
 
 import com.hunterbuddy.render.SpeedBlurPass;
-import net.minecraft.client.render.GameRenderer;
+import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -13,7 +13,7 @@ public abstract class GameRendererSpeedBlurMixin {
         method = "render",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/render/fog/FogRenderer;rotate()V"
+            target = "Lnet/minecraft/client/renderer/fog/FogRenderer;endFrame()V"
         )
     )
     private void hb$speedBlur(CallbackInfo ci) {

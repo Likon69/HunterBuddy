@@ -1,7 +1,7 @@
 package com.hunterbuddy.modules.stash;
 
 import com.hunterbuddy.modules.StashFinder.StashChunk;
-import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.level.ChunkPos;
 
 public final class EntityDetections {
     private final StashLedger ledger;

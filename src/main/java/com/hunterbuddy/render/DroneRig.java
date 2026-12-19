@@ -8,10 +8,10 @@ import java.util.List;
 import java.util.OptionalDouble;
 import java.util.Random;
 import java.util.Set;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 public final class DroneRig {
     private static final double DIRECTION_TAU = 0.45;
@@ -141,35 +141,35 @@ public final class DroneRig {
     private double orbitAngle;
     private double side = 1.0;
     private double previousSide = 1.0;
-    private Vec3d anchor = Vec3d.ZERO;
-    private Vec3d previousAnchor = Vec3d.ZERO;
+    private Vec3 anchor = Vec3.ZERO;
+    private Vec3 previousAnchor = Vec3.ZERO;
     private double surfaceY;
     private double previousSurfaceY;
     private double surfaceLost;
-    private Vec3d direction;
+    private Vec3 direction;
     private double stableSeconds;
     private double levelAngle;
-    private Vec3d level = new Vec3d(0.0, 0.0, 1.0);
-    private Vec3d lead;
-    private Vec3d offset;
-    private Vec3d rawPosition;
-    private Vec3d carry = Vec3d.ZERO;
-    private Vec3d bypass = Vec3d.ZERO;
+    private Vec3 level = new Vec3(0.0, 0.0, 1.0);
+    private Vec3 lead;
+    private Vec3 offset;
+    private Vec3 rawPosition;
+    private Vec3 carry = Vec3.ZERO;
+    private Vec3 bypass = Vec3.ZERO;
     private DroneStage stage = DroneStage.CRUISE;
     private DroneScene enteredScene = DroneScene.CRUISE;
     private boolean enteredDuel;
     private double sinceScene;
-    private Vec3d interestPoint;
+    private Vec3 interestPoint;
     private final DroneTrail trail = new DroneTrail();
     private final DroneClimb climb = new DroneClimb();
     private boolean enteredClimb;
     private boolean floored;
-    private Vec3d trailCam;
-    private Vec3d takeoffOffset = Vec3d.ZERO;
+    private Vec3 trailCam;
+    private Vec3 takeoffOffset = Vec3.ZERO;
     private double driftAlong;
     private double driftDirection = 1.0;
-    private Vec3d driftPosition;
-    private Vec3d driftLook;
+    private Vec3 driftPosition;
+    private Vec3 driftLook;
     private double interestWeight;
     private DroneShot lastTakeoff;
     private DroneShot beforeLastTakeoff;
@@ -178,9 +178,9 @@ public final class DroneRig {
     private double chaseSide = CHASE_SIDE;
     private boolean opening;
     private Set<DroneShot> allowed = EnumSet.allOf(DroneShot.class);
-    private Vec3d cameraPosition;
-    private Vec3d cameraVelocity = Vec3d.ZERO;
-    private Vec3d lastFocus;
+    private Vec3 cameraPosition;
+    private Vec3 cameraVelocity = Vec3.ZERO;
+    private Vec3 lastFocus;
     private double sinceUnclipped = RELEASED_CLIP_SECONDS;
     private double collapsedSeconds;
     private double sinceRescue = RESCUE_GAP_SECONDS;
@@ -188,7 +188,7 @@ public final class DroneRig {
     private double viewBlockedSeconds;
     private double footBlockedSeconds;
     private double chaseScale = 1.0;
-    private Vec3d lastRelative;
+    private Vec3 lastRelative;
     private double sweepSpeed = FOOT_SWEEP_SPEED;
 
     public void reset() {
@@ -212,7 +212,7 @@ public final class DroneRig {
         lead = null;
         offset = null;
         rawPosition = null;
-        carry = Vec3d.ZERO;
+        carry = Vec3.ZERO;
         enteredScene = DroneScene.CRUISE;
         enteredDuel = false;
         interestPoint = null;
@@ -224,10 +224,10 @@ public final class DroneRig {
         blend = 1.0;
         chaseSide = CHASE_SIDE;
         cameraPosition = null;
-        cameraVelocity = Vec3d.ZERO;
+        cameraVelocity = Vec3.ZERO;
     }
 
-    public Vec3d flightDirection() {
+    public Vec3 flightDirection() {
         return direction;
     }
 
@@ -246,16 +246,16 @@ public final class DroneRig {
             || (blend < 1.0 && previousShot != null && previousShot.has(DroneShotTrait.SCENE)));
     }
 
-    public DronePlacement update(World world, Entity entity, Vec3d focus, Vec3d motion, double dt,
+    public DronePlacement update(Level world, Entity entity, Vec3 focus, Vec3 motion, double dt,
                                  double distance, double shotSeconds, boolean gliding, Set<DroneShot> allowed,
                                  DroneStage stage, double minSceneSeconds) {
-        Vec3d wanted;
-        if (motion.lengthSquared() > MIN_MOTION_SQUARED) {
+        Vec3 wanted;
+        if (motion.lengthSqr() > MIN_MOTION_SQUARED) {
             wanted = motion.normalize();
         } else if (!gliding && direction != null) {
             wanted = direction;
         } else {
-            wanted = entity.getRotationVec(1.0f);
+            wanted = entity.getViewVector(1.0f);
         }
         this.allowed = allowed;
         this.stage = stage;
@@ -267,7 +267,7 @@ public final class DroneRig {
             startLevel(entity);
             stableSeconds = 0.0;
             surfaceLost = 0.0;
-            lead = direction.multiply(distance * LEAD_FACTOR);
+            lead = direction.scale(distance * LEAD_FACTOR);
             side = random.nextBoolean() ? 1.0 : -1.0;
             shot = draw(world, entity, focus, true);
             opening = true;
@@ -277,11 +277,11 @@ public final class DroneRig {
             sinceScene = minSceneSeconds;
             enter(world, entity, focus, speed, distance);
         } else {
-            Vec3d blended = direction.lerp(wanted, DroneEasing.follow(dt, DIRECTION_TAU));
-            direction = blended.lengthSquared() < 1.0e-6 ? wanted : blended.normalize();
+            Vec3 blended = direction.lerp(wanted, DroneEasing.follow(dt, DIRECTION_TAU));
+            direction = blended.lengthSqr() < 1.0e-6 ? wanted : blended.normalize();
             trackLevel(dt);
             stableSeconds = horizontal() > LEVEL_FLIGHT_MIN_HORIZONTAL ? stableSeconds + dt : 0.0;
-            lead = lead.lerp(gliding ? direction.multiply(distance * LEAD_FACTOR) : Vec3d.ZERO, DroneEasing.follow(dt, LEAD_TAU));
+            lead = lead.lerp(gliding ? direction.scale(distance * LEAD_FACTOR) : Vec3.ZERO, DroneEasing.follow(dt, LEAD_TAU));
         }
 
         double chaseSideTarget = !gliding && shot == DroneShot.CHASE_THREE_QUARTER ? CHASE_SIDE_ON_FOOT : CHASE_SIDE;
@@ -342,12 +342,12 @@ public final class DroneRig {
         }
 
         blend = Math.min(1.0, blend + dt / blendSeconds);
-        Vec3d moved = lastFocus == null ? Vec3d.ZERO : focus.subtract(lastFocus);
+        Vec3 moved = lastFocus == null ? Vec3.ZERO : focus.subtract(lastFocus);
         lastFocus = focus;
 
         if (blend < 1.0 && previousShot != null && previousShot.has(DroneShotTrait.ABSOLUTE)) {
             double drag = DroneEasing.smoothstep(Math.min(1.0, blend * PREVIOUS_ANCHOR_DRAG_RATE));
-            previousAnchor = previousAnchor.add(moved.multiply(drag));
+            previousAnchor = previousAnchor.add(moved.scale(drag));
         }
 
         if (blend < 1.0 && previousShot == DroneShot.ROOM_DRIFT && shot != DroneShot.ROOM_DRIFT) {
@@ -359,17 +359,17 @@ public final class DroneRig {
         }
 
         boolean blending = blend < 1.0 && previousShot != null;
-        Vec3d wantedOffset = relative(shot, focus, shotAge, side, anchor, surfaceY, distance);
-        Vec3d look = lookFor(shot, focus);
+        Vec3 wantedOffset = relative(shot, focus, shotAge, side, anchor, surfaceY, distance);
+        Vec3 look = lookFor(shot, focus);
         boolean keepsOffset = shot.has(DroneShotTrait.ABSOLUTE) || (blending && absoluteBlend);
 
         if (blending) {
-            Vec3d previousOffset = relative(previousShot, focus, previousAge, previousSide, previousAnchor, previousSurfaceY, distance);
-            Vec3d previousLook = lookFor(previousShot, focus);
+            Vec3 previousOffset = relative(previousShot, focus, previousAge, previousSide, previousAnchor, previousSurfaceY, distance);
+            Vec3 previousLook = lookFor(previousShot, focus);
 
             if (absoluteBlend) {
                 double eased = DroneEasing.smootherstep(blend);
-                wantedOffset = keepAway(previousOffset, wantedOffset, eased, distance).add(carry.multiply(1.0 - eased));
+                wantedOffset = keepAway(previousOffset, wantedOffset, eased, distance).add(carry.scale(1.0 - eased));
                 look = previousLook.lerp(look, eased);
             } else {
                 double eased = DroneEasing.smoothstep(blend);
@@ -384,7 +384,7 @@ public final class DroneRig {
             offset = offset.lerp(wantedOffset, DroneEasing.follow(dt, OFFSET_TAU));
         }
 
-        Vec3d position = focus.add(offset);
+        Vec3 position = focus.add(offset);
         rawPosition = position;
         boolean free = shot.has(DroneShotTrait.UNDERGROUND) && (!blending || previousShot.has(DroneShotTrait.UNDERGROUND));
         boolean unclipped = free || followsHim(shot) || (blending && followsHim(previousShot));
@@ -392,23 +392,23 @@ public final class DroneRig {
         sinceUnclipped = unclipped ? 0.0 : sinceUnclipped + dt;
         position = position.add(0.0, liftFor(world, entity, position, dt, free), 0.0);
 
-        Vec3d placed = limitSweep(focus, withinReach(focus, clip(world, entity, focus, position, dt, unclipped, gliding)), dt, gliding);
+        Vec3 placed = limitSweep(focus, withinReach(focus, clip(world, entity, focus, position, dt, unclipped, gliding)), dt, gliding);
         boolean collapsed = !unclipped && floored;
         collapsedSeconds = collapsed ? collapsedSeconds + dt : 0.0;
         boolean surface = stage.scene() == DroneScene.CRUISE || stage.scene() == DroneScene.TAKEOFF;
         boolean viewBlocked = surface && shot != DroneShot.CLIMB_SIDE && DroneTerrain.hitDistance(world, entity, placed, focus) >= 0.0;
         viewBlockedSeconds = viewBlocked ? viewBlockedSeconds + dt : 0.0;
         if (cameraPosition != null && dt > 0.0) {
-            Vec3d measured = placed.subtract(cameraPosition).multiply(1.0 / dt);
+            Vec3 measured = placed.subtract(cameraPosition).scale(1.0 / dt);
             cameraVelocity = cameraVelocity.lerp(measured, DroneEasing.follow(dt, VELOCITY_TAU));
         }
         cameraPosition = placed;
 
-        Vec3d filmed = focus.add(look).add(0.0, gliding ? 0.0 : CHEST_HEIGHT, 0.0);
+        Vec3 filmed = focus.add(look).add(0.0, gliding ? 0.0 : CHEST_HEIGHT, 0.0);
         return new DronePlacement(placed, lookTarget(focus, filmed));
     }
 
-    private void dodgeObstacle(World world, Entity entity, Vec3d focus, double speed, double distance) {
+    private void dodgeObstacle(Level world, Entity entity, Vec3 focus, double speed, double distance) {
         sinceRescue = 0.0;
         side = -side;
         if (hasRoom(world, entity, focus, shot, distance)) return;
@@ -418,7 +418,7 @@ public final class DroneRig {
         if (roomy != null) change(world, entity, focus, speed, distance, roomy);
     }
 
-    private void rescue(World world, Entity entity, Vec3d focus, double speed, double distance) {
+    private void rescue(Level world, Entity entity, Vec3 focus, double speed, double distance) {
         sinceRescue = 0.0;
         collapsedSeconds = 0.0;
         DroneShot next = roomyShot(world, entity, focus, distance);
@@ -431,7 +431,7 @@ public final class DroneRig {
         blendSeconds = Math.min(blendSeconds, RESCUE_BLEND_SECONDS);
     }
 
-    private DroneShot roomyShot(World world, Entity entity, Vec3d focus, double distance) {
+    private DroneShot roomyShot(Level world, Entity entity, Vec3 focus, double distance) {
         List<DroneShot> options = new ArrayList<>();
         for (DroneShot candidate : DroneShot.values()) {
             if (candidate == shot || !allowed.contains(candidate)) continue;
@@ -452,7 +452,7 @@ public final class DroneRig {
         return null;
     }
 
-    private void change(World world, Entity entity, Vec3d focus, double speed, double distance, DroneShot forced) {
+    private void change(Level world, Entity entity, Vec3 focus, double speed, double distance, DroneShot forced) {
         trailRescue = false;
         previousShot = shot;
         previousAge = shotAge;
@@ -470,14 +470,14 @@ public final class DroneRig {
         blendSeconds = absoluteBlend ? travelSeconds(focus, distance) : arcSeconds(focus, distance);
 
         if (!absoluteBlend) {
-            carry = Vec3d.ZERO;
+            carry = Vec3.ZERO;
             return;
         }
 
-        Vec3d from = relative(previousShot, focus, previousAge, previousSide, previousAnchor, previousSurfaceY, distance);
-        Vec3d to = relative(shot, focus, shotAge, side, anchor, surfaceY, distance);
+        Vec3 from = relative(previousShot, focus, previousAge, previousSide, previousAnchor, previousSurfaceY, distance);
+        Vec3 to = relative(shot, focus, shotAge, side, anchor, surfaceY, distance);
         carry = rawPosition.subtract(focus).subtract(from);
-        bypass = DroneBypass.axis(from, to, new Vec3d(-level.z, 0.0, level.x));
+        bypass = DroneBypass.axis(from, to, new Vec3(-level.z, 0.0, level.x));
 
         if (shot == DroneShot.TRAIL_CAM || shot == DroneShot.WELL_TOP || shot == DroneShot.CLIMB_SIDE) {
             blend = 1.0;
@@ -494,7 +494,7 @@ public final class DroneRig {
         return stage.combat() && stage.scene() != DroneScene.ROOM && stage.scene() != DroneScene.DIG;
     }
 
-    private DroneShot sceneShot(World world, Entity entity, Vec3d focus, double distance, boolean duel) {
+    private DroneShot sceneShot(Level world, Entity entity, Vec3 focus, double distance, boolean duel) {
         if (duel && allowed.contains(DroneShot.DUEL)) return DroneShot.DUEL;
 
         return switch (stage.scene()) {
@@ -510,11 +510,11 @@ public final class DroneRig {
         return allowed.contains(DroneShot.WELL_TOP) ? DroneShot.WELL_TOP : trailIfAllowed();
     }
 
-    private boolean roomToWatch(World world, Entity entity, Vec3d focus) {
-        Vec3d right = new Vec3d(-level.z, 0.0, level.x).multiply(WATCHER_SIDE);
-        List<Vec3d> ways = List.of(right.add(0.0, WATCHER_HEIGHT, 0.0), right.multiply(-1.0).add(0.0, WATCHER_HEIGHT, 0.0), new Vec3d(0.0, TAKEOFF_ABOVE, 0.0));
+    private boolean roomToWatch(Level world, Entity entity, Vec3 focus) {
+        Vec3 right = new Vec3(-level.z, 0.0, level.x).scale(WATCHER_SIDE);
+        List<Vec3> ways = List.of(right.add(0.0, WATCHER_HEIGHT, 0.0), right.scale(-1.0).add(0.0, WATCHER_HEIGHT, 0.0), new Vec3(0.0, TAKEOFF_ABOVE, 0.0));
 
-        for (Vec3d way : ways) {
+        for (Vec3 way : ways) {
             if (DroneTerrain.clipped(world, entity, focus, focus.add(way), ANCHOR_CLEARANCE).distanceTo(focus) >= WATCHER_MIN_REACH) return true;
         }
         return false;
@@ -524,7 +524,7 @@ public final class DroneRig {
         return trail.usable() && allowed.contains(DroneShot.TRAIL_CAM) ? DroneShot.TRAIL_CAM : null;
     }
 
-    private void followTrail(World world, Entity entity, Vec3d focus, double dt) {
+    private void followTrail(Level world, Entity entity, Vec3 focus, double dt) {
         double entry = Math.max(0.0, 1.0 - shotAge / TRAIL_ENTRY_SECONDS);
         boolean tooClose = trailCam.distanceTo(focus) < MIN_SHOWN_DISTANCE;
         double tau = tooClose ? TRAIL_TAU : TRAIL_TAU + (TRAIL_ENTRY_TAU - TRAIL_TAU) * entry;
@@ -532,36 +532,36 @@ public final class DroneRig {
         anchor = trailCam;
     }
 
-    private void followWell(World world, Entity entity, Vec3d focus, double dt) {
-        Vec3d above = DroneTerrain.clipped(world, entity, focus, focus.add(0.0, WELL_ABOVE, 0.0), ANCHOR_CLEARANCE);
-        Vec3d place = above.distanceTo(focus) >= MIN_SHOWN_DISTANCE ? above : trailPlace(world, entity, focus);
+    private void followWell(Level world, Entity entity, Vec3 focus, double dt) {
+        Vec3 above = DroneTerrain.clipped(world, entity, focus, focus.add(0.0, WELL_ABOVE, 0.0), ANCHOR_CLEARANCE);
+        Vec3 place = above.distanceTo(focus) >= MIN_SHOWN_DISTANCE ? above : trailPlace(world, entity, focus);
         anchor = anchor.lerp(place, DroneEasing.follow(dt, WELL_TAU));
         trailCam = anchor;
     }
 
-    private Vec3d trailPlace(World world, Entity entity, Vec3d focus) {
-        Vec3d visible = trail.atLeast(focus, TRAIL_BEHIND, point -> DroneTerrain.hitDistance(world, entity, point, focus) < 0.0);
+    private Vec3 trailPlace(Level world, Entity entity, Vec3 focus) {
+        Vec3 visible = trail.atLeast(focus, TRAIL_BEHIND, point -> DroneTerrain.hitDistance(world, entity, point, focus) < 0.0);
         if (visible != null) return visible;
 
-        Vec3d away = trail.atLeast(focus, TRAIL_BEHIND, point -> true);
+        Vec3 away = trail.atLeast(focus, TRAIL_BEHIND, point -> true);
         if (away != null) return away;
         if (holdsView(world, entity, focus, trailCam)) return trailCam;
 
-        Vec3d above = DroneTerrain.clipped(world, entity, focus, focus.add(0.0, TRAIL_ABOVE, 0.0), ANCHOR_CLEARANCE);
+        Vec3 above = DroneTerrain.clipped(world, entity, focus, focus.add(0.0, TRAIL_ABOVE, 0.0), ANCHOR_CLEARANCE);
         if (above.distanceTo(focus) >= TRAIL_ABOVE_MIN) return above;
 
-        Vec3d last = trailCam.distanceTo(focus) >= MIN_SHOWN_DISTANCE ? trailCam : trail.farthest(focus);
+        Vec3 last = trailCam.distanceTo(focus) >= MIN_SHOWN_DISTANCE ? trailCam : trail.farthest(focus);
         return last.distanceTo(focus) >= MIN_SHOWN_DISTANCE ? last : focus.add(0.0, TRAIL_ABOVE, 0.0);
     }
 
-    private boolean holdsView(World world, Entity entity, Vec3d focus, Vec3d place) {
+    private boolean holdsView(Level world, Entity entity, Vec3 focus, Vec3 place) {
         double away = place.distanceTo(focus);
         return away >= TRAIL_HOLD_MIN && away <= TRAIL_HOLD_MAX
             && !DroneTerrain.insideBlock(world, place)
             && DroneTerrain.hitDistance(world, entity, place, focus) < 0.0;
     }
 
-    private DroneShot takeoffShot(World world, Entity entity, Vec3d focus, double distance) {
+    private DroneShot takeoffShot(Level world, Entity entity, Vec3 focus, double distance) {
         List<DroneShot> options = new ArrayList<>();
         if (roomToWatch(world, entity, focus)) {
             if (allowed.contains(DroneShot.LAUNCH_WATCHER)) options.add(DroneShot.LAUNCH_WATCHER);
@@ -583,8 +583,8 @@ public final class DroneRig {
         return picked;
     }
 
-    private boolean hasRoom(World world, Entity entity, Vec3d focus, DroneShot candidate, double distance) {
-        Vec3d way = relative(candidate, focus, 0.0, side, anchor, surfaceY, distance);
+    private boolean hasRoom(Level world, Entity entity, Vec3 focus, DroneShot candidate, double distance) {
+        Vec3 way = relative(candidate, focus, 0.0, side, anchor, surfaceY, distance);
         double hit = DroneTerrain.hitDistance(world, entity, focus, focus.add(way));
         return hit < 0.0 || hit >= way.length() * TAKEOFF_ROOM_FRACTION;
     }
@@ -593,22 +593,22 @@ public final class DroneRig {
         return which == DroneShot.LAUNCH_WATCHER || which == DroneShot.RISE_ABOVE;
     }
 
-    private void followTakeoff(World world, Entity entity, Vec3d focus, double dt) {
+    private void followTakeoff(Level world, Entity entity, Vec3 focus, double dt) {
         anchor = anchor.lerp(takeoffPlace(world, entity, focus), DroneEasing.follow(dt, TAKEOFF_FOLLOW_TAU));
     }
 
-    private Vec3d takeoffPlace(World world, Entity entity, Vec3d focus) {
-        Vec3d place = DroneTerrain.clipped(world, entity, focus, focus.add(takeoffOffset), ANCHOR_CLEARANCE);
+    private Vec3 takeoffPlace(Level world, Entity entity, Vec3 focus) {
+        Vec3 place = DroneTerrain.clipped(world, entity, focus, focus.add(takeoffOffset), ANCHOR_CLEARANCE);
         if (place.distanceTo(focus) >= WATCHER_MIN_REACH) return place;
 
-        List<Vec3d> others = List.of(
-            new Vec3d(-takeoffOffset.x, takeoffOffset.y, -takeoffOffset.z),
-            level.multiply(-TAKEOFF_BEHIND).add(0.0, TAKEOFF_BEHIND_HEIGHT, 0.0),
-            new Vec3d(0.0, TAKEOFF_ABOVE, 0.0)
+        List<Vec3> others = List.of(
+            new Vec3(-takeoffOffset.x, takeoffOffset.y, -takeoffOffset.z),
+            level.scale(-TAKEOFF_BEHIND).add(0.0, TAKEOFF_BEHIND_HEIGHT, 0.0),
+            new Vec3(0.0, TAKEOFF_ABOVE, 0.0)
         );
 
-        for (Vec3d other : others) {
-            Vec3d candidate = DroneTerrain.clipped(world, entity, focus, focus.add(other), ANCHOR_CLEARANCE);
+        for (Vec3 other : others) {
+            Vec3 candidate = DroneTerrain.clipped(world, entity, focus, focus.add(other), ANCHOR_CLEARANCE);
             if (candidate.distanceTo(focus) > place.distanceTo(focus)) {
                 place = candidate;
                 takeoffOffset = other;
@@ -622,14 +622,14 @@ public final class DroneRig {
         return which.has(DroneShotTrait.ANCHORED) || which == DroneShot.ROOM_DRIFT;
     }
 
-    private boolean leftBehind(Vec3d focus, double limit) {
+    private boolean leftBehind(Vec3 focus, double limit) {
         return staysPut(shot)
             && focus.distanceTo(anchor) > limit
-            && focus.subtract(anchor).dotProduct(direction) > 0.0;
+            && focus.subtract(anchor).dot(direction) > 0.0;
     }
 
     private void trackInterest(double dt) {
-        Vec3d raw = stage.interest();
+        Vec3 raw = stage.interest();
         double follow = DroneEasing.follow(dt, INTEREST_TAU);
 
         if (raw != null) {
@@ -640,7 +640,7 @@ public final class DroneRig {
         if (interestWeight < INTEREST_MIN_WEIGHT) interestWeight = 0.0;
     }
 
-    private Vec3d lookTarget(Vec3d focus, Vec3d filmed) {
+    private Vec3 lookTarget(Vec3 focus, Vec3 filmed) {
         if (interestPoint == null || interestWeight <= 0.0 || interestPoint.distanceTo(focus) > MAX_INTEREST_DISTANCE) return filmed;
 
         return filmed.lerp(focus.lerp(interestPoint, 0.5), DroneEasing.smoothstep(interestWeight));
@@ -650,20 +650,20 @@ public final class DroneRig {
         return low + random.nextDouble() * (high - low);
     }
 
-    private Vec3d aroundLevel(double degrees, double reach) {
+    private Vec3 aroundLevel(double degrees, double reach) {
         double radians = Math.toRadians(degrees);
-        Vec3d right = new Vec3d(-level.z, 0.0, level.x);
-        return level.multiply(Math.cos(radians)).add(right.multiply(Math.sin(radians))).multiply(reach);
+        Vec3 right = new Vec3(-level.z, 0.0, level.x);
+        return level.scale(Math.cos(radians)).add(right.scale(Math.sin(radians))).scale(reach);
     }
 
-    private double travelSeconds(Vec3d focus, double distance) {
-        Vec3d target = focus.add(relative(shot, focus, shotAge, side, anchor, surfaceY, distance));
+    private double travelSeconds(Vec3 focus, double distance) {
+        Vec3 target = focus.add(relative(shot, focus, shotAge, side, anchor, surfaceY, distance));
         double travel = target.distanceTo(cameraPosition);
         double minimum = followsHim(shot) ? TAKEOFF_MIN_BLEND_SECONDS : MIN_ABSOLUTE_BLEND_SECONDS;
-        return MathHelper.clamp(travel / ABSOLUTE_BLEND_SPEED, minimum, MAX_ABSOLUTE_BLEND_SECONDS);
+        return Mth.clamp(travel / ABSOLUTE_BLEND_SPEED, minimum, MAX_ABSOLUTE_BLEND_SECONDS);
     }
 
-    private Vec3d relative(DroneShot which, Vec3d focus, double age, double sideSign, Vec3d anchorPoint, double surface, double distance) {
+    private Vec3 relative(DroneShot which, Vec3 focus, double age, double sideSign, Vec3 anchorPoint, double surface, double distance) {
         double reach = which == DroneShot.CHASE_THREE_QUARTER ? distance * chaseScale : distance;
         return which.position(new DroneShotContext(focus, level, sideSign, age, orbitAngle, reach, anchorPoint, surface, shotSeconds, chaseSide, interestPoint))
             .subtract(focus);
@@ -673,14 +673,14 @@ public final class DroneRig {
         return Math.hypot(direction.x, direction.z);
     }
 
-    private boolean due(Vec3d focus, double distance) {
+    private boolean due(Vec3 focus, double distance) {
         if (shot.has(DroneShotTrait.SCENE)) return false;
         if (shotAge >= limit()) return true;
         if (shot == DroneShot.GROUND_SKIM && surfaceLost > SURFACE_LOST_SECONDS) return true;
 
         return shot.has(DroneShotTrait.ANCHORED)
             && shotAge >= blendSeconds + ANCHORED_PASSED_AFTER_BLEND_SECONDS
-            && focus.subtract(anchor).dotProduct(direction) > distance * ANCHOR_PASSED_FACTOR;
+            && focus.subtract(anchor).dot(direction) > distance * ANCHOR_PASSED_FACTOR;
     }
 
     private double limit() {
@@ -689,9 +689,9 @@ public final class DroneRig {
     }
 
     private void startLevel(Entity entity) {
-        double yaw = Math.toRadians(entity.getYaw());
+        double yaw = Math.toRadians(entity.getYRot());
         levelAngle = Math.atan2(Math.cos(yaw), -Math.sin(yaw));
-        level = new Vec3d(Math.cos(levelAngle), 0.0, Math.sin(levelAngle));
+        level = new Vec3(Math.cos(levelAngle), 0.0, Math.sin(levelAngle));
     }
 
     private void trackLevel(double dt) {
@@ -700,16 +700,16 @@ public final class DroneRig {
 
         double weight = (horizontal - LEVEL_DEAD_FRACTION) / (1.0 - LEVEL_DEAD_FRACTION);
         double target = Math.atan2(direction.z, direction.x);
-        double shortest = Math.toRadians(MathHelper.wrapDegrees((float) Math.toDegrees(target - levelAngle)));
+        double shortest = Math.toRadians(Mth.wrapDegrees((float) Math.toDegrees(target - levelAngle)));
         levelAngle += shortest * DroneEasing.follow(dt, LEVEL_TAU) * weight;
-        level = new Vec3d(Math.cos(levelAngle), 0.0, Math.sin(levelAngle));
+        level = new Vec3(Math.cos(levelAngle), 0.0, Math.sin(levelAngle));
     }
 
-    private void trackSurface(World world, Entity entity, Vec3d focus, double distance, double dt) {
-        Vec3d right = new Vec3d(-level.z, 0.0, level.x);
-        Vec3d flat = focus.add(right.multiply(side * distance * SKIM_SIDE)).add(level.multiply(distance * SKIM_AHEAD));
+    private void trackSurface(Level world, Entity entity, Vec3 focus, double distance, double dt) {
+        Vec3 right = new Vec3(-level.z, 0.0, level.x);
+        Vec3 flat = focus.add(right.scale(side * distance * SKIM_SIDE)).add(level.scale(distance * SKIM_AHEAD));
         OptionalDouble hit = DroneTerrain.surfaceBelow(
-            world, entity, new Vec3d(flat.x, surfaceY + SURFACE_PROBE_HEIGHT, flat.z), SURFACE_PROBE_DEPTH
+            world, entity, new Vec3(flat.x, surfaceY + SURFACE_PROBE_HEIGHT, flat.z), SURFACE_PROBE_DEPTH
         );
 
         if (hit.isEmpty()) {
@@ -721,7 +721,7 @@ public final class DroneRig {
         surfaceY += (hit.getAsDouble() - surfaceY) * DroneEasing.follow(dt, SURFACE_TAU);
     }
 
-    private void enter(World world, Entity entity, Vec3d focus, double speed, double distance) {
+    private void enter(Level world, Entity entity, Vec3 focus, double speed, double distance) {
         if (shot == DroneShot.ORBIT) {
             orbitAngle = stage.scene() == DroneScene.TAKEOFF ? random.nextDouble() * 2.0 * Math.PI : Math.atan2(-level.z, -level.x);
         }
@@ -771,30 +771,30 @@ public final class DroneRig {
         if (!shot.has(DroneShotTrait.ANCHORED)) return;
 
         double ahead = Math.min(ANCHOR_MAX_AHEAD, speed * ANCHOR_LEAD_SECONDS);
-        Vec3d origin = cameraPosition != null ? cameraPosition : focus;
-        Vec3d heading = cameraVelocity.length() > MIN_CAMERA_SPEED ? cameraVelocity.normalize() : direction;
-        Vec3d path = DroneTerrain.clipped(world, entity, origin, origin.add(heading.multiply(ahead)), ANCHOR_CLEARANCE);
-        Vec3d right = new Vec3d(-level.z, 0.0, level.x);
-        Vec3d beside = path.add(right.multiply(side * distance * ANCHOR_SIDE));
+        Vec3 origin = cameraPosition != null ? cameraPosition : focus;
+        Vec3 heading = cameraVelocity.length() > MIN_CAMERA_SPEED ? cameraVelocity.normalize() : direction;
+        Vec3 path = DroneTerrain.clipped(world, entity, origin, origin.add(heading.scale(ahead)), ANCHOR_CLEARANCE);
+        Vec3 right = new Vec3(-level.z, 0.0, level.x);
+        Vec3 beside = path.add(right.scale(side * distance * ANCHOR_SIDE));
 
         if (shot == DroneShot.FLYBY) {
             anchor = DroneTerrain.clipped(world, entity, path, beside.add(0.0, -distance * ANCHOR_DROP, 0.0), ANCHOR_CLEARANCE);
             return;
         }
 
-        Vec3d sideways = DroneTerrain.clipped(world, entity, path, beside, ANCHOR_CLEARANCE);
+        Vec3 sideways = DroneTerrain.clipped(world, entity, path, beside, ANCHOR_CLEARANCE);
         OptionalDouble ground = DroneTerrain.surfaceBelow(world, entity, sideways, GROUND_SEARCH_DEPTH * 2.0);
-        anchor = new Vec3d(sideways.x, (ground.isPresent() ? ground.getAsDouble() : surfaceY) + GROUND_HEIGHT, sideways.z);
+        anchor = new Vec3(sideways.x, (ground.isPresent() ? ground.getAsDouble() : surfaceY) + GROUND_HEIGHT, sideways.z);
     }
 
-    private double arcSeconds(Vec3d focus, double distance) {
-        Vec3d from = relative(previousShot, focus, previousAge, previousSide, previousAnchor, previousSurfaceY, distance);
-        Vec3d to = relative(shot, focus, shotAge, side, anchor, surfaceY, distance);
-        double arc = Math.abs(MathHelper.wrapDegrees((float) Math.toDegrees(Math.atan2(to.z, to.x) - Math.atan2(from.z, from.x))));
+    private double arcSeconds(Vec3 focus, double distance) {
+        Vec3 from = relative(previousShot, focus, previousAge, previousSide, previousAnchor, previousSurfaceY, distance);
+        Vec3 to = relative(shot, focus, shotAge, side, anchor, surfaceY, distance);
+        double arc = Math.abs(Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(to.z, to.x) - Math.atan2(from.z, from.x))));
         return MIN_ARC_BLEND_SECONDS + (MAX_ARC_BLEND_SECONDS - MIN_ARC_BLEND_SECONDS) * Math.min(1.0, arc / 180.0);
     }
 
-    private void drift(Vec3d focus, double dt) {
+    private void drift(Vec3 focus, double dt) {
         if (stage.roomCorners().isEmpty()) {
             driftLook = driftLook.lerp(focus, DroneEasing.follow(dt, LEAVE_LOOK_TAU));
             return;
@@ -809,13 +809,13 @@ public final class DroneRig {
         anchor = driftPosition;
     }
 
-    private Vec3d lookFor(DroneShot which, Vec3d focus) {
+    private Vec3 lookFor(DroneShot which, Vec3 focus) {
         if (which == DroneShot.CLIMB_SIDE) return climb.pivot().subtract(focus);
 
-        return which == DroneShot.ROOM_DRIFT && driftLook != null ? driftLook.subtract(focus) : lead.multiply(which.lead());
+        return which == DroneShot.ROOM_DRIFT && driftLook != null ? driftLook.subtract(focus) : lead.scale(which.lead());
     }
 
-    private Vec3d keepAway(Vec3d from, Vec3d to, double eased, double distance) {
+    private Vec3 keepAway(Vec3 from, Vec3 to, double eased, double distance) {
         double minimum = Math.min(
             Math.max(MIN_BLEND_DISTANCE, distance * MIN_BLEND_DISTANCE_FACTOR),
             Math.min(from.length(), to.length())
@@ -823,10 +823,10 @@ public final class DroneRig {
         return DroneBypass.apply(from.lerp(to, eased), bypass, minimum);
     }
 
-    private Vec3d glide(Vec3d from, Vec3d to, double t) {
+    private Vec3 glide(Vec3 from, Vec3 to, double t) {
         double fromAzimuth = Math.atan2(from.z, from.x);
         double toAzimuth = Math.atan2(to.z, to.x);
-        glideArc += Math.toRadians(MathHelper.wrapDegrees((float) Math.toDegrees(toAzimuth - fromAzimuth - glideArc)));
+        glideArc += Math.toRadians(Mth.wrapDegrees((float) Math.toDegrees(toAzimuth - fromAzimuth - glideArc)));
         double azimuth = fromAzimuth + glideArc * t;
 
         double fromElevation = Math.atan2(from.y, Math.hypot(from.x, from.z));
@@ -836,10 +836,10 @@ public final class DroneRig {
         double radius = from.length() + (to.length() - from.length()) * t;
 
         double flat = Math.cos(elevation) * radius;
-        return new Vec3d(Math.cos(azimuth) * flat, Math.sin(elevation) * radius, Math.sin(azimuth) * flat);
+        return new Vec3(Math.cos(azimuth) * flat, Math.sin(elevation) * radius, Math.sin(azimuth) * flat);
     }
 
-    private double liftFor(World world, Entity entity, Vec3d position, double dt, boolean free) {
+    private double liftFor(Level world, Entity entity, Vec3 position, double dt, boolean free) {
         double ground = free ? -1.0 : DroneTerrain.hitDistance(world, entity, position, position.add(0.0, -GROUND_CLEARANCE, 0.0));
         double wanted = ground < 0.0 ? 0.0 : GROUND_CLEARANCE - ground;
 
@@ -852,30 +852,30 @@ public final class DroneRig {
         return lift;
     }
 
-    private Vec3d limitSweep(Vec3d focus, Vec3d position, double dt, boolean gliding) {
+    private Vec3 limitSweep(Vec3 focus, Vec3 position, double dt, boolean gliding) {
         double target = stage.scene() == DroneScene.TAKEOFF ? TAKEOFF_SWEEP_SPEED : gliding ? FLIGHT_SWEEP_SPEED : FOOT_SWEEP_SPEED;
         double tau = target > sweepSpeed ? SWEEP_RISE_TAU : SWEEP_FALL_TAU;
         sweepSpeed += (target - sweepSpeed) * DroneEasing.follow(dt, tau);
 
-        Vec3d relative = position.subtract(focus);
+        Vec3 relative = position.subtract(focus);
         if (lastRelative != null) {
-            Vec3d step = relative.subtract(lastRelative);
+            Vec3 step = relative.subtract(lastRelative);
             double most = sweepSpeed * dt;
-            if (step.length() > most) relative = lastRelative.add(step.normalize().multiply(most));
+            if (step.length() > most) relative = lastRelative.add(step.normalize().scale(most));
         }
 
         lastRelative = relative;
         return focus.add(relative);
     }
 
-    private static Vec3d withinReach(Vec3d focus, Vec3d position) {
-        Vec3d way = position.subtract(focus);
+    private static Vec3 withinReach(Vec3 focus, Vec3 position) {
+        Vec3 way = position.subtract(focus);
         double length = way.length();
-        return length <= MAX_CAMERA_DISTANCE ? position : focus.add(way.multiply(MAX_CAMERA_DISTANCE / length));
+        return length <= MAX_CAMERA_DISTANCE ? position : focus.add(way.scale(MAX_CAMERA_DISTANCE / length));
     }
 
-    private Vec3d clip(World world, Entity entity, Vec3d focus, Vec3d position, double dt, boolean free, boolean gliding) {
-        Vec3d way = position.subtract(focus);
+    private Vec3 clip(Level world, Entity entity, Vec3 focus, Vec3 position, double dt, boolean free, boolean gliding) {
+        Vec3 way = position.subtract(focus);
         double length = way.length();
         double reachable = 1.0;
         boolean held = false;
@@ -893,7 +893,7 @@ public final class DroneRig {
 
             if (blocked && !gliding && length > MIN_SHOWN_DISTANCE) {
                 double hold = footBlockedSeconds < FOOT_OBSTACLE_SECONDS ? Math.max(clipFraction, floor) : floor;
-                held = !DroneTerrain.insideBlock(world, focus.add(way.multiply(hold)));
+                held = !DroneTerrain.insideBlock(world, focus.add(way.scale(hold)));
                 if (held) reachable = Math.max(reachable, hold);
             }
         }
@@ -903,10 +903,10 @@ public final class DroneRig {
         double tau = reachable < clipFraction ? shorten : CLIP_RECOVER_TAU;
         clipFraction += (reachable - clipFraction) * DroneEasing.follow(dt, tau);
 
-        return focus.add(way.multiply(clipFraction));
+        return focus.add(way.scale(clipFraction));
     }
 
-    private DroneShot draw(World world, Entity entity, Vec3d focus, boolean atStart) {
+    private DroneShot draw(Level world, Entity entity, Vec3 focus, boolean atStart) {
         boolean levelFlight = stableSeconds >= LEVEL_FLIGHT_STABLE_SECONDS && horizontal() > LEVEL_FLIGHT_MIN_HORIZONTAL;
         boolean groundChecked = false;
         OptionalDouble ground = OptionalDouble.empty();

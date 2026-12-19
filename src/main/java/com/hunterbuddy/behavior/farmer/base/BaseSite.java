@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.farmer.base;
 
-import net.minecraft.util.math.BlockPos;
-import java.util.List;
+import java.util.List;
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.mc.world.MineGeometry;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 
@@ -33,8 +33,8 @@ public final class BaseSite {
     }
 
     private static boolean clear(BlockPos pos, WorldReader world) {
-        return world.loaded(pos) && world.inBounds(pos.up()) && world.state(pos).isAir() && world.state(pos.up()).isAir()
-            && MineGeometry.floor(world, pos.down())
-            && world.state(pos.down()).getFluidState().isEmpty() && !world.state(pos.down()).hasBlockEntity();
+        return world.loaded(pos) && world.inBounds(pos.above()) && world.state(pos).isAir() && world.state(pos.above()).isAir()
+            && MineGeometry.floor(world, pos.below())
+            && world.state(pos.below()).getFluidState().isEmpty() && !world.state(pos.below()).hasBlockEntity();
     }
 }

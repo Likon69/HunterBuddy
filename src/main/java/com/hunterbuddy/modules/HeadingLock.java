@@ -10,7 +10,7 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.Mth;
 
 public class HeadingLock extends Module {
     private final SettingGroup sgMain = settings.getDefaultGroup();
@@ -74,13 +74,13 @@ public class HeadingLock extends Module {
         }
 
         float yaw = bypass.get() ? heldYaw + wobble : heldYaw;
-        mc.player.setYaw(yaw);
-        if (mc.player.getVehicle() != null) mc.player.getVehicle().setYaw(yaw);
+        mc.player.setYRot(yaw);
+        if (mc.player.getVehicle() != null) mc.player.getVehicle().setYRot(yaw);
     }
 
     private void captureYaw() {
         if (mc.player == null) return;
-        heldYaw = MathHelper.wrapDegrees(Math.round(mc.player.getYaw() / 45.0F) * 45.0F);
+        heldYaw = Mth.wrapDegrees(Math.round(mc.player.getYRot() / 45.0F) * 45.0F);
         yawPending = false;
     }
 }

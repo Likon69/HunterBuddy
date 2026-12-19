@@ -17,7 +17,7 @@ public final class CoordinateFormat {
     }
 
     public static void copy(StashChunk chunk, StashPrivacySettings privacy) {
-        MeteorClient.mc.keyboard.setClipboard(chunk.x + " " + chunk.z);
+        MeteorClient.mc.keyboardHandler.setClipboard(chunk.x + " " + chunk.z);
         if (privacy.streamerMode.get()) ChatUtils.infoPrefix(CHAT_PREFIX, "Copied coordinates to clipboard.");
         else ChatUtils.infoPrefix(CHAT_PREFIX, "Copied coordinates: " + chunk.x + " " + chunk.z);
     }

@@ -1,26 +1,26 @@
 package com.hunterbuddy.pet;
 
-import net.minecraft.inventory.Inventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.registry.Registries;
-import net.minecraft.screen.GenericContainerScreenHandler;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.ShulkerBoxScreenHandler;
-import net.minecraft.screen.slot.Slot;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.Container;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ShulkerBoxMenu;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
 public final class PetLootScan {
     private PetLootScan() {
     }
 
-    public static boolean storage(ScreenHandler handler) {
-        return handler instanceof GenericContainerScreenHandler || handler instanceof ShulkerBoxScreenHandler;
+    public static boolean storage(AbstractContainerMenu handler) {
+        return handler instanceof ChestMenu || handler instanceof ShulkerBoxMenu;
     }
 
-    public static boolean holdsValuables(ScreenHandler handler, Inventory player) {
+    public static boolean holdsValuables(AbstractContainerMenu handler, Container player) {
         for (Slot slot : handler.slots) {
-            if (slot.inventory == player) continue;
-            ItemStack stack = slot.getStack();
-            if (!stack.isEmpty() && PetLoot.valuable(Registries.ITEM.getId(stack.getItem()).getPath())) return true;
+            if (slot.container == player) continue;
+            ItemStack stack = slot.getItem();
+            if (!stack.isEmpty() && PetLoot.valuable(BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath())) return true;
         }
         return false;
     }

@@ -2,16 +2,16 @@ package com.hunterbuddy.modules.flowesp;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.material.FluidState;
 
 final class ColumnWalker {
     private static final int CHUNK_SIZE = 16;
     private static final int LAKE_NEIGHBOURS = 3;
 
-    private final WorldChunk chunk;
+    private final LevelChunk chunk;
     private final ScanRules rules;
     private final int tipLevel;
     private final List<FlowColumn> columns = new ArrayList<>();
@@ -21,7 +21,7 @@ final class ColumnWalker {
     private int localZ;
     private FluidRun run;
 
-    ColumnWalker(WorldChunk chunk, ScanRules rules, int tipLevel) {
+    ColumnWalker(LevelChunk chunk, ScanRules rules, int tipLevel) {
         this.chunk = chunk;
         this.rules = rules;
         this.tipLevel = tipLevel;
@@ -71,9 +71,9 @@ final class ColumnWalker {
     }
 
     private boolean isLake(int y, FluidState fluid) {
-        if (!rules.filtersLakes() || !ScanRules.isWater(fluid) || !fluid.isStill()) return false;
+        if (!rules.filtersLakes() || !ScanRules.isWater(fluid) || !fluid.isSource()) return false;
         int stillNeighbours = 0;
-        for (Direction side : Direction.Type.HORIZONTAL) {
+        for (Direction side : Direction.Plane.HORIZONTAL) {
             if (isStillWaterNeighbour(side, y)) {
                 stillNeighbours++;
             }
@@ -82,15 +82,15 @@ final class ColumnWalker {
     }
 
     private boolean isStillWaterNeighbour(Direction side, int y) {
-        int x = localX + side.getOffsetX();
-        int z = localZ + side.getOffsetZ();
+        int x = localX + side.getStepX();
+        int z = localZ + side.getStepZ();
         if (x < 0 || x >= CHUNK_SIZE || z < 0 || z >= CHUNK_SIZE) return false;
         FluidState neighbour = fluidAt(x, y, z);
-        return ScanRules.isWater(neighbour) && neighbour.isStill();
+        return ScanRules.isWater(neighbour) && neighbour.isSource();
     }
 
     private FluidState fluidAt(int x, int y, int z) {
-        BlockPos pos = new BlockPos(chunk.getPos().getStartX() + x, y, chunk.getPos().getStartZ() + z);
+        BlockPos pos = new BlockPos(chunk.getPos().getMinBlockX() + x, y, chunk.getPos().getMinBlockZ() + z);
         return chunk.getFluidState(pos);
     }
 }

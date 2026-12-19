@@ -25,7 +25,7 @@ import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Set;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class BreakColumnTree {
     private static final Key<BlockScan> SCAN = new Key<>("break-column-scan", BlockScan.class, Scope.TASK, false);

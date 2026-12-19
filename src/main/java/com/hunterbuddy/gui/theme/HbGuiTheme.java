@@ -66,9 +66,8 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.settings.StringSetting;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.ItemStack;
 import java.util.List;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
@@ -121,7 +120,7 @@ public class HbGuiTheme extends MeteorGuiTheme {
     }
 
     @Override
-    public GuiTheme fromTag(NbtCompound tag) {
+    public GuiTheme fromTag(CompoundTag tag) {
         loading = true;
         try {
             return super.fromTag(tag);
@@ -167,7 +166,7 @@ public class HbGuiTheme extends MeteorGuiTheme {
     }
 
     public boolean clickGui() {
-        return clickGuiScopes > 0 || mc.currentScreen instanceof HbModulesScreen;
+        return clickGuiScopes > 0 || mc.screen instanceof HbModulesScreen;
     }
 
     public void inClickGui(Runnable action) {
@@ -211,7 +210,7 @@ public class HbGuiTheme extends MeteorGuiTheme {
     }
 
     private void invalidateScreen() {
-        if (mc.currentScreen instanceof WidgetScreen screen) screen.invalidate();
+        if (mc.screen instanceof WidgetScreen screen) screen.invalidate();
     }
 
     private void applyPreset(AccentPreset preset) {

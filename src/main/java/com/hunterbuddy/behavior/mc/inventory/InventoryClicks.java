@@ -9,8 +9,8 @@ import com.hunterbuddy.behavior.resource.Lease;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Objects;
 import java.util.function.Consumer;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
 
 final class InventoryClicks {
     private final WorldReader world;
@@ -38,37 +38,37 @@ final class InventoryClicks {
         InventoryLeases.require(lease, Resource.INVENTORY);
         InventoryLeases.require(lease, Resource.SCREEN);
         if (!quiet.readyForClick(lease)) throw new IllegalStateException("inventory clicks need settling");
-        boolean clickAuthorityUnavailable = !session.ready() || quarantine.cause() != null || !session.handler().getCursorStack().isEmpty();
+        boolean clickAuthorityUnavailable = !session.ready() || quarantine.cause() != null || !session.handler().getCarried().isEmpty();
         if (clickAuthorityUnavailable) throw new IllegalStateException("inventory authority or empty cursor required");
         if (tickets.current() != null && !tickets.current().finished()) throw new IllegalStateException("inventory transaction already pending");
-        boolean transactionOutOfRange = (session.handler().syncId != transaction.syncId() || transaction.fromSlot() >= session.handler().slots.size()
+        boolean transactionOutOfRange = (session.handler().containerId != transaction.syncId() || transaction.fromSlot() >= session.handler().slots.size()
             || transaction.toSlot() >= session.handler().slots.size());
         if (transactionOutOfRange) {
             throw new IllegalStateException("inventory handler changed");
         }
         Slot from = session.handler().slots.get(transaction.fromSlot());
         Slot to = session.handler().slots.get(transaction.toSlot());
-        if (!matches(from.getStack(), transaction.expectedItemId(), transaction.expectedCount()) || !from.canTakeItems(world.client().player)) {
+        if (!matches(from.getItem(), transaction.expectedItemId(), transaction.expectedCount()) || !from.mayPickup(world.client().player)) {
             throw new IllegalStateException("source item changed");
         }
-        if (transaction.action() == SlotActionType.SWAP && (to.inventory != world.client().player.getInventory()
-            || to.getIndex() < 0 || to.getIndex() > 8 || !to.canInsert(from.getStack()) || !from.canInsert(to.getStack())
-            || from.getStack().getCount() > to.getMaxItemCount(from.getStack()) || to.getStack().getCount() > from.getMaxItemCount(to.getStack()))) {
+        if (transaction.action() == ClickType.SWAP && (to.container != world.client().player.getInventory()
+            || to.getContainerSlot() < 0 || to.getContainerSlot() > 8 || !to.mayPlace(from.getItem()) || !from.mayPlace(to.getItem())
+            || from.getItem().getCount() > to.getMaxStackSize(from.getItem()) || to.getItem().getCount() > from.getMaxStackSize(to.getItem()))) {
             throw new IllegalStateException("SWAP requires a hotbar destination");
         }
         if (transaction.transferCount() > 0 && (!session.container()
-            || from.inventory == world.client().player.getInventory() || to.inventory != world.client().player.getInventory()
-            || !to.canInsert(from.getStack()) || capacity(to, from.getStack()) < transaction.transferCount())) {
+            || from.container == world.client().player.getInventory() || to.container != world.client().player.getInventory()
+            || !to.mayPlace(from.getItem()) || capacity(to, from.getItem()) < transaction.transferCount())) {
             throw new IllegalStateException("bounded pickup requires a container source and enough player stack capacity");
         }
-        if (transaction.action() == SlotActionType.QUICK_MOVE && !session.container()) {
+        if (transaction.action() == ClickType.QUICK_MOVE && !session.container()) {
             throw new IllegalStateException("QUICK_MOVE requires a container");
         }
-        if (transaction.action() == SlotActionType.QUICK_MOVE && !planner.depositAllowed(from)) throw new IllegalStateException("deposit would enter the reserve of 25 obsidian");
+        if (transaction.action() == ClickType.QUICK_MOVE && !planner.depositAllowed(from)) throw new IllegalStateException("deposit would enter the reserve of 25 obsidian");
         epoch.advance();
-        tickets.begin(new Ticket(transaction, lease, nowMs, session.handler().getRevision(), Objects.requireNonNull(confirmed)));
-        tickets.current().snapshot(session.handler().slots.stream().map(slot -> slot.getStack().copy()).toList());
-        emitter.emit(transaction.fromSlot(), transaction.action() == SlotActionType.SWAP ? to.getIndex() : 0, transaction.action());
+        tickets.begin(new Ticket(transaction, lease, nowMs, session.handler().getStateId(), Objects.requireNonNull(confirmed)));
+        tickets.current().snapshot(session.handler().slots.stream().map(slot -> slot.getItem().copy()).toList());
+        emitter.emit(transaction.fromSlot(), transaction.action() == ClickType.SWAP ? to.getContainerSlot() : 0, transaction.action());
         return tickets.current();
     }
 }

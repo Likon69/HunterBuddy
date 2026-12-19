@@ -7,7 +7,7 @@ import com.hunterbuddy.modules.regear.arealoader.NetherRouteMode;
 import java.io.File;
 import java.io.FileReader;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public class ZigZag extends NetherRouteMode {
     private static final float QUARTER_TURN = 90.0f;
@@ -41,8 +41,8 @@ public class ZigZag extends NetherRouteMode {
     }
 
     private void startFresh() {
-        BlockPos here = mc.player.getBlockPos();
-        float mainYaw = snapToCardinal(mc.player.getYaw());
+        BlockPos here = mc.player.blockPosition();
+        float mainYaw = snapToCardinal(mc.player.getYRot());
         float sideYaw = Heading.normalize(mainYaw + QUARTER_TURN);
         pd = new PathingDataZigZag(here, here, mainYaw, mainYaw, sideYaw, true, true, 0);
         setGoingToStart(false);
@@ -119,18 +119,18 @@ public class ZigZag extends NetherRouteMode {
     }
 
     private double distanceFlownOnLeg() {
-        return AreaMath.horizontalDistance(pd.legStartPos, mc.player.getBlockPos());
+        return AreaMath.horizontalDistance(pd.legStartPos, mc.player.blockPosition());
     }
 
     private void turnAtEndOfMainLeg() {
         if (distanceFlownOnLeg() < legLength()) return;
-        pd.beginSideLeg(mc.player.getBlockPos());
+        pd.beginSideLeg(mc.player.blockPosition());
         stopForTurn();
     }
 
     private void turnAtEndOfSideLeg() {
         if (distanceFlownOnLeg() < rowGap()) return;
-        pd.beginNextMainLeg(mc.player.getBlockPos());
+        pd.beginNextMainLeg(mc.player.blockPosition());
         stopForTurn();
     }
 

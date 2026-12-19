@@ -1,8 +1,7 @@
 package com.hunterbuddy.util;
 
 import java.util.function.ToDoubleFunction;
-
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 /**
  * A copy of Grim's FastBreak, kept in step with the digging packets this client sends.
@@ -146,7 +145,7 @@ public final class GrimBreakBalance {
         if (damage < 1.0) {
             startBreak = now - (target == null ? 50L : 0L);
             finishStart = now;
-            target = pos.toImmutable();
+            target = pos.immutable();
             targetBroken = false;
             maximumBlockDamage = pos.equals(lastFinished) ? Double.POSITIVE_INFINITY : damage;
         }
@@ -157,7 +156,7 @@ public final class GrimBreakBalance {
     /** STOP_DESTROY_BLOCK left the client: a finish, whatever this client calls it. */
     public boolean onFinish(BlockPos pos, long now) {
         if (target == null) {
-            lastFinished = pos.toImmutable();
+            lastFinished = pos.immutable();
             return false;
         }
         if (!pos.equals(target)) return false;
@@ -187,7 +186,7 @@ public final class GrimBreakBalance {
 
         clamp();
         if (breakBalance <= 900.0) {
-            lastFinished = pos.toImmutable();
+            lastFinished = pos.immutable();
             if (pos.equals(target)) targetBroken = true;
         }
         return true;

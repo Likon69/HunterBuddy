@@ -10,7 +10,7 @@ import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.settings.StringSetting;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class FarmerSettings {
     public static final int ACTIVITY_TIMEOUT_TICKS = 144_000;
@@ -39,13 +39,13 @@ public final class FarmerSettings {
             .defaultValue("zone").visible(visible).build());
         emptyShulkersChest = baseGroup.add(new BlockPosSetting.Builder()
             .name("empty-shulkers-chest").description("Base chest holding empty shulkers FarmerBuddy picks up.")
-            .defaultValue(BlockPos.ORIGIN).visible(visible).build());
+            .defaultValue(BlockPos.ZERO).visible(visible).build());
         resupplyChest = baseGroup.add(new BlockPosSetting.Builder()
             .name("resupply-chest").description("Base chest holding the prepared reserve shulker and rockets.")
-            .defaultValue(BlockPos.ORIGIN).visible(visible).build());
+            .defaultValue(BlockPos.ZERO).visible(visible).build());
         returnChest = baseGroup.add(new BlockPosSetting.Builder()
             .name("return-chest").description("Base chest where the worn-out reserve and misc shulkers are dropped off.")
-            .defaultValue(BlockPos.ORIGIN).visible(visible).build());
+            .defaultValue(BlockPos.ZERO).visible(visible).build());
         flightRadius = baseGroup.add(new IntSetting.Builder()
             .name("flight-radius").description("Maximum distance in blocks between the base and the mission work zone.")
             .defaultValue(3_000).min(100).max(20_000).sliderRange(500, 6_000).visible(visible).build());
@@ -96,9 +96,9 @@ public final class FarmerSettings {
         for (FarmerStepConfig step : enabled) {
             if (catalog.profile(step.profile()).isEmpty()) return "Step " + step.index() + " has an unknown catalog profile: " + step.profile() + " (known: "
                 + String.join(", ", catalog.keys()) + ")";
-            if (step.deliveryChest().equals(BlockPos.ORIGIN)) return "Step " + step.index() + " needs a delivery chest";
+            if (step.deliveryChest().equals(BlockPos.ZERO)) return "Step " + step.index() + " needs a delivery chest";
         }
-        if (emptyShulkersChest().equals(BlockPos.ORIGIN) || resupplyChest().equals(BlockPos.ORIGIN) || returnChest().equals(BlockPos.ORIGIN)) {
+        if (emptyShulkersChest().equals(BlockPos.ZERO) || resupplyChest().equals(BlockPos.ZERO) || returnChest().equals(BlockPos.ZERO)) {
             return "FarmerBuddy needs its three base chests set";
         }
         return null;
@@ -127,7 +127,7 @@ public final class FarmerSettings {
                 .defaultValue(1).min(1).max(64).visible(visible).build());
             deliveryChest = group.add(new BlockPosSetting.Builder()
                 .name("delivery-chest").description("Chest where this step's full shulkers are dropped off.")
-                .defaultValue(BlockPos.ORIGIN).visible(visible).build());
+                .defaultValue(BlockPos.ZERO).visible(visible).build());
         }
 
         private FarmerStepConfig snapshot() {

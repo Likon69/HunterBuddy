@@ -23,7 +23,7 @@ import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNode;
 import com.hunterbuddy.behavior.hunter.trail.topology.HunterTrailCensus;
 import java.util.List;
 import java.util.function.Consumer;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public final class HunterDisplay {
     private static final int PUBLISH_TICKS = 20;
@@ -126,8 +126,8 @@ public final class HunterDisplay {
     public void infoIfDue(long tick) {
         if (tick >= lastInfo && tick - lastInfo < INFO_TICKS) return;
         lastInfo = tick;
-        MinecraftClient client = MinecraftClient.getInstance();
-        if (client.player == null || client.world == null) return;
+        Minecraft client = Minecraft.getInstance();
+        if (client.player == null || client.level == null) return;
         try {
             HunterJournal.get().info(info.build(route, checkLines, tick));
         } catch (RuntimeException ex) {

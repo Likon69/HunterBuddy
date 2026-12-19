@@ -2,8 +2,8 @@ package com.hunterbuddy.modules.caveair;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 
 final class RenderLists {
     private static final int CHUNK_SIZE = 16;
@@ -40,7 +40,7 @@ final class RenderLists {
         caveAirBoxes = List.of();
     }
 
-    void rebuildClusters(Vec3d eye) {
+    void rebuildClusters(Vec3 eye) {
         double limit = square(options.renderDistance.get());
         List<CellBox> visible = new ArrayList<>();
         List<BlockPos> enclosed = new ArrayList<>();
@@ -48,14 +48,14 @@ final class RenderLists {
             if (!isChunkNear(result, eye, limit)) continue;
             result.portals().stream().filter(box -> box.distanceSquaredTo(eye) <= limit).forEach(visible::add);
             if (options.highlightAllAir.get()) {
-                result.enclosedAir().stream().filter(pos -> Vec3d.ofCenter(pos).squaredDistanceTo(eye) <= limit).forEach(enclosed::add);
+                result.enclosedAir().stream().filter(pos -> Vec3.atCenterOf(pos).distanceToSqr(eye) <= limit).forEach(enclosed::add);
             }
         }
         clusters = visible;
         enclosedAir = enclosed;
     }
 
-    void rebuildCaveAir(Vec3d eye) {
+    void rebuildCaveAir(Vec3 eye) {
         if (!options.showAllCaveAir.get()) {
             caveAirBoxes = List.of();
             return;
@@ -71,7 +71,7 @@ final class RenderLists {
         caveAirBoxes = visible;
     }
 
-    private static boolean isChunkNear(ChunkResult result, Vec3d eye, double limitSquared) {
+    private static boolean isChunkNear(ChunkResult result, Vec3 eye, double limitSquared) {
         double dx = result.chunkX() * CHUNK_SIZE + CHUNK_SIZE / 2.0 - eye.x;
         double dz = result.chunkZ() * CHUNK_SIZE + CHUNK_SIZE / 2.0 - eye.z;
         return dx * dx + dz * dz <= CHUNK_PREFILTER_FACTOR * limitSquared;

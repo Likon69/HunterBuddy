@@ -5,7 +5,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterCrossingHold {
     private HunterDimension arrivalSupplyIn;

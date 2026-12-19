@@ -3,8 +3,8 @@ package com.hunterbuddy.modules.flowesp;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.world.World;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 
 final class FlowCache {
     private final DimensionCache overworld;
@@ -25,8 +25,8 @@ final class FlowCache {
         return nether;
     }
 
-    DimensionCache of(RegistryKey<World> dimension) {
-        return dimension == World.NETHER ? nether : overworld;
+    DimensionCache of(ResourceKey<Level> dimension) {
+        return dimension == Level.NETHER ? nether : overworld;
     }
 
     boolean beginScan(long chunkKey) {

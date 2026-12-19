@@ -10,8 +10,7 @@ import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
 
 public final class MineReturnTree {
@@ -25,8 +24,8 @@ public final class MineReturnTree {
                 if (mine.facts() == null) return;
                 List<Long> positions = new ArrayList<>(mine.facts().stairs());
                 Collections.reverse(positions);
-                for (Long position : positions) mine.access().addReturnStep(BlockPos.fromLong(position));
-                if (!mine.access().returnPending()) mine.access().addReturnStep(BlockPos.fromLong(mine.facts().entrance()));
+                for (Long position : positions) mine.access().addReturnStep(BlockPos.of(position));
+                if (!mine.access().returnPending()) mine.access().addReturnStep(BlockPos.of(mine.facts().entrance()));
             }),
             new RepeatUntil("follow-carved-access-back", () -> !mine.access().returnPending(), 2400,
                 new Sequence("native-return-step",

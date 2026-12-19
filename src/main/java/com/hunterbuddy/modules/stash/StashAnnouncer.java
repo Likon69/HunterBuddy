@@ -3,7 +3,7 @@ package com.hunterbuddy.modules.stash;
 import com.hunterbuddy.modules.StashFinder.StashChunk;
 import com.hunterbuddy.util.HuntFeed;
 import com.hunterbuddy.util.SessionStats;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class StashAnnouncer {
     private final StashGeneralSettings general;

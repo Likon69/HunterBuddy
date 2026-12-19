@@ -11,7 +11,7 @@ import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class FindTakeoffPoints extends Action {
     private final Key<BlockPos> originKey;
@@ -66,7 +66,7 @@ public final class FindTakeoffPoints extends Action {
         for (int work = 0; work < 64; work++) {
             if (candidate != null) {
                 if (head < headroom) {
-                    BlockPos pos = candidate.up(++head);
+                    BlockPos pos = candidate.above(++head);
                     if (!world.inBounds(pos) || !world.loaded(pos) || !world.state(pos).isAir()) candidate = null;
                 }
                 if (candidate != null && head == headroom) { if (accepted.test(candidate)) points.add(candidate); candidate = null; }
@@ -83,9 +83,9 @@ public final class FindTakeoffPoints extends Action {
             BlockPos surface = world.surface(origin.getX() + dx, origin.getZ() + dz);
             if (world.identity().dimensionKey().equals("minecraft:the_nether") && origin.getY() < 128) {
                 if (surface != null && surface.getY() >= 128) surface = null;
-                BlockPos nearby = origin.add(dx, 0, dz);
-                if (world.inBounds(nearby) && world.loaded(nearby) && !world.cleared(nearby.down())
-                    && world.state(nearby.down()).getFluidState().isEmpty() && world.state(nearby).isAir()) surface = nearby;
+                BlockPos nearby = origin.offset(dx, 0, dz);
+                if (world.inBounds(nearby) && world.loaded(nearby) && !world.cleared(nearby.below())
+                    && world.state(nearby.below()).getFluidState().isEmpty() && world.state(nearby).isAir()) surface = nearby;
             }
             candidate = surface; head = 0;
         }

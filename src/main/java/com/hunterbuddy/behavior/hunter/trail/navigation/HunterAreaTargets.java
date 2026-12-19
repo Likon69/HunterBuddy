@@ -3,7 +3,7 @@ package com.hunterbuddy.behavior.hunter.trail.navigation;
 import com.hunterbuddy.behavior.hunter.memory.session.HunterRouteSession;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.function.Consumer;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterAreaTargets {
     private final HunterRouteSession session;
@@ -22,7 +22,7 @@ public final class HunterAreaTargets {
     public boolean landing(BlockPos point) { return allowed(point, "landing", landing); }
 
     public boolean platform(BlockPos corner) {
-        return session.area() == null || regear(corner) && regear(corner.add(1, 0, 1));
+        return session.area() == null || regear(corner) && regear(corner.offset(1, 0, 1));
     }
 
     private boolean allowed(BlockPos point, String source, LongOpenHashSet refused) {

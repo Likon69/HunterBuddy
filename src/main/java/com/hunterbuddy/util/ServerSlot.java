@@ -7,15 +7,15 @@ import meteordevelopment.meteorclient.events.game.GameLeftEvent;
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.network.packet.c2s.play.UpdateSelectedSlotC2SPacket;
-import net.minecraft.network.packet.s2c.play.UpdateSelectedSlotS2CPacket;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.protocol.game.ClientboundSetHeldSlotPacket;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.world.entity.player.Inventory;
 
 public final class ServerSlot {
     private static ServerSlot INSTANCE;
 
-    private final MinecraftClient mc = MinecraftClient.getInstance();
+    private final Minecraft mc = Minecraft.getInstance();
     private int serverSlot = -1;
     private boolean serverPicked;
     private boolean sending;
@@ -41,12 +41,12 @@ public final class ServerSlot {
 
     @EventHandler
     private void onSend(PacketEvent.Send event) {
-        if (this.sending || !(event.packet instanceof UpdateSelectedSlotC2SPacket packet)) {
+        if (this.sending || !(event.packet instanceof ServerboundSetCarriedItemPacket packet)) {
             return;
         }
 
-        int slot = packet.getSelectedSlot();
-        if (!PlayerInventory.isValidHotbarIndex(slot) || (slot == this.serverSlot && !this.serverPicked)) {
+        int slot = packet.getSlot();
+        if (!Inventory.isHotbarSlot(slot) || (slot == this.serverSlot && !this.serverPicked)) {
             event.cancel();
             return;
         }
@@ -57,7 +57,7 @@ public final class ServerSlot {
 
     @EventHandler
     private void onReceive(PacketEvent.Receive event) {
-        if (event.packet instanceof UpdateSelectedSlotS2CPacket packet) {
+        if (event.packet instanceof ClientboundSetHeldSlotPacket packet) {
             this.serverSlot = ((UpdateSelectedSlotS2CPacketAccessor) (Object) packet).getSlot();
             this.serverPicked = true;
         }
@@ -69,7 +69,7 @@ public final class ServerSlot {
     }
 
     public void select(int slot) {
-        if (this.mc.player == null || this.mc.getNetworkHandler() == null) {
+        if (this.mc.player == null || this.mc.getConnection() == null) {
             return;
         }
 
@@ -77,13 +77,13 @@ public final class ServerSlot {
             this.serverSlot = this.clientSlot();
         }
 
-        if (PlayerInventory.isValidHotbarIndex(slot) && slot != this.serverSlot) {
+        if (Inventory.isHotbarSlot(slot) && slot != this.serverSlot) {
             this.send(slot);
         }
     }
 
     public void resync() {
-        if (this.mc.player == null || this.mc.getNetworkHandler() == null) {
+        if (this.mc.player == null || this.mc.getConnection() == null) {
             return;
         }
 
@@ -101,7 +101,7 @@ public final class ServerSlot {
         this.sending = true;
 
         try {
-            this.mc.getNetworkHandler().sendPacket(new UpdateSelectedSlotC2SPacket(slot));
+            this.mc.getConnection().send(new ServerboundSetCarriedItemPacket(slot));
             this.serverPicked = false;
             this.serverSlot = slot;
         } finally {

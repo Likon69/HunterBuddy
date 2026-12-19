@@ -7,7 +7,7 @@ import com.hunterbuddy.behavior.hunter.memory.regions.HunterGrid;
 import com.hunterbuddy.behavior.hunter.spatial.HunterCell;
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import java.util.List;
-import net.minecraft.server.network.ChunkFilter;
+import net.minecraft.server.level.ChunkTrackingView;
 
 public final class HunterFrontTerrain implements HunterFrontPath.Terrain, HunterFrontGoal.Aim {
     private static final int CELL_BLOCKS = 16;
@@ -105,7 +105,7 @@ public final class HunterFrontTerrain implements HunterFrontPath.Terrain, Hunter
             int x = navigation.x() + dx;
             int z = navigation.z() + dz;
             long cell = HunterCell.key(x, z);
-            if (ChunkFilter.isWithinDistance(navigation.x(), navigation.z(), reach, x, z, false)
+            if (ChunkTrackingView.isWithinDistance(navigation.x(), navigation.z(), reach, x, z, false)
                 && !exclusions.outsideArea(cell) && !grid.wasReceived(cell)) return true;
         }
         return false;

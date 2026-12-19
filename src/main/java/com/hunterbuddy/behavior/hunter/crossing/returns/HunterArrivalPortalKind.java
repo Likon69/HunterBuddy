@@ -4,8 +4,8 @@ import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossing;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalShape;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.Direction;
+import net.minecraft.tags.FluidTags;
 
 public enum HunterArrivalPortalKind {
     SHAPE, DROWNED;
@@ -43,10 +43,10 @@ public enum HunterArrivalPortalKind {
 
     private static boolean waterBeside(HunterRoute route, HunterPortalShape shape) {
         if (!shape.contains(route.world().feet())) return false;
-        Direction normal = shape.along().rotateYClockwise();
+        Direction normal = shape.along().getClockWise();
         for (Direction side : new Direction[] {normal, normal.getOpposite()}) for (int column = 0; column < shape.width(); column++) {
-            var cell = shape.base().offset(side).offset(shape.along(), column);
-            if (route.world().loaded(cell) && route.world().state(cell).getFluidState().isIn(FluidTags.WATER)) return true;
+            var cell = shape.base().relative(side).relative(shape.along(), column);
+            if (route.world().loaded(cell) && route.world().state(cell).getFluidState().is(FluidTags.WATER)) return true;
         }
         return false;
     }

@@ -1,11 +1,10 @@
 package com.hunterbuddy.modules.stash;
 
 import com.hunterbuddy.modules.StashFinder.StashChunk;
-import net.minecraft.util.math.ChunkPos;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import net.minecraft.world.level.ChunkPos;
 
 public final class StashLedger {
     private final StashFileStore store = new StashFileStore();

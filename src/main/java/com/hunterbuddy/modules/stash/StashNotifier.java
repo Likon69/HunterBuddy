@@ -5,10 +5,9 @@ import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.utils.network.MeteorExecutor;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
 import meteordevelopment.meteorclient.utils.render.MeteorToast;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.item.Items;
-import net.minecraft.sound.SoundEvents;
-
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.Items;
 import java.util.function.Supplier;
 
 public final class StashNotifier {
@@ -53,7 +52,7 @@ public final class StashNotifier {
     }
 
     private void toast() {
-        MeteorClient.mc.getToastManager().add(
+        MeteorClient.mc.getToastManager().addToast(
             new MeteorToast.Builder(title.get()).icon(Items.CHEST).text("Stash Found!").build());
     }
 
@@ -72,6 +71,6 @@ public final class StashNotifier {
 
     private static void play(float pitch) {
         MeteorClient.mc.execute(() -> MeteorClient.mc.getSoundManager()
-            .play(PositionedSoundInstance.master(SoundEvents.ENTITY_EXPERIENCE_ORB_PICKUP, pitch)));
+            .play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, pitch)));
     }
 }

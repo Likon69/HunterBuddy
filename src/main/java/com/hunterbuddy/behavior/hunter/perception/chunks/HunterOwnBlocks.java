@@ -6,7 +6,7 @@ import com.hunterbuddy.behavior.hunter.regear.session.HunterRegear;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterOwnPassages;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterOwnBlocks {
     private final HunterRoute route;
@@ -31,6 +31,6 @@ public final class HunterOwnBlocks {
     }
 
     private boolean near(HunterSignal signal, BlockPos pos) {
-        return pos != null && pos.getSquaredDistance(new BlockPos(signal.x(), signal.y(), signal.z())) <= 4;
+        return pos != null && pos.distSqr(new BlockPos(signal.x(), signal.y(), signal.z())) <= 4;
     }
 }

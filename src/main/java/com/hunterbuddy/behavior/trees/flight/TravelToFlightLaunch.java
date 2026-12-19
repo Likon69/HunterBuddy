@@ -8,8 +8,7 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.core.runtime.TreeValidator;
 import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
 
 public final class TravelToFlightLaunch extends Node {

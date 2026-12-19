@@ -20,7 +20,7 @@ import com.hunterbuddy.behavior.farmer.knowledge.ZoneKnowledge;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.HashSet;
 import java.util.function.Supplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class VerifySite extends Action {
     private final WorldReader world;
@@ -70,7 +70,7 @@ public final class VerifySite extends Action {
         airborneTicks = 0;
         BlockPos support = access.get();
         if (!zone.contains(ctx.sensors().x(), ctx.sensors().z())
-            || support == null || world.feet().getSquaredDistance(support) > 256
+            || support == null || world.feet().distSqr(support) > 256
             || !zone.containsWithMargin(seed.getX() + 0.5, seed.getZ() + 0.5, FarmerZoneLookup.TARGET_MARGIN)) {
             return unavailable(ctx, "inaccessible", "site must be checked on the ground inside the current zone");
         }

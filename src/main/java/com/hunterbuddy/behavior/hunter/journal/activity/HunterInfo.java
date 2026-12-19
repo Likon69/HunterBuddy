@@ -18,7 +18,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterInfo {
     private static final HunterSupplyKind[] SHOWN = {HunterSupplyKind.ROCKETS, HunterSupplyKind.ELYTRAS, HunterSupplyKind.FOOD, HunterSupplyKind.TOTEMS,

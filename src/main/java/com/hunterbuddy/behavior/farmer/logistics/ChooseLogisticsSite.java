@@ -5,7 +5,7 @@ import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.result.NodeResult;
 import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class ChooseLogisticsSite extends Node {
     private final LogisticsContext logistics;
@@ -24,7 +24,7 @@ public final class ChooseLogisticsSite extends Node {
         if (facts.siteAttempts() == LogisticsSite.MAX_ATTEMPTS) return fail(FailureCode.NO_OPTION, "logistics site attempts exhausted");
         BlockPos pos = facts.siteAttempts() == 0 ? ProtectionRegistry.last(ctx, logistics.mission(), facts) : null;
         facts.noteReusedShelter(pos != null && LogisticsSite.inside(pos, facts.activeZone())
-            && pos.getSquaredDistance(logistics.world().feet()) <= 48 * 48);
+            && pos.distSqr(logistics.world().feet()) <= 48 * 48);
         if (!facts.reusedShelter()) pos = LogisticsSite.choose(logistics.world(), facts.activeZone(), facts.siteAttempts());
         if (pos == null) return fail(FailureCode.NO_OPTION, "no remaining shelter site or platform inside the zone");
         facts.chooseSite(LogisticsFacts.coordinates(pos));

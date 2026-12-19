@@ -35,7 +35,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterAcquireTrail extends Action {
     private static final int ARRIVAL_VIEW_WAIT_TICKS = 20 * 20;

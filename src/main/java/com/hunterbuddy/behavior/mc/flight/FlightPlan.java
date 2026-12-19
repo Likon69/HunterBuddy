@@ -10,10 +10,9 @@ import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.util.GliderSwap;
 import com.hunterbuddy.util.Rockets;
 import java.util.function.Supplier;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneSnapshot;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
@@ -74,14 +73,14 @@ public final class FlightPlan {
         course.clearLanding();
         attempts.resetSites();
         course.prepareCruise(ctx, world, pilot.minimumCruiseY());
-        if (!world.client().world.getWorldBorder().contains(course.destination())) {
+        if (!world.client().level.getWorldBorder().isWithinBounds(course.destination())) {
             throw new OperationFailure(FailureCode.REFUSED, "flight destination outside world border");
         }
         if (atDestination()) return;
         if (world.countMatching(GliderSwap::isGlider) == 0 || bestGlider().isEmpty()) {
             throw new OperationFailure(FailureCode.MISSING_ITEM, "elytra missing for flight");
         }
-        if (!GliderSwap.isChestPiece(world.client().player.getEquippedStack(EquipmentSlot.CHEST))
+        if (!GliderSwap.isChestPiece(world.client().player.getItemBySlot(EquipmentSlot.CHEST))
             && world.countMatching(GliderSwap::isChestPiece) == 0) {
             throw new OperationFailure(FailureCode.MISSING_ITEM, "chestplate missing for landing");
         }
@@ -114,19 +113,19 @@ public final class FlightPlan {
 
     public GliderChoice gliderChoice() {
         var player = world.client().player;
-        int[] remaining = new int[player.getInventory().size()];
+        int[] remaining = new int[player.getInventory().getContainerSize()];
         for (int i = 0; i < remaining.length; i++) {
-            ItemStack stack = player.getInventory().getStack(i);
+            ItemStack stack = player.getInventory().getItem(i);
             remaining[i] = GliderSwap.isGlider(stack) && stack.getCount() == 1 ? remaining(stack) : 0;
         }
-        ItemStack worn = player.getEquippedStack(EquipmentSlot.CHEST);
+        ItemStack worn = player.getItemBySlot(EquipmentSlot.CHEST);
         return GliderChoice.choose(remaining, GliderSwap.isGlider(worn) ? remaining(worn) : 0, renewalThreshold());
     }
 
     public ItemStack bestGlider() {
         ItemStack best = ItemStack.EMPTY;
-        for (int i = 0; i < world.client().player.getInventory().size(); i++) {
-            ItemStack stack = world.client().player.getInventory().getStack(i);
+        for (int i = 0; i < world.client().player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = world.client().player.getInventory().getItem(i);
             if (GliderSwap.isGlider(stack) && stack.getCount() == 1 && remaining(stack) > MIN_GLIDER_REMAINING
                 && (best.isEmpty() || remaining(stack) > remaining(best))) best = stack.copy();
         }
@@ -134,7 +133,7 @@ public final class FlightPlan {
     }
 
     public boolean renewalNeeded() {
-        ItemStack worn = world.client().player.getEquippedStack(EquipmentSlot.CHEST);
+        ItemStack worn = world.client().player.getItemBySlot(EquipmentSlot.CHEST);
         return renewalNeeded(GliderSwap.isGlider(worn) ? remaining(worn) : 0, renewalThreshold(), remaining(bestGlider()));
     }
 
@@ -152,8 +151,8 @@ public final class FlightPlan {
 
     public static int totalDurability(WorldReader world) {
         int total = 0;
-        for (int i = 0; i < world.client().player.getInventory().size(); i++) {
-            ItemStack stack = world.client().player.getInventory().getStack(i);
+        for (int i = 0; i < world.client().player.getInventory().getContainerSize(); i++) {
+            ItemStack stack = world.client().player.getInventory().getItem(i);
             if (GliderSwap.isGlider(stack) && stack.getCount() == 1) total += usableDurability(stack);
         }
         return total;
@@ -168,12 +167,12 @@ public final class FlightPlan {
     }
 
     public boolean atDestination() {
-        return !course.cruiseThrough() && world.client().player.isOnGround() && distance(course.destination()) <= 12
+        return !course.cruiseThrough() && world.client().player.onGround() && distance(course.destination()) <= 12
             && FlightTerrain.landing(world.feet(), world);
     }
 
     public boolean maintenanceNeeded() {
-        return equipmentNeeded() || !world.client().player.isGliding();
+        return equipmentNeeded() || !world.client().player.isFallFlying();
     }
 
     public boolean equipmentNeeded() {
@@ -190,7 +189,7 @@ public final class FlightPlan {
     }
 
     public static int remaining(ItemStack stack) {
-        return stack.isEmpty() ? 0 : stack.isDamageable() ? Math.max(0, stack.getMaxDamage() - stack.getDamage() - 1) : 100000;
+        return stack.isEmpty() ? 0 : stack.isDamageableItem() ? Math.max(0, stack.getMaxDamage() - stack.getDamageValue() - 1) : 100000;
     }
 
     public double speed(Sensors sensors) {

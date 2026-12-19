@@ -15,7 +15,7 @@ import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.lifecycle.InventoryMilestone;
 import com.hunterbuddy.behavior.nodes.timing.WaitUntil;
 import com.hunterbuddy.behavior.trees.flight.FlyToTree;
-import net.minecraft.item.Items;
+import net.minecraft.world.item.Items;
 
 public final class HunterRecoveryLanding {
     private HunterRecoveryLanding() {}
@@ -45,6 +45,6 @@ public final class HunterRecoveryLanding {
     }
 
     private static boolean obsidianAvailable(HunterRoute route) {
-        return route.world().countMatching(stack -> stack.isOf(Items.OBSIDIAN)) > 0;
+        return route.world().countMatching(stack -> stack.is(Items.OBSIDIAN)) > 0;
     }
 }

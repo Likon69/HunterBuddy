@@ -5,8 +5,8 @@ import meteordevelopment.meteorclient.events.render.Render3DEvent;
 import meteordevelopment.meteorclient.renderer.Renderer3D;
 import meteordevelopment.meteorclient.utils.render.RenderUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.world.phys.Vec3;
 
 public final class TracerRenderer {
     private static final int CHUNK_SIZE = 16;
@@ -23,26 +23,26 @@ public final class TracerRenderer {
 
     public void render(Render3DEvent event) {
         if (board.isEmpty() || MeteorClient.mc.player == null) return;
-        Vec3d viewer = MeteorClient.mc.player.getEntityPos();
+        Vec3 viewer = MeteorClient.mc.player.position();
         board.removeNear(viewer, settings.hideAtDistance.get());
         if (!settings.renderTracer.get() && !settings.renderColumn.get()) return;
-        for (Vec3d point : board.all().values()) {
+        for (Vec3 point : board.all().values()) {
             if (TracerBoard.horizontalDistance(viewer, point) > settings.maxTraceDistance.get()) continue;
             if (settings.renderTracer.get()) drawLine(event, point);
             if (settings.renderColumn.get()) drawColumn(event.renderer, point);
         }
     }
 
-    private void drawLine(Render3DEvent event, Vec3d point) {
-        Vec3d from = RenderUtils.center;
+    private void drawLine(Render3DEvent event, Vec3 point) {
+        Vec3 from = RenderUtils.center;
         event.renderer.line(from.x, from.y, from.z, point.x, point.y, point.z, settings.tracerColor.get());
     }
 
-    private void drawColumn(Renderer3D renderer, Vec3d point) {
-        ClientWorld world = MeteorClient.mc.world;
+    private void drawColumn(Renderer3D renderer, Vec3 point) {
+        ClientLevel world = MeteorClient.mc.level;
         double west = ((int) point.x - CHUNK_CENTER_OFFSET >> CHUNK_SHIFT) << CHUNK_SHIFT;
         double north = ((int) point.z - CHUNK_CENTER_OFFSET >> CHUNK_SHIFT) << CHUNK_SHIFT;
-        double bottom = world.getBottomY();
+        double bottom = world.getMinY();
         double top = bottom + world.getHeight();
         Square square = new Square(west, north, west + CHUNK_SIZE, north + CHUNK_SIZE);
         Color color = settings.columnColor.get();

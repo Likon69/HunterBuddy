@@ -4,7 +4,7 @@ import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import java.util.OptionalInt;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterClimbRule {
     private static final int POINT_HEADROOM = 3;
@@ -23,7 +23,7 @@ public final class HunterClimbRule {
     BlockPos goal(Sensors sensors, BlockPos point, BlockPos carrot, BlockPos commanded) {
         if (!sensors.gliding()) return carrot;
         var world = route.world();
-        BlockPos feet = BlockPos.ofFloored(sensors.x(), sensors.y(), sensors.z());
+        BlockPos feet = BlockPos.containing(sensors.x(), sensors.y(), sensors.z());
         OptionalInt lavaY = HunterGroundBelow.lavaSurface(world, feet);
         int margin = route.settings().integer("lava-anchor-margin");
         double fall = HunterDropPhysics.predict(sensors).fall();
@@ -49,7 +49,7 @@ public final class HunterClimbRule {
 
     boolean room(Sensors sensors, BlockPos point) {
         var world = route.world();
-        BlockPos feet = BlockPos.ofFloored(sensors.x(), sensors.y(), sensors.z());
+        BlockPos feet = BlockPos.containing(sensors.x(), sensors.y(), sensors.z());
         OptionalInt lavaY = HunterGroundBelow.lavaSurface(world, feet);
         if (lavaY.isEmpty()) return false;
         Plan plan = plan(sensors, point, feet, lavaY.getAsInt(), route.settings().integer("lava-anchor-margin"), HunterDropPhysics.predict(sensors).fall());
@@ -65,7 +65,7 @@ public final class HunterClimbRule {
         int needed = Math.min(Math.max(0, goal.getY() - feet.getY()), HunterCavity.MAX_HEIGHT);
         int free = HunterCavity.freeAbove(world, feet, needed);
         boolean column = free >= needed;
-        boolean pointFree = world.inBounds(goal) && world.loaded(goal) && world.state(goal).getCollisionShape(world.client().world, goal).isEmpty()
+        boolean pointFree = world.inBounds(goal) && world.loaded(goal) && world.state(goal).getCollisionShape(world.client().level, goal).isEmpty()
             && HunterCavity.freeAbove(world, goal, POINT_HEADROOM) >= POINT_HEADROOM;
         return new Plan(goal, column && pointFree, free, needed);
     }

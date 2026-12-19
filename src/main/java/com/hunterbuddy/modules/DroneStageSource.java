@@ -6,10 +6,10 @@ import com.hunterbuddy.render.DroneSceneReader;
 import com.hunterbuddy.render.DroneStage;
 import java.util.List;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 public final class DroneStageSource {
     private static final double TARGET_HOLD_SECONDS = 0.6;
@@ -32,7 +32,7 @@ public final class DroneStageSource {
         return detector != null && detector.isBusyFarming();
     }
 
-    public DroneStage read(World world, LivingEntity player, Vec3d focus, double dt, float tickProgress, boolean combatEnabled) {
+    public DroneStage read(Level world, LivingEntity player, Vec3 focus, double dt, float tickProgress, boolean combatEnabled) {
         SpawnerDetector detector = Modules.get().get(SpawnerDetector.class);
         KillAuraPlus aura = Modules.get().get(KillAuraPlus.class);
         boolean busy = detector != null && detector.isBusyFarming();
@@ -45,14 +45,14 @@ public final class DroneStageSource {
         boolean combat = tailSeconds > 0.0;
 
         Entity target = combat && aura != null ? aura.target() : null;
-        Vec3d interest = target == null ? null : target.getLerpedPos(tickProgress).add(0.0, target.getHeight() * 0.5, 0.0);
+        Vec3 interest = target == null ? null : target.getPosition(tickProgress).add(0.0, target.getBbHeight() * 0.5, 0.0);
 
         boolean climbing = climbDetector.update(world, player, focus, scene, dt);
 
         return new DroneStage(scene, corners(detector, scene), interest, combat, climbing);
     }
 
-    private static List<Vec3d> corners(SpawnerDetector detector, DroneScene scene) {
+    private static List<Vec3> corners(SpawnerDetector detector, DroneScene scene) {
         if (detector == null || scene != DroneScene.ROOM) return List.of();
 
         SpawnerDetector.Site site = detector.getAutoSite();
@@ -64,6 +64,6 @@ public final class DroneStageSource {
         double east = room.cx() + room.k() + 0.5;
         double north = room.cz() - room.p() + 0.5;
         double south = room.cz() + room.p() + 0.5;
-        return List.of(new Vec3d(west, y, north), new Vec3d(east, y, north), new Vec3d(east, y, south), new Vec3d(west, y, south));
+        return List.of(new Vec3(west, y, north), new Vec3(east, y, north), new Vec3(east, y, south), new Vec3(west, y, south));
     }
 }

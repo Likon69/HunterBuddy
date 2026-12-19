@@ -4,7 +4,7 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.function.DoubleSupplier;
 import java.util.function.Supplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class FlightCourse {
     private boolean returning;
@@ -30,8 +30,8 @@ public final class FlightCourse {
     public boolean cruiseThrough() { return cruiseThrough; }
 
     void initialize(Supplier<BlockPos> destinationSource, Supplier<BlockPos> homeSource, WorldReader world) {
-        destination = destinationSource.get().toImmutable();
-        home = homeSource.get().toImmutable();
+        destination = destinationSource.get().immutable();
+        home = homeSource.get().immutable();
         worldKey = world.storageKey();
     }
 
@@ -39,7 +39,7 @@ public final class FlightCourse {
         bestDistance = Double.POSITIVE_INFINITY;
         improvedAt = ctx.tick();
         altitude = Math.max(world.feet().getY() + 24, minimumCruiseY);
-        if (world.client().world.getDimension().hasCeiling() && world.feet().getY() < 128) {
+        if (world.client().level.dimensionType().hasCeiling() && world.feet().getY() < 128) {
             altitude = Math.min(112, world.feet().getY() + 16);
         }
         altitude = Math.min(world.topY() - 8, altitude);

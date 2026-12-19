@@ -1,18 +1,18 @@
 package com.hunterbuddy.behavior.hunter.flight.travel;
 
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public final class HunterPresence {
-    private final MinecraftClient client;
+    private final Minecraft client;
     private final HunterSettings settings;
     private long lastNearbyPlayer;
 
-    public HunterPresence(MinecraftClient client, HunterSettings settings) { this.client = client; this.settings = settings; }
+    public HunterPresence(Minecraft client, HunterSettings settings) { this.client = client; this.settings = settings; }
 
     public void scan() {
-        if (client.world.getPlayers().stream().anyMatch(player -> player != client.player
-            && player.squaredDistanceTo(client.player) <= (double) settings.integer("player-radius") * settings.integer("player-radius"))) {
+        if (client.level.players().stream().anyMatch(player -> player != client.player
+            && player.distanceToSqr(client.player) <= (double) settings.integer("player-radius") * settings.integer("player-radius"))) {
             lastNearbyPlayer = System.currentTimeMillis();
         }
     }

@@ -13,11 +13,11 @@ import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.behavior.resource.SlotIntent;
 import com.hunterbuddy.util.GliderSwap;
-import net.minecraft.component.EnchantmentEffectComponentTypes;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.Hand;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 public final class SwapArmor extends Action {
     private final boolean elytra;
@@ -41,32 +41,32 @@ public final class SwapArmor extends Action {
 
     @Override
     protected NodeResult onActionTick(TickContext ctx) {
-        ItemStack worn = world.client().player.getEquippedStack(EquipmentSlot.CHEST);
+        ItemStack worn = world.client().player.getItemBySlot(EquipmentSlot.CHEST);
         if (!emitted && matches(worn)) return Success.INSTANCE;
         if (emitted) {
-            if (ItemStack.areEqual(expected, worn) && outputs.inventory().playerVersion() > version && outputs.inventory().confirmedChest(expected)) {
+            if (ItemStack.matches(expected, worn) && outputs.inventory().playerVersion() > version && outputs.inventory().confirmedChest(expected)) {
                 journal.milestone(ctx, "armor equipped=" + (elytra ? "elytra" : "chestplate"));
                 return Success.INSTANCE;
             }
             return new Running("waiting for server chest equipment");
         }
-        if (EnchantmentHelper.hasAnyEnchantmentsWith(worn, EnchantmentEffectComponentTypes.PREVENT_ARMOR_CHANGE)
+        if (EnchantmentHelper.has(worn, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE)
             && !world.client().player.isCreative()) return fail(FailureCode.REFUSED, "chest equipment has Curse of Binding");
         int slot = world.findSlot(this::matches);
         if (slot < 0) return fail(FailureCode.MISSING_ITEM, "requested chest equipment absent from hotbar");
         outputs.slot(ctx.owner(), new SlotIntent(slot, true));
         if (ctx.sensors().selectedSlot() != slot || ctx.sensors().serverSlot() != slot || !outputs.slotSettled(slot)) return new Running("selecting chest equipment");
-        expected = world.client().player.getInventory().getStack(slot).copy();
+        expected = world.client().player.getInventory().getItem(slot).copy();
         if (expected.getCount() != 1) return fail(FailureCode.REFUSED, "equip a single armor item: stacked armor can drop the worn item");
         outputs.inventory().observePlayer();
         version = outputs.inventory().playerVersion();
         EquipmentSwapLine.write(by, worn, expected);
-        GliderSwap.swapSilently(Hand.MAIN_HAND);
+        GliderSwap.swapSilently(InteractionHand.MAIN_HAND);
         emitted = true;
         return new Running("confirming worn chest equipment");
     }
 
     private boolean matches(ItemStack stack) {
-        return !stack.willBreakNextUse() && (elytra ? GliderSwap.isGlider(stack) : GliderSwap.isChestPiece(stack));
+        return !stack.nextDamageWillBreak() && (elytra ? GliderSwap.isGlider(stack) : GliderSwap.isChestPiece(stack));
     }
 }

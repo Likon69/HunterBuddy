@@ -57,7 +57,7 @@ public final class HunterWatchSetbacks extends Action {
             noteEntryBurst(total);
             if (seen >= 0 && total > seen) {
                 route.runtime().log(HunterSetbackLine.of(total - seen, total, route.branch().stage(), HunterActivity.current().action(),
-                    ctx.sensors().movementHolder(), route.world().client().player != null && route.world().client().player.isSneaking(),
+                    ctx.sensors().movementHolder(), route.world().client().player != null && route.world().client().player.isShiftKeyDown(),
                     ctx.sensors().onGround(), ctx.sensors().gliding(), ctx.sensors().regearRunning()));
                 if (ctx.tick() - contextAt >= CONTEXT_GAP_TICKS) {
                     contextAt = ctx.tick();
@@ -116,29 +116,29 @@ public final class HunterWatchSetbacks extends Action {
     private void noteTick(TickContext ctx) {
         var player = route.world().client().player;
         if (player == null) return;
-        var keys = player.input.playerInput;
+        var keys = player.input.keyPresses;
         String sentNow = String.valueOf(sentMovement.take());
         if (ticks.size() == TICKS_KEPT) ticks.removeFirst();
         ticks.addLast(String.format(Locale.ROOT, "t%d %s%s%s%s%s%s%s g=%s sn=%s pos=%.2f,%.2f,%.2f v=%.3f,%.3f,%.3f yaw=%.0f", ctx.tick(),
-            keys.forward() ? "W" : "", keys.backward() ? "S" : "", keys.left() ? "A" : "", keys.right() ? "D" : "", keys.jump() ? "J" : "", keys.sneak() ? "C" : "",
-            keys.sprint() ? "R" : "", player.isOnGround() ? 1 : 0, player.isSneaking() ? 1 : 0, player.getX(), player.getY(), player.getZ(),
-            player.getVelocity().x, player.getVelocity().y, player.getVelocity().z, player.getYaw()) + " sent=" + sentNow);
+            keys.forward() ? "W" : "", keys.backward() ? "S" : "", keys.left() ? "A" : "", keys.right() ? "D" : "", keys.jump() ? "J" : "", keys.shift() ? "C" : "",
+            keys.sprint() ? "R" : "", player.onGround() ? 1 : 0, player.isShiftKeyDown() ? 1 : 0, player.getX(), player.getY(), player.getZ(),
+            player.getDeltaMovement().x, player.getDeltaMovement().y, player.getDeltaMovement().z, player.getYRot()) + " sent=" + sentNow);
         if (entryActive) addEntryTick(ctx, player, keys, sentNow);
     }
 
-    private void addEntryTick(TickContext ctx, net.minecraft.client.network.ClientPlayerEntity player, net.minecraft.util.PlayerInput keys, String sentNow) {
+    private void addEntryTick(TickContext ctx, net.minecraft.client.player.LocalPlayer player, net.minecraft.world.entity.player.Input keys, String sentNow) {
         var feet = route.world().feet();
         var check = route.crossingRun().skip();
-        net.minecraft.util.math.BlockPos base = null;
+        net.minecraft.core.BlockPos base = null;
         if (check != null) {
             var site = check.portalState().site();
             var shape = check.portal(check.targetDimension());
             base = site != null ? site.origin() : shape != null ? shape.base() : null;
         }
         String line = "t" + ctx.tick() + " " + (keys.forward() ? "W" : "") + (keys.backward() ? "S" : "") + (keys.left() ? "A" : "") + (keys.right() ? "D" : "")
-            + (keys.jump() ? "J" : "") + (keys.sneak() ? "C" : "") + (keys.sprint() ? "R" : "") + " pos=" + player.getX() + "," + player.getY() + "," + player.getZ()
-            + " g=" + (player.isOnGround() ? 1 : 0) + " hc=" + (player.horizontalCollision ? 1 : 0) + " vc=" + (player.verticalCollision ? 1 : 0)
-            + " under=" + blockName(feet.down()) + " feetBlock=" + blockName(feet) + " base=" + (base == null ? "none" : base.toShortString() + ":" + blockName(base) + "/" + blockName(base.up()))
+            + (keys.jump() ? "J" : "") + (keys.shift() ? "C" : "") + (keys.sprint() ? "R" : "") + " pos=" + player.getX() + "," + player.getY() + "," + player.getZ()
+            + " g=" + (player.onGround() ? 1 : 0) + " hc=" + (player.horizontalCollision ? 1 : 0) + " vc=" + (player.verticalCollision ? 1 : 0)
+            + " under=" + blockName(feet.below()) + " feetBlock=" + blockName(feet) + " base=" + (base == null ? "none" : base.toShortString() + ":" + blockName(base) + "/" + blockName(base.above()))
             + " sent=" + sentNow;
         if (entryFirst.size() < ENTRY_FIRST_TICKS) entryFirst.add(line);
         if (entryRecent.size() == ENTRY_AROUND_TICKS) entryRecent.removeFirst();
@@ -148,7 +148,7 @@ public final class HunterWatchSetbacks extends Action {
         entryLast.addLast(line);
     }
 
-    private String blockName(net.minecraft.util.math.BlockPos pos) {
-        return route.world().loaded(pos) ? net.minecraft.registry.Registries.BLOCK.getId(route.world().state(pos).getBlock()).getPath() : "unloaded";
+    private String blockName(net.minecraft.core.BlockPos pos) {
+        return route.world().loaded(pos) ? net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(route.world().state(pos).getBlock()).getPath() : "unloaded";
     }
 }

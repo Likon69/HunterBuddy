@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.farmer.profile.FarmerCatalog;
 import com.hunterbuddy.behavior.farmer.profile.FarmerProfile;
 import com.hunterbuddy.behavior.farmer.profile.FarmerStepConfig;

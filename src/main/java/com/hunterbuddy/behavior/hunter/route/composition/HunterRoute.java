@@ -52,7 +52,7 @@ import com.hunterbuddy.behavior.mc.inventory.EquipmentJournal;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.resource.Outputs;
 import java.util.Objects;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterRoute {
 

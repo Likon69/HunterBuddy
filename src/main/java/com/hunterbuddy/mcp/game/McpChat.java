@@ -15,8 +15,8 @@ public final class McpChat {
     public McpChat(McpCoords coords) { this.coords = coords; }
     @EventHandler
     private synchronized void received(ReceiveMessageEvent event) {
-        var world = net.minecraft.client.MinecraftClient.getInstance().world;
-        accept(event.getMessage().getString(), world == null ? "unknown" : world.getRegistryKey().getValue().toString());
+        var world = net.minecraft.client.Minecraft.getInstance().level;
+        accept(event.getMessage().getString(), world == null ? "unknown" : world.dimension().identifier().toString());
     }
     public synchronized void accept(String message, String dimension) {
         messages.addLast(new Message(++next, message, dimension));

@@ -1,12 +1,12 @@
 package com.hunterbuddy.modules.tradingsystem.stages;
 
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.MerchantScreen;
-import net.minecraft.util.Hand;
-import net.minecraft.util.PlayerInput;
-import net.minecraft.util.hit.EntityHitResult;
 import com.hunterbuddy.modules.tradingsystem.ExperienceTraderModule;
 import com.hunterbuddy.modules.tradingsystem.utilites.Stage;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.MerchantScreen;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.phys.EntityHitResult;
 
 
 public class OpenTradeMenu extends Stage {
@@ -20,20 +20,20 @@ public class OpenTradeMenu extends Stage {
     @Override
     public boolean work() {
         if (!this.isPacketSent) {
-            if (client.currentScreen instanceof HandledScreen<?>) {
-                client.player.closeHandledScreen();
+            if (client.screen instanceof AbstractContainerScreen<?>) {
+                client.player.closeContainer();
                 return false;
             }
             var player = getPlayer();
             var target = requireNonNull(super.mainModule.getTarget());
-            var interactionManager = requireNonNull(client.interactionManager);
-            PlayerInput input = player.input.playerInput;
-            player.input.playerInput = new PlayerInput(input.forward(), input.backward(), input.left(), input.right(), input.jump(), false, input.sprint());
+            var interactionManager = requireNonNull(client.gameMode);
+            Input input = player.input.keyPresses;
+            player.input.keyPresses = new Input(input.forward(), input.backward(), input.left(), input.right(), input.jump(), false, input.sprint());
             try {
-                interactionManager.interactEntityAtLocation(player, target, new EntityHitResult(target, target.getBoundingBox().getCenter()), Hand.MAIN_HAND);
-                interactionManager.interactEntity(player, target, Hand.MAIN_HAND);
+                interactionManager.interactAt(player, target, new EntityHitResult(target, target.getBoundingBox().getCenter()), InteractionHand.MAIN_HAND);
+                interactionManager.interact(player, target, InteractionHand.MAIN_HAND);
             } finally {
-                player.input.playerInput = input;
+                player.input.keyPresses = input;
             }
 
             this.isPacketSent = true;
@@ -51,7 +51,7 @@ public class OpenTradeMenu extends Stage {
             }
         }
 
-        boolean isComplete = client.currentScreen != null && client.currentScreen.getClass().equals(MerchantScreen.class);
+        boolean isComplete = client.screen != null && client.screen.getClass().equals(MerchantScreen.class);
 
         if (isComplete) {
             reset();

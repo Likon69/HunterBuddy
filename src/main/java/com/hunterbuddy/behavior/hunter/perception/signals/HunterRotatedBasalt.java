@@ -1,15 +1,15 @@
 package com.hunterbuddy.behavior.hunter.perception.signals;
 
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.state.property.Properties;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 public final class HunterRotatedBasalt {
     private HunterRotatedBasalt() {}
 
     public static boolean of(BlockState state) {
-        return state.isOf(Blocks.BASALT) && state.contains(Properties.AXIS) && rotated(state.get(Properties.AXIS));
+        return state.is(Blocks.BASALT) && state.hasProperty(BlockStateProperties.AXIS) && rotated(state.getValue(BlockStateProperties.AXIS));
     }
 
     static boolean rotated(Direction.Axis axis) { return axis != Direction.Axis.Y; }

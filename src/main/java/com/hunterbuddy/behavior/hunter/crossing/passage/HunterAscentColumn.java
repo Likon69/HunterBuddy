@@ -1,16 +1,16 @@
 package com.hunterbuddy.behavior.hunter.crossing.passage;
 
 import com.hunterbuddy.behavior.mc.world.WorldReader;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.FallingBlock;
 import com.hunterbuddy.behavior.resource.Outputs;
-import net.minecraft.fluid.FluidState;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.tag.FluidTags;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
 
 public final class HunterAscentColumn {
     static final int UNKNOWN_BLOCKS = -1;
@@ -39,8 +39,8 @@ public final class HunterAscentColumn {
             if (!world.inBounds(pos) || !world.loaded(pos)) return new Reading(UNKNOWN_BLOCKS, solid, solidBlocks == 0, lava, water, falling, solidBlocks, airBlocks, ceiling);
             BlockState state = world.state(pos);
             FluidState fluid = state.getFluidState();
-            lava |= fluid.isIn(FluidTags.LAVA);
-            water |= fluid.isIn(FluidTags.WATER);
+            lava |= fluid.is(FluidTags.LAVA);
+            water |= fluid.is(FluidTags.WATER);
             if (state.getBlock() instanceof FallingBlock) falling++;
             if (y < feet.getY() + BODY_TOP_ROW) continue;
             if (full(world, pos)) solidBlocks++;
@@ -55,13 +55,13 @@ public final class HunterAscentColumn {
     }
 
     static boolean full(WorldReader world, BlockPos pos) {
-        return world.inBounds(pos) && world.loaded(pos) && !world.state(pos).getCollisionShape(world.client().world, pos).isEmpty();
+        return world.inBounds(pos) && world.loaded(pos) && !world.state(pos).getCollisionShape(world.client().level, pos).isEmpty();
     }
 
     static List<BlockPos> ceiling(WorldReader world) {
         var player = world.client().player;
-        Box box = player.getBoundingBox();
-        return HunterAscentCeiling.cells(box.maxY, player.getEyePos(), player.getBlockInteractionRange(), pos -> full(world, pos));
+        AABB box = player.getBoundingBox();
+        return HunterAscentCeiling.cells(box.maxY, player.getEyePosition(), player.blockInteractionRange(), pos -> full(world, pos));
     }
 
     static BlockPos headroomBlock(WorldReader world, int cells) {
@@ -73,8 +73,8 @@ public final class HunterAscentColumn {
         BlockPos feet = world.feet();
         for (int dx = -SIDE_BLOCKS; dx <= SIDE_BLOCKS; dx++) for (int dz = -SIDE_BLOCKS; dz <= SIDE_BLOCKS; dz++) {
             for (int up = 0; up <= BODY_CELLS_ABOVE_FEET; up++) {
-                BlockPos pos = feet.add(dx, up, dz);
-                if (world.inBounds(pos) && world.loaded(pos) && world.state(pos).getFluidState().isIn(FluidTags.LAVA)) return true;
+                BlockPos pos = feet.offset(dx, up, dz);
+                if (world.inBounds(pos) && world.loaded(pos) && world.state(pos).getFluidState().is(FluidTags.LAVA)) return true;
             }
         }
         return false;
@@ -101,7 +101,7 @@ public final class HunterAscentColumn {
         for (int y = fromY; y <= toY; y++) {
             BlockPos pos = new BlockPos(column.getX(), y, column.getZ());
             if (!world.inBounds(pos) || !world.loaded(pos)) return false;
-            if (full(world, pos) || world.state(pos).getFluidState().isIn(FluidTags.WATER)) return true;
+            if (full(world, pos) || world.state(pos).getFluidState().is(FluidTags.WATER)) return true;
         }
         return false;
     }
@@ -110,11 +110,11 @@ public final class HunterAscentColumn {
         BlockPos feet = world.feet();
         BlockPos best = null;
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
-            BlockPos cell = feet.add(dx, 0, dz);
-            if ((dx == 0 && dz == 0) || !world.inBounds(cell.up()) || !world.loaded(cell) || !world.loaded(cell.up()) || !diggable(world, outputs, cell)
-                || !diggable(world, outputs, cell.up()) || !world.state(cell.down()).isSolidBlock(world.client().world, cell.down())
+            BlockPos cell = feet.offset(dx, 0, dz);
+            if ((dx == 0 && dz == 0) || !world.inBounds(cell.above()) || !world.loaded(cell) || !world.loaded(cell.above()) || !diggable(world, outputs, cell)
+                || !diggable(world, outputs, cell.above()) || !world.state(cell.below()).isRedstoneConductor(world.client().level, cell.below())
                 || protectedAbove(world, outputs, cell) != null) continue;
-            if (best == null || cell.getSquaredDistance(feet) < best.getSquaredDistance(feet)) best = cell;
+            if (best == null || cell.distSqr(feet) < best.distSqr(feet)) best = cell;
         }
         return best;
     }
@@ -138,26 +138,26 @@ public final class HunterAscentColumn {
     private static BlockPos nearest(BlockPos feet, Predicate<BlockPos> valid) {
         BlockPos best = null;
         for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
-            BlockPos cell = feet.add(dx, 0, dz);
+            BlockPos cell = feet.offset(dx, 0, dz);
             if ((dx == 0 && dz == 0) || !valid.test(cell)) continue;
-            if (best == null || cell.getSquaredDistance(feet) < best.getSquaredDistance(feet)) best = cell;
+            if (best == null || cell.distSqr(feet) < best.distSqr(feet)) best = cell;
         }
         return best;
     }
 
     private static boolean exitable(WorldReader world, Outputs outputs, BlockPos cell) {
-        return world.inBounds(cell.up()) && world.loaded(cell) && world.loaded(cell.up()) && protectedAbove(world, outputs, cell) == null;
+        return world.inBounds(cell.above()) && world.loaded(cell) && world.loaded(cell.above()) && protectedAbove(world, outputs, cell) == null;
     }
 
     private static boolean wadeable(WorldReader world, BlockPos cell) {
-        return world.state(cell).getFluidState().isIn(FluidTags.WATER) && (world.state(cell.up()).isAir() || world.state(cell.up()).getFluidState().isIn(FluidTags.WATER))
-            && !full(world, cell) && !full(world, cell.up());
+        return world.state(cell).getFluidState().is(FluidTags.WATER) && (world.state(cell.above()).isAir() || world.state(cell.above()).getFluidState().is(FluidTags.WATER))
+            && !full(world, cell) && !full(world, cell.above());
     }
 
-    public static String medium(WorldReader world, BlockPos cell) { return world.state(cell).getFluidState().isIn(FluidTags.WATER) ? "water" : "air"; }
+    public static String medium(WorldReader world, BlockPos cell) { return world.state(cell).getFluidState().is(FluidTags.WATER) ? "water" : "air"; }
 
     private static boolean standable(WorldReader world, BlockPos cell) {
-        return world.loaded(cell.down()) && world.state(cell).isAir() && world.state(cell.up()).isAir() && world.state(cell.down()).isSolidBlock(world.client().world, cell.down());
+        return world.loaded(cell.below()) && world.state(cell).isAir() && world.state(cell.above()).isAir() && world.state(cell.below()).isRedstoneConductor(world.client().level, cell.below());
     }
 
     private static String protectedAbove(WorldReader world, Outputs outputs, BlockPos feet) {
@@ -166,7 +166,7 @@ public final class HunterAscentColumn {
             if (!world.inBounds(pos) || !world.loaded(pos)) return null;
             BlockState state = world.state(pos);
             if (state.isAir() || !state.getFluidState().isEmpty()) continue;
-            if (outputs.mining().protectedBlock(pos)) return "protected-block-above type=" + Registries.BLOCK.getId(state.getBlock()) + " y=" + y;
+            if (outputs.mining().protectedBlock(pos)) return "protected-block-above type=" + BuiltInRegistries.BLOCK.getKey(state.getBlock()) + " y=" + y;
         }
         return null;
     }

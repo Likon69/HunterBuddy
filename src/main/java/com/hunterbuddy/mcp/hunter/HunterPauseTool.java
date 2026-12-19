@@ -4,7 +4,7 @@ import com.google.gson.JsonObject;
 import com.hunterbuddy.behavior.hunter.mcp.HunterMcpBridge;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 import com.hunterbuddy.mcp.server.McpClientThread;
 import com.hunterbuddy.mcp.game.McpCoords;
 import com.hunterbuddy.mcp.server.McpInputs;
@@ -16,7 +16,7 @@ public final class HunterPauseTool implements McpTool {
     private final BooleanSupplier gliding;
     private final Supplier<String> pause;
     public HunterPauseTool(McpClientThread client, McpCoords coords) {
-        this(client, coords, () -> MinecraftClient.getInstance().player.isGliding(),
+        this(client, coords, () -> Minecraft.getInstance().player.isFallFlying(),
             () -> HunterMcpBridge.pause(true, coords).toString());
     }
     HunterPauseTool(McpClientThread client, McpCoords coords, BooleanSupplier gliding, Supplier<String> pause) {

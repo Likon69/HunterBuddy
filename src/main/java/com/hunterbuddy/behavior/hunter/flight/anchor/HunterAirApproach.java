@@ -7,7 +7,7 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
 import java.util.List;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterAirApproach {
     public static final int AIR_DISTANCE = 16;
@@ -67,7 +67,7 @@ public final class HunterAirApproach {
         if (HunterApproachDirection.due(direction.aimed(), direction.refined(), distance <= route.settings().decimal("native-arrival-distance"), passed(sensors))) fixDirection(sensors, point, distance);
         BlockPos carrot = carrotBeyond(point, sensors);
         BlockPos next = climbRule == null ? carrot : climbRule.goal(sensors, point, carrot, destination);
-        if (!allowed.test(next)) next = point.withY(next.getY());
+        if (!allowed.test(next)) next = point.atY(next.getY());
         if (destination == null || !allowed.test(destination) || movedEnough(next)) destination = next;
     }
 
@@ -134,11 +134,11 @@ public final class HunterAirApproach {
         double x = point.getX() + 0.5 + direction.x() * lead;
         double z = point.getZ() + 0.5 + direction.z() * lead;
         if (searchTarget && HunterSearchTree.overworldLine(route)) {
-            BlockPos goal = BlockPos.ofFloored(x, point.getY(), z);
-            return goal.withY(Math.max(point.getY(), HunterSearchTree.overworldLineHeight(route, goal)));
+            BlockPos goal = BlockPos.containing(x, point.getY(), z);
+            return goal.atY(Math.max(point.getY(), HunterSearchTree.overworldLineHeight(route, goal)));
         }
         List<HunterGroundPoint> path = List.of(new HunterGroundPoint(sensors.x(), sensors.z()), new HunterGroundPoint(x, z));
-        return BlockPos.ofFloored(x, route.lava().lavaClearance().raise(point.getY(), sensors.feetY(), path), z);
+        return BlockPos.containing(x, route.lava().lavaClearance().raise(point.getY(), sensors.feetY(), path), z);
     }
 
     private boolean movedEnough(BlockPos carrot) {

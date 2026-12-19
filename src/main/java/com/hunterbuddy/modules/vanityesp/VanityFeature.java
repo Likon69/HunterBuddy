@@ -2,7 +2,7 @@ package com.hunterbuddy.modules.vanityesp;
 
 import meteordevelopment.meteorclient.events.entity.player.InteractBlockEvent;
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 interface VanityFeature {
     default void activate() {
@@ -14,7 +14,7 @@ interface VanityFeature {
     default void tick() {
     }
 
-    default void chunkData(WorldChunk chunk) {
+    default void chunkData(LevelChunk chunk) {
     }
 
     default void interact(InteractBlockEvent event) {

@@ -8,8 +8,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
 
 public final class ZoneCoverage {
     private final FarmerZone zone;
@@ -91,7 +91,7 @@ public final class ZoneCoverage {
     }
 
     public void update(int x, int z, CoverageState state) {
-        long chunk = ChunkPos.toLong(x, z);
+        long chunk = ChunkPos.asLong(x, z);
         String key = key(x, z);
         if (included.contains(chunk)) {
             if (memory.state(key) == CoverageState.VERIFIED) verifiedChunks--;

@@ -1,9 +1,9 @@
 package com.hunterbuddy.behavior.hunter.map.scale;
 
+import com.mojang.blaze3d.platform.Window;
 import java.util.function.DoubleConsumer;
 import java.util.function.DoubleSupplier;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.util.Window;
+import net.minecraft.client.Minecraft;
 
 public final class HunterMapUiScale {
     public static final double MIN = 1;
@@ -14,8 +14,8 @@ public final class HunterMapUiScale {
 
     public record Metrics(int framebufferWidth, int framebufferHeight, int gameScale, double uiScale) {
         public static Metrics now() {
-            Window window = MinecraftClient.getInstance().getWindow();
-            return new Metrics(window.getFramebufferWidth(), window.getFramebufferHeight(), window.getScaleFactor(), chosen());
+            Window window = Minecraft.getInstance().getWindow();
+            return new Metrics(window.getWidth(), window.getHeight(), window.getGuiScale(), chosen());
         }
 
         public int width() { return (int) Math.ceil(framebufferWidth / uiScale); }

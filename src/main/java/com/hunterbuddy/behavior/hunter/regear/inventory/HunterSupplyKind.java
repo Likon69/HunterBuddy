@@ -4,18 +4,18 @@ import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import com.hunterbuddy.util.GliderSwap;
 import com.hunterbuddy.util.Rockets;
 import java.util.function.Predicate;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public enum HunterSupplyKind {
-    ENDER_CHESTS("ender chests", stack -> stack.isOf(Items.ENDER_CHEST)),
+    ENDER_CHESTS("ender chests", stack -> stack.is(Items.ENDER_CHEST)),
     CHESTPLATE("chestplate", GliderSwap::isChestPiece),
     ELYTRAS("elytras", stack -> GliderSwap.isGlider(stack) && !worn(stack) && FlightPlan.usableDurability(stack) > 0),
-    LIGHTER("flint and steel", stack -> stack.isOf(Items.FLINT_AND_STEEL) && !stack.willBreakNextUse()),
+    LIGHTER("flint and steel", stack -> stack.is(Items.FLINT_AND_STEEL) && !stack.nextDamageWillBreak()),
     ROCKETS("rockets", Rockets::isPlain),
-    FOOD("gaps", stack -> stack.isOf(Items.ENCHANTED_GOLDEN_APPLE)),
-    TOTEMS("totems", stack -> stack.isOf(Items.TOTEM_OF_UNDYING)),
-    OBSIDIAN("obsidian", stack -> stack.isOf(Items.OBSIDIAN));
+    FOOD("gaps", stack -> stack.is(Items.ENCHANTED_GOLDEN_APPLE)),
+    TOTEMS("totems", stack -> stack.is(Items.TOTEM_OF_UNDYING)),
+    OBSIDIAN("obsidian", stack -> stack.is(Items.OBSIDIAN));
 
     static final int WORN_ELYTRA_PERCENT = 30;
 
@@ -32,6 +32,6 @@ public enum HunterSupplyKind {
     }
 
     private static boolean worn(ItemStack stack) {
-        return (stack.getMaxDamage() - stack.getDamage()) * 100 < stack.getMaxDamage() * WORN_ELYTRA_PERCENT;
+        return (stack.getMaxDamage() - stack.getDamageValue()) * 100 < stack.getMaxDamage() * WORN_ELYTRA_PERCENT;
     }
 }

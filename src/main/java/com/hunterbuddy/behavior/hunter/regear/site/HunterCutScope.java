@@ -6,7 +6,7 @@ import com.hunterbuddy.behavior.core.runtime.Decorator;
 import com.hunterbuddy.behavior.core.runtime.Node;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import java.util.function.BooleanSupplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterCutScope extends Decorator {
     private final HunterRegearPortalExit exit;

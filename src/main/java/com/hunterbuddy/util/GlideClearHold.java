@@ -4,17 +4,16 @@ import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.events.packets.PacketEvent.Receive;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.entity.data.DataTracker;
-import net.minecraft.network.listener.PacketListener;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.c2s.common.CommonPongC2SPacket;
-import net.minecraft.network.packet.s2c.common.CommonPingS2CPacket;
-import net.minecraft.network.packet.s2c.play.EntityTrackerUpdateS2CPacket;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.PacketListener;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.common.ClientboundPingPacket;
+import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
+import net.minecraft.network.syncher.SynchedEntityData;
 
 public final class GlideClearHold {
-   private static final Queue<CommonPingS2CPacket> PINGS = new ConcurrentLinkedQueue<>();
-   private static final Queue<EntityTrackerUpdateS2CPacket> CLEARS = new ConcurrentLinkedQueue<>();
+   private static final Queue<ClientboundPingPacket> PINGS = new ConcurrentLinkedQueue<>();
+   private static final Queue<ClientboundSetEntityDataPacket> CLEARS = new ConcurrentLinkedQueue<>();
    private static volatile Object owner = null;
    private static volatile long heldSince = 0L;
 
@@ -61,19 +60,19 @@ public final class GlideClearHold {
          return false;
       }
 
-      if (event.packet instanceof CommonPingS2CPacket ping) {
+      if (event.packet instanceof ClientboundPingPacket ping) {
          PINGS.add(ping);
          event.cancel();
          return true;
       }
 
-      if (event.packet instanceof EntityTrackerUpdateS2CPacket tracker
+      if (event.packet instanceof ClientboundSetEntityDataPacket tracker
          && tracker.id() == MeteorClient.mc.player.getId()
-         && MeteorClient.mc.player.isGliding()) {
-         for (DataTracker.SerializedEntry<?> entry : tracker.trackedValues()) {
+         && MeteorClient.mc.player.isFallFlying()) {
+         for (SynchedEntityData.DataValue<?> entry : tracker.packedItems()) {
             if (entry.id() == 0 && entry.value() instanceof Byte flags && (flags & 0x80) == 0) {
                if (CLEARS.isEmpty()) {
-                  heldSince = MeteorClient.mc.player.age;
+                  heldSince = MeteorClient.mc.player.tickCount;
                }
 
                CLEARS.add(tracker);
@@ -87,13 +86,13 @@ public final class GlideClearHold {
    }
 
    public static void answerPings() {
-      ClientPlayNetworkHandler handler = MeteorClient.mc.getNetworkHandler();
+      ClientPacketListener handler = MeteorClient.mc.getConnection();
       if (handler == null) {
          PINGS.clear();
          return;
       }
 
-      CommonPingS2CPacket ping;
+      ClientboundPingPacket ping;
       while ((ping = PINGS.poll()) != null) {
          applyPacket(handler, ping);
       }
@@ -104,29 +103,29 @@ public final class GlideClearHold {
    }
 
    public static void flush() {
-      ClientPlayNetworkHandler handler = MeteorClient.mc.getNetworkHandler();
+      ClientPacketListener handler = MeteorClient.mc.getConnection();
       if (handler == null) {
          CLEARS.clear();
          PINGS.clear();
          return;
       }
 
-      EntityTrackerUpdateS2CPacket clear;
+      ClientboundSetEntityDataPacket clear;
       while ((clear = CLEARS.poll()) != null) {
          applyPacket(handler, clear);
       }
 
-      CommonPingS2CPacket ping;
+      ClientboundPingPacket ping;
       while ((ping = PINGS.poll()) != null) {
          applyPacket(handler, ping);
       }
    }
 
    private static <T extends PacketListener> void applyPacket(T listener, Packet<T> packet) {
-      if (MeteorClient.mc.isOnThread()) {
-         packet.apply(listener);
+      if (MeteorClient.mc.isSameThread()) {
+         packet.handle(listener);
       } else {
-         MeteorClient.mc.getPacketApplyBatcher().add(listener, packet);
+         MeteorClient.mc.packetProcessor().scheduleIfPossible(listener, packet);
       }
    }
 }

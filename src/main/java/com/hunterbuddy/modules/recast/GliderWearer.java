@@ -2,8 +2,8 @@ package com.hunterbuddy.modules.recast;
 
 import com.hunterbuddy.modules.mixin.accessors.PlayerInventoryAccessor;
 import com.hunterbuddy.util.GliderSwap;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
 
 public final class GliderWearer {
     private boolean retryPending;
@@ -12,12 +12,12 @@ public final class GliderWearer {
         retryPending = false;
     }
 
-    public void wearForRecovery(ClientPlayerEntity player) {
+    public void wearForRecovery(LocalPlayer player) {
         wear(player);
         retryPending = !wearsGlider(player) && GliderSwap.hasGlider(player);
     }
 
-    public void retryPendingWear(ClientPlayerEntity player) {
+    public void retryPendingWear(LocalPlayer player) {
         if (!retryPending) return;
         if (wearsGlider(player) || !GliderSwap.hasGlider(player)) {
             retryPending = false;
@@ -26,11 +26,11 @@ public final class GliderWearer {
         wear(player);
     }
 
-    private static boolean wearsGlider(ClientPlayerEntity player) {
-        return GliderSwap.isGlider(player.getEquippedStack(EquipmentSlot.CHEST));
+    private static boolean wearsGlider(LocalPlayer player) {
+        return GliderSwap.isGlider(player.getItemBySlot(EquipmentSlot.CHEST));
     }
 
-    private static void wear(ClientPlayerEntity player) {
+    private static void wear(LocalPlayer player) {
         PlayerInventoryAccessor inventory = (PlayerInventoryAccessor) player.getInventory();
         int selectedSlot = inventory.getSelectedSlot();
         GliderSwap.wearGlider(player);

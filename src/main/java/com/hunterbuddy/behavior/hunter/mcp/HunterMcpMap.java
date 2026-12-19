@@ -25,7 +25,7 @@ import com.hunterbuddy.mcp.hunter.McpIds;
 import com.hunterbuddy.mcp.hunter.McpMapLimit;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 final class HunterMcpMap {
     private final McpCoords coords;
@@ -46,14 +46,14 @@ final class HunterMcpMap {
         this.ids = ids;
         this.dimension = dimension;
         this.radius = radius;
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         String server = HunterWorldSession.serverOf(client);
         scope = server + "|" + dimension;
         atlas = HunterAtlasMaps.atlas(server, dimension);
         HunterRuntime runtime = HunterMcpBridge.runtime();
         grid = runtime == null ? atlas.mcpGrid() : runtime.regions().grid(dimension);
         route = runtime == null ? null : runtime.evaluation().mcpRoute();
-        HunterDimension current = HunterDimension.from(client.world.getRegistryKey().getValue().toString());
+        HunterDimension current = HunterDimension.from(client.level.dimension().identifier().toString());
         double factor = current == dimension ? 1 : current == null ? 1 : current.project(1);
         x = client.player.getX() * factor / 16;
         z = client.player.getZ() * factor / 16;
@@ -169,10 +169,10 @@ final class HunterMcpMap {
 
     private void bot() {
         JsonObject bot = HunterMcpBridge.status(coords);
-        var client = MinecraftClient.getInstance();
-        String current = client.world.getRegistryKey().getValue().toString();
+        var client = Minecraft.getInstance();
+        String current = client.level.dimension().identifier().toString();
         bot.add("position", coords.position(current, client.player.getX(), client.player.getY(), client.player.getZ()));
-        bot.addProperty("heading", client.player.getYaw());
+        bot.addProperty("heading", client.player.getYRot());
         bot.addProperty("provenance", "loaded");
         result.add("bot", bot);
     }
@@ -215,14 +215,14 @@ final class HunterMcpMap {
     }
 
     private void selection() {
-        String server = HunterWorldSession.serverOf(MinecraftClient.getInstance());
+        String server = HunterWorldSession.serverOf(Minecraft.getInstance());
         JsonArray selected = new JsonArray();
         for (String value : HunterMapSelection.get(server, dimension)) selected.add(id(value));
         result.add("selection", selected);
     }
 
     private void plan() {
-        String server = HunterWorldSession.serverOf(MinecraftClient.getInstance());
+        String server = HunterWorldSession.serverOf(Minecraft.getInstance());
         JsonArray plan = array("plan");
         HunterSelectionView.View view = HunterSelectionView.get(server);
         if (view == null || view.plan() == null || view.plan().dimension() != dimension) return;
@@ -254,8 +254,8 @@ final class HunterMcpMap {
         JsonObject item = new JsonObject();
         item.addProperty("id", id(id));
         item.add("position", point(cell));
-        boolean loaded = dimension == HunterDimension.from(MinecraftClient.getInstance().world.getRegistryKey().getValue().toString())
-            && MinecraftClient.getInstance().world.getChunkManager().getWorldChunk(HunterCell.x(cell), HunterCell.z(cell)) != null;
+        boolean loaded = dimension == HunterDimension.from(Minecraft.getInstance().level.dimension().identifier().toString())
+            && Minecraft.getInstance().level.getChunkSource().getChunkNow(HunterCell.x(cell), HunterCell.z(cell)) != null;
         boolean analysed = grid != null && grid.cell(HunterCell.x(cell), HunterCell.z(cell)) != null;
         item.addProperty("provenance", analysed ? "analysed" : loaded ? "loaded" : "memory");
         item.addProperty("loaded", loaded);

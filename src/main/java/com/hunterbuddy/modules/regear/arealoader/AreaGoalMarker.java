@@ -2,7 +2,7 @@ package com.hunterbuddy.modules.regear.arealoader;
 
 import com.hunterbuddy.modules.regear.util.MapUtil;
 import com.hunterbuddy.modules.regear.util.XaeroWaypointManager;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class AreaGoalMarker {
     private static final String CATEGORY = "AreaLoader";

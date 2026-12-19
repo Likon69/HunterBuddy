@@ -1,20 +1,20 @@
 package com.hunterbuddy.modules.tradingsystem.stages;
 
 import com.hunterbuddy.util.QuietClicks;
-import net.minecraft.client.gui.screen.ingame.MerchantScreen;
-import net.minecraft.item.Item;
-import net.minecraft.item.Items;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.village.TradeOffer;
 import com.hunterbuddy.modules.tradingsystem.ExperienceTraderModule;
 import com.hunterbuddy.modules.tradingsystem.utilites.Stage;
 
 import java.util.ArrayList;
 import java.util.Optional;
+import net.minecraft.client.gui.screens.inventory.MerchantScreen;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.trading.MerchantOffer;
 
 public class BuyingStage extends Stage {
-    private TradeOffer targetOffer;
+    private MerchantOffer targetOffer;
     private Integer targetIndex;
 
     public BuyingStage(ExperienceTraderModule main) {
@@ -25,7 +25,7 @@ public class BuyingStage extends Stage {
     private int ignoredTicks = 0;
     @Override
     public boolean work() {
-        if (!(client.currentScreen instanceof MerchantScreen tradeScreen)) {
+        if (!(client.screen instanceof MerchantScreen tradeScreen)) {
             super.mainModule.nextRound("trade screen closed");
             return false;
         }
@@ -38,7 +38,7 @@ public class BuyingStage extends Stage {
                 return false;
             }
 
-            this.targetIndex = tradeScreen.getScreenHandler().getRecipes().indexOf(this.targetOffer);
+            this.targetIndex = tradeScreen.getMenu().getOffers().indexOf(this.targetOffer);
 
             setSelectedIndex(tradeScreen, this.targetIndex);
 
@@ -54,7 +54,7 @@ public class BuyingStage extends Stage {
                 return false;
             }
             case 1 -> {
-                Item sellItemType = tradeScreen.getScreenHandler().getSlot(2).getStack().getItem();
+                Item sellItemType = tradeScreen.getMenu().getSlot(2).getItem().getItem();
 
                 if (sellItemType.equals(Items.EXPERIENCE_BOTTLE)) {
                     if (!QuietClicks.readyOrSettle()) return false;
@@ -73,7 +73,7 @@ public class BuyingStage extends Stage {
                     }
                 }
 
-                return this.targetOffer.isDisabled();
+                return this.targetOffer.isOutOfStock();
             }
             default -> throw new IndexOutOfBoundsException(phase);
         }
@@ -84,24 +84,24 @@ public class BuyingStage extends Stage {
         this.phase = 0;
     }
 
-    private TradeOffer findTradeOffer(MerchantScreen tradeScreen) {
-        ArrayList<TradeOffer> offers = tradeScreen.getScreenHandler().getRecipes();
+    private MerchantOffer findTradeOffer(MerchantScreen tradeScreen) {
+        ArrayList<MerchantOffer> offers = tradeScreen.getMenu().getOffers();
 
 
         System.out.println("Available trade offers:");
         offers.forEach(offer -> {
-            System.out.println("Sell: " + offer.copySellItem().getItem() +
-                " First Buy: " + offer.getOriginalFirstBuyItem().getItem() +
-                " Second Buy: " + (offer.getSecondBuyItem().isPresent() ? offer.getSecondBuyItem().get().toString() : "None") +
-                " Disabled: " + offer.isDisabled());
+            System.out.println("Sell: " + offer.assemble().getItem() +
+                " First Buy: " + offer.getBaseCostA().getItem() +
+                " Second Buy: " + (offer.getItemCostB().isPresent() ? offer.getItemCostB().get().toString() : "None") +
+                " Disabled: " + offer.isOutOfStock());
         });
 
-        Optional<TradeOffer> targetOffer = offers.parallelStream()
-            .filter(tradeOffer -> !tradeOffer.isDisabled())
-            .filter(tradeOffer -> tradeOffer.copySellItem().getItem().equals(Items.EXPERIENCE_BOTTLE))
-            .filter(tradeOffer -> tradeOffer.getOriginalFirstBuyItem().getItem().equals(Items.EMERALD))
-            .filter(tradeOffer -> tradeOffer.getOriginalFirstBuyItem().getCount() <= super.mainModule.maxPrice.get())
-            .filter(tradeOffer -> tradeOffer.getSecondBuyItem().isEmpty())
+        Optional<MerchantOffer> targetOffer = offers.parallelStream()
+            .filter(tradeOffer -> !tradeOffer.isOutOfStock())
+            .filter(tradeOffer -> tradeOffer.assemble().getItem().equals(Items.EXPERIENCE_BOTTLE))
+            .filter(tradeOffer -> tradeOffer.getBaseCostA().getItem().equals(Items.EMERALD))
+            .filter(tradeOffer -> tradeOffer.getBaseCostA().getCount() <= super.mainModule.maxPrice.get())
+            .filter(tradeOffer -> tradeOffer.getItemCostB().isEmpty())
             .findAny();
 
         if (targetOffer.isPresent()) {
@@ -114,28 +114,28 @@ public class BuyingStage extends Stage {
     }
 
     private void fillSellContents(MerchantScreen screen) {
-        screen.syncRecipeIndex();
+        screen.postButtonClick();
     }
 
     private void setSelectedIndex(MerchantScreen screen, int index) {
-        screen.selectedIndex = index;
+        screen.shopItem = index;
     }
 
     private void buyProcess(MerchantScreen screen) {
-        Slot slot = screen.getScreenHandler().getSlot(2);
+        Slot slot = screen.getMenu().getSlot(2);
 
-        if (slot.hasStack()) {
-            System.out.println("Attempting to buy: " + slot.getStack().getItem());
+        if (slot.hasItem()) {
+            System.out.println("Attempting to buy: " + slot.getItem().getItem());
         } else {
             System.out.println("No item in slot 2 to buy.");
         }
 
         try {
-            screen.onMouseClick(
+            screen.slotClicked(
                 slot,
                 -1,
                 0,
-                SlotActionType.QUICK_MOVE
+                ClickType.QUICK_MOVE
             );
             System.out.println("Successfully executed the purchase.");
         } catch (Exception e) {

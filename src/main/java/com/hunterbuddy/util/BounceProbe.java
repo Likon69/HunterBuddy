@@ -40,7 +40,7 @@ public final class BounceProbe {
         stop();
 
         try {
-            File file = new File(MeteorClient.mc.runDirectory, "bounce-probe.log");
+            File file = new File(MeteorClient.mc.gameDirectory, "bounce-probe.log");
             writer = new PrintWriter(new BufferedWriter(new FileWriter(file, false)));
             startedAt = System.currentTimeMillis();
             tick = 0;

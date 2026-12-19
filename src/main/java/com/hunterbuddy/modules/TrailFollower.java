@@ -22,14 +22,14 @@ import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.player.Rotations;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.text.Text;
-import net.minecraft.network.packet.s2c.common.DisconnectS2CPacket;
-import net.minecraft.registry.RegistryKey;
-import net.minecraft.util.math.ChunkPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.world.World;
-import net.minecraft.world.chunk.WorldChunk;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.Vec3;
 import xaeroplus.XaeroPlus;
 import xaeroplus.event.ChunkDataEvent;
 import xaeroplus.module.ModuleManager;
@@ -349,8 +349,8 @@ public class TrailFollower extends Module {
     private boolean autoFireworkChangedByUs;
     private TrailFollower.FollowMode followMode;
     private boolean followingTrail = false;
-    private ArrayDeque<Vec3d> trail = new ArrayDeque<>();
-    private ArrayDeque<Vec3d> possibleTrail = new ArrayDeque<>();
+    private ArrayDeque<Vec3> trail = new ArrayDeque<>();
+    private ArrayDeque<Vec3> possibleTrail = new ArrayDeque<>();
     private long lastFoundTrailTime;
     private long lastAheadChunkTime;
     private long lastFoundPossibleTrailTime;
@@ -369,14 +369,14 @@ public class TrailFollower extends Module {
     private double resumeYaw;
     private double resumeDesiredYaw;
     private int resumeChunks;
-    private RegistryKey<World> resumeDimension;
-    private Vec3d resumePos;
+    private ResourceKey<Level> resumeDimension;
+    private Vec3 resumePos;
     private long resumeAt;
     private boolean resumeValid;
     private boolean resumeAwaitingChunk;
-    private RegistryKey<World> activeDimension;
+    private ResourceKey<Level> activeDimension;
     private int baritoneSetGoalTicks = 0;
-    Vec3d posDebug;
+    Vec3 posDebug;
 
     public TrailFollower() {
         super(HunterBuddyAddon.HUNT_CATEGORY, "TrailFollower", "Automatically follows trails in all dimensions.");
@@ -402,17 +402,17 @@ public class TrailFollower extends Module {
         XaeroPlus.EVENT_BUS.unregister(this);
         XaeroPlus.EVENT_BUS.register(this);
         if (this.started) {
-            if (this.mc.player != null && this.mc.world != null) {
-                RegistryKey<World> currentDimension = this.mc.world.getRegistryKey();
+            if (this.mc.player != null && this.mc.level != null) {
+                ResourceKey<Level> currentDimension = this.mc.level.dimension();
                 this.activeDimension = currentDimension;
                 if (this.oppositeDimension.get()) {
-                    if (currentDimension.equals(World.END)) {
+                    if (currentDimension.equals(Level.END)) {
                         this.info("There is no opposite dimension to the end. Disabling TrailFollower");
                         this.toggle();
                         return;
                     }
 
-                    if (currentDimension.equals(World.NETHER)) {
+                    if (currentDimension.equals(Level.NETHER)) {
                         this.info("Following overworld trails from the nether is not supported yet, sorry. Disabling TrailFollower");
                         this.toggle();
                         return;
@@ -421,7 +421,7 @@ public class TrailFollower extends Module {
 
                 if (this.flightMethod.get() != TrailFollower.FollowMode.AUTO) {
                     this.followMode = this.flightMethod.get();
-                } else if (!currentDimension.equals(World.NETHER)) {
+                } else if (!currentDimension.equals(Level.NETHER)) {
                     this.followMode = TrailFollower.FollowMode.YAWLOCK;
                     this.info("You are in the overworld or end, basic yaw mode will be used.");
                 } else {
@@ -436,7 +436,7 @@ public class TrailFollower extends Module {
                     }
                 }
 
-                if (this.followMode == TrailFollower.FollowMode.YAWLOCK && !this.mc.world.getRegistryKey().equals(World.NETHER)) {
+                if (this.followMode == TrailFollower.FollowMode.YAWLOCK && !this.mc.level.dimension().equals(Level.NETHER)) {
                     if (this.overworldFlightMode.get() == TrailFollower.OverworldFlightMode.PITCH40) {
                         Class<? extends Module> pitch40Util = Pitch40.class;
                         Module pitch40UtilModule = Modules.get().get(pitch40Util);
@@ -477,18 +477,18 @@ public class TrailFollower extends Module {
                 }
                 boolean resuming = this.resumeValid && resumeWindowMs > 0L
                     && currentDimension.equals(this.resumeDimension)
-                    && this.mc.player.getEntityPos().distanceTo(this.resumePos) <= this.resumeMaxDistance.get()
+                    && this.mc.player.position().distanceTo(this.resumePos) <= this.resumeMaxDistance.get()
                     && now - this.resumeAt <= resumeWindowMs
-                    && Math.abs(MathHelper.wrapDegrees(this.mc.player.getYaw() - this.resumeYaw)) <= 90.0;
-                this.initialYaw = resuming ? this.resumeYaw : this.getActualYaw(this.mc.player.getYaw());
+                    && Math.abs(Mth.wrapDegrees(this.mc.player.getYRot() - this.resumeYaw)) <= 90.0;
+                this.initialYaw = resuming ? this.resumeYaw : this.getActualYaw(this.mc.player.getYRot());
                 this.hasInitialDirection = true;
-                double seedYaw = resuming ? this.resumeYaw : this.mc.player.getYaw();
-                Vec3d offset = new Vec3d(
+                double seedYaw = resuming ? this.resumeYaw : this.mc.player.getYRot();
+                Vec3 offset = new Vec3(
                         Math.sin(-seedYaw * Math.PI / 180.0), 0.0, Math.cos(-seedYaw * Math.PI / 180.0)
                     )
                     .normalize()
-                    .multiply(this.pathDistance.get());
-                Vec3d targetPos = this.mc.player.getEntityPos().add(offset);
+                    .scale(this.pathDistance.get());
+                Vec3 targetPos = this.mc.player.position().add(offset);
 
                 for (int i = 0; i < this.maxTrailLength.get().intValue() * this.startDirectionWeighting.get(); i++) {
                     this.trail.add(targetPos);
@@ -527,12 +527,12 @@ public class TrailFollower extends Module {
 
     @Override
     public void onDeactivate() {
-        if (this.followingTrail && this.mc.player != null && this.mc.world != null) {
+        if (this.followingTrail && this.mc.player != null && this.mc.level != null) {
             this.resumeYaw = this.heading.steady();
             this.resumeDesiredYaw = this.heading.wanted();
             this.resumeChunks = this.chunksFoundSinceStart;
-            this.resumeDimension = this.mc.world.getRegistryKey();
-            this.resumePos = this.mc.player.getEntityPos();
+            this.resumeDimension = this.mc.level.dimension();
+            this.resumePos = this.mc.player.position();
             this.resumeAt = System.currentTimeMillis();
             this.resumeValid = true;
         }
@@ -589,7 +589,7 @@ public class TrailFollower extends Module {
             this.trailTimeout.get()
         );
 
-        if (this.mc.player.age % 100 == 0) {
+        if (this.mc.player.tickCount % 100 == 0) {
             this.log(
                 "Trail lost, scanning for it. Giving up in "
                     + (this.trailTimeout.get() - (now - this.lastFoundTrailTime)) / 1000.0
@@ -600,8 +600,8 @@ public class TrailFollower extends Module {
 
     @EventHandler
     private void onTick(Post event) {
-        if (this.mc.player != null && this.mc.world != null) {
-            if (this.started && !this.oppositeDimension.get() && !this.mc.world.getRegistryKey().equals(this.activeDimension)) {
+        if (this.mc.player != null && this.mc.level != null) {
+            if (this.started && !this.oppositeDimension.get() && !this.mc.level.dimension().equals(this.activeDimension)) {
                 this.followingTrail = false;
                 this.onDeactivate();
                 this.resumeValid = false;
@@ -609,7 +609,7 @@ public class TrailFollower extends Module {
                 return;
             }
             if (!this.started) {
-                if (this.mc.player.age < 20 || !this.isActive()) return;
+                if (this.mc.player.tickCount < 20 || !this.isActive()) return;
                 this.started = true;
                 this.onActivate();
                 if (!this.isActive()) {
@@ -632,7 +632,7 @@ public class TrailFollower extends Module {
                         this.targetYaw = this.trailEndYaw.get();
                         break;
                     case DISCONNECT:
-                        this.mc.player.networkHandler.onDisconnect(new DisconnectS2CPacket(Text.literal("[TrailFollower] Trail timed out.")));
+                        this.mc.player.connection.handleDisconnect(new ClientboundDisconnectPacket(Component.literal("[TrailFollower] Trail timed out.")));
                 }
 
                 if (!this.isActive()) {
@@ -656,11 +656,11 @@ public class TrailFollower extends Module {
                         this.baritoneSetGoalTicks--;
                     } else if (this.baritoneSetGoalTicks == 0) {
                         this.baritoneSetGoalTicks = this.baritoneUpdateTicks.get();
-                        if (this.mc.world.getRegistryKey().equals(World.NETHER)) {
+                        if (this.mc.level.dimension().equals(Level.NETHER)) {
                             if (!this.trail.isEmpty()) {
-                                Vec3d baritoneTarget;
+                                Vec3 baritoneTarget;
                                 if (this.netherPathMode.get() == TrailFollower.NetherPathMode.AVERAGE) {
-                                    baritoneTarget = this.offsetAlongYaw(this.mc.player.getEntityPos(), this.targetYaw, this.pathDistanceActual);
+                                    baritoneTarget = this.offsetAlongYaw(this.mc.player.position(), this.targetYaw, this.pathDistanceActual);
                                 } else {
                                     baritoneTarget = this.trail.getLast();
                                 }
@@ -671,7 +671,7 @@ public class TrailFollower extends Module {
                                     .setGoalAndPath(new GoalXZ((int)baritoneTarget.x, (int)baritoneTarget.z));
                             }
                         } else {
-                            Vec3d targetPos = this.offsetAlongYaw(this.mc.player.getEntityPos(), this.targetYaw, this.pathDistanceActual);
+                            Vec3 targetPos = this.offsetAlongYaw(this.mc.player.position(), this.targetYaw, this.pathDistanceActual);
                             BaritoneAPI.getProvider()
                                 .getPrimaryBaritone()
                                 .getCustomGoalProcess()
@@ -689,7 +689,7 @@ public class TrailFollower extends Module {
                 case YAWLOCK:
                     this.mc
                         .player
-                        .setYaw(this.smoothYaw(this.getActualYaw(this.mc.player.getYaw()), this.targetYaw, this.rotateScaling.get()));
+                        .setYRot(this.smoothYaw(this.getActualYaw(this.mc.player.getYRot()), this.targetYaw, this.rotateScaling.get()));
             }
         }
     }
@@ -697,7 +697,7 @@ public class TrailFollower extends Module {
     @EventHandler
     private void onRender(Render3DEvent event) {
         if (this.started && this.debug.get()) {
-            Vec3d targetPos = this.offsetAlongYaw(this.mc.player.getEntityPos(), this.targetYaw, 10.0);
+            Vec3 targetPos = this.offsetAlongYaw(this.mc.player.position(), this.targetYaw, 10.0);
             event.renderer
                 .line(
                     this.mc.player.getX(),
@@ -726,35 +726,35 @@ public class TrailFollower extends Module {
     @net.lenni0451.lambdaevents.EventHandler(priority = -1)
     public void onChunkData(ChunkDataEvent event) {
         if (!event.seenChunk()) {
-            if (this.mc.player != null && this.mc.world != null) {
+            if (this.mc.player != null && this.mc.level != null) {
                 if (!this.started) return;
-                RegistryKey<World> currentDimension = this.mc.world.getRegistryKey();
-                WorldChunk chunk = event.chunk();
+                ResourceKey<Level> currentDimension = this.mc.level.dimension();
+                LevelChunk chunk = event.chunk();
                 ChunkPos chunkPos = chunk.getPos();
                 long chunkLong = chunkPos.toLong();
                 if (this.seenChunksCache.getIfPresent(chunkLong) == null) {
                     ChunkPos chunkDelta = new ChunkPos(
-                        chunkPos.x - this.mc.player.getChunkPos().x, chunkPos.z - this.mc.player.getChunkPos().z
+                        chunkPos.x - this.mc.player.chunkPosition().x, chunkPos.z - this.mc.player.chunkPosition().z
                     );
                     if (this.oppositeDimension.get()) {
-                        if (currentDimension.equals(World.OVERWORLD)) {
+                        if (currentDimension.equals(Level.OVERWORLD)) {
                             chunkPos = new ChunkPos(
-                                this.mc.player.getChunkPos().x / 8 + chunkDelta.x,
-                                this.mc.player.getChunkPos().z / 8 + chunkDelta.z
+                                this.mc.player.chunkPosition().x / 8 + chunkDelta.x,
+                                this.mc.player.chunkPosition().z / 8 + chunkDelta.z
                             );
-                            currentDimension = World.NETHER;
-                        } else if (currentDimension.equals(World.NETHER)) {
+                            currentDimension = Level.NETHER;
+                        } else if (currentDimension.equals(Level.NETHER)) {
                             chunkPos = new ChunkPos(
-                                this.mc.player.getChunkPos().x * 8 + chunkDelta.x,
-                                this.mc.player.getChunkPos().z * 8 + chunkDelta.z
+                                this.mc.player.chunkPosition().x * 8 + chunkDelta.x,
+                                this.mc.player.chunkPosition().z * 8 + chunkDelta.z
                             );
-                            currentDimension = World.OVERWORLD;
+                            currentDimension = Level.OVERWORLD;
                         }
                     }
 
                     if (this.isValidChunk(chunkPos, currentDimension)) {
                         this.seenChunksCache.put(chunkLong, (byte)127);
-                        Vec3d pos = chunk.getPos().getCenterAtY(0).toCenterPos();
+                        Vec3 pos = chunk.getPos().getMiddleBlockPosition(0).getCenter();
                         this.posDebug = pos;
                         if (!this.followingTrail) {
                             if (System.currentTimeMillis() - this.lastFoundPossibleTrailTime > this.chunkConsiderationWindow.get() * 1000) {
@@ -763,7 +763,7 @@ public class TrailFollower extends Module {
 
                             if (this.hasInitialDirection) {
                                 double chunkAngleToPlayer = Rotations.getYaw(pos);
-                                double angleDiffFromInitial = MathHelper.wrapDegrees(this.initialYaw - chunkAngleToPlayer);
+                                double angleDiffFromInitial = Mth.wrapDegrees(this.initialYaw - chunkAngleToPlayer);
                                 if (Math.abs(angleDiffFromInitial) > this.forwardConeAngle.get()) {
                                     return;
                                 }
@@ -826,10 +826,10 @@ public class TrailFollower extends Module {
                                     this.chunksFoundSinceStart++;
                                     this.resumeAwaitingChunk = false;
                                     if (!this.trail.isEmpty()) {
-                                        Vec3d averagePos = this.calculateForwardWeightedAverage(this.trail);
+                                        Vec3 averagePos = this.calculateForwardWeightedAverage(this.trail);
                                         if (averagePos != null) {
-                                            Vec3d positionVec = averagePos.subtract(this.mc.player.getEntityPos()).normalize();
-                                            Vec3d targetPos = this.mc.player.getEntityPos().add(positionVec.multiply(10.0));
+                                            Vec3 positionVec = averagePos.subtract(this.mc.player.position()).normalize();
+                                            Vec3 targetPos = this.mc.player.position().add(positionVec.scale(10.0));
                                             double calculatedYaw = Rotations.getYaw(targetPos);
                                             double decayedWeight = this.getDecayedInitialWeight();
                                             if (decayedWeight > 0.01) {
@@ -848,7 +848,7 @@ public class TrailFollower extends Module {
         }
     }
 
-    private boolean isValidChunk(ChunkPos chunkPos, RegistryKey<World> currentDimension) {
+    private boolean isValidChunk(ChunkPos chunkPos, ResourceKey<Level> currentDimension) {
         PaletteNewChunks paletteNewChunks = ModuleManager.getModule(PaletteNewChunks.class);
         boolean is119NewChunk = paletteNewChunks.isNewChunk(chunkPos.x, chunkPos.z, currentDimension);
         boolean is112OldChunk = ModuleManager.getModule(OldChunks.class).isOldChunk(chunkPos.x, chunkPos.z, currentDimension);
@@ -856,7 +856,7 @@ public class TrailFollower extends Module {
         return isHighlighted && (!is119NewChunk && !this.only112.get() || is112OldChunk);
     }
 
-    private Vec3d calculateForwardWeightedAverage(ArrayDeque<Vec3d> positions) {
+    private Vec3 calculateForwardWeightedAverage(ArrayDeque<Vec3> positions) {
         if (positions.isEmpty()) {
             return null;
         }
@@ -864,9 +864,9 @@ public class TrailFollower extends Module {
         double sumX = 0.0;
         double sumZ = 0.0;
         double totalWeight = 0.0;
-        Vec3d playerPos = this.mc.player.getEntityPos();
+        Vec3 playerPos = this.mc.player.position();
 
-        for (Vec3d pos : positions) {
+        for (Vec3 pos : positions) {
             double w = TrailHeading.weight(
                 Math.abs(this.heading.offset(Rotations.getYaw(pos))), this.forwardWeightStrength.get(), playerPos.distanceTo(pos)
             );
@@ -877,16 +877,16 @@ public class TrailFollower extends Module {
             totalWeight += w;
         }
 
-        return totalWeight <= 0.0 ? null : new Vec3d(sumX / totalWeight, 0.0, sumZ / totalWeight);
+        return totalWeight <= 0.0 ? null : new Vec3(sumX / totalWeight, 0.0, sumZ / totalWeight);
     }
 
-    private Vec3d offsetAlongYaw(Vec3d pos, double yaw, double distance) {
+    private Vec3 offsetAlongYaw(Vec3 pos, double yaw, double distance) {
         double rad = Math.toRadians(yaw);
-        return new Vec3d(pos.x - Math.sin(rad) * distance, pos.y, pos.z + Math.cos(rad) * distance);
+        return new Vec3(pos.x - Math.sin(rad) * distance, pos.y, pos.z + Math.cos(rad) * distance);
     }
 
     private float smoothYaw(double current, double target, double scaling) {
-        return (float) (current + MathHelper.wrapDegrees(target - current) * scaling);
+        return (float) (current + Mth.wrapDegrees(target - current) * scaling);
     }
 
     private double getDecayedInitialWeight() {

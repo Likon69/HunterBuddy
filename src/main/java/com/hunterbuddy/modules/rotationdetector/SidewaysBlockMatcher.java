@@ -1,10 +1,10 @@
 package com.hunterbuddy.modules.rotationdetector;
 
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.state.property.Properties;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.Direction;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 final class SidewaysBlockMatcher {
     private final RotationDetectorOptions options;
@@ -14,29 +14,29 @@ final class SidewaysBlockMatcher {
     }
 
     boolean isHorizontalUnnatural(BlockState state) {
-        if (!state.contains(Properties.AXIS)) return false;
-        if (state.get(Properties.AXIS) == Direction.Axis.Y) return false;
+        if (!state.hasProperty(BlockStateProperties.AXIS)) return false;
+        if (state.getValue(BlockStateProperties.AXIS) == Direction.Axis.Y) return false;
         return isEnabledLog(state) || isEnabledBasalt(state) || isEnabledPurpur(state)
             || isEnabledHay(state) || isEnabledDeepslate(state);
     }
 
     private boolean isEnabledLog(BlockState state) {
-        return options.logs.get() && (state.isIn(BlockTags.LOGS) || state.isOf(Blocks.BAMBOO_BLOCK));
+        return options.logs.get() && (state.is(BlockTags.LOGS) || state.is(Blocks.BAMBOO_BLOCK));
     }
 
     private boolean isEnabledBasalt(BlockState state) {
-        return options.basalt.get() && (state.isOf(Blocks.BASALT) || state.isOf(Blocks.POLISHED_BASALT));
+        return options.basalt.get() && (state.is(Blocks.BASALT) || state.is(Blocks.POLISHED_BASALT));
     }
 
     private boolean isEnabledPurpur(BlockState state) {
-        return options.purpurPillars.get() && state.isOf(Blocks.PURPUR_PILLAR);
+        return options.purpurPillars.get() && state.is(Blocks.PURPUR_PILLAR);
     }
 
     private boolean isEnabledHay(BlockState state) {
-        return options.hayBlocks.get() && state.isOf(Blocks.HAY_BLOCK);
+        return options.hayBlocks.get() && state.is(Blocks.HAY_BLOCK);
     }
 
     private boolean isEnabledDeepslate(BlockState state) {
-        return options.deepslate.get() && state.isOf(Blocks.DEEPSLATE);
+        return options.deepslate.get() && state.is(Blocks.DEEPSLATE);
     }
 }

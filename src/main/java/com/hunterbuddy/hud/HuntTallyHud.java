@@ -21,10 +21,10 @@ import meteordevelopment.meteorclient.systems.hud.HudElementInfo;
 import com.hunterbuddy.hud.text.HudText;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.Identifier;
 
 /**
  * What this session has spent and found, as a tally.
@@ -256,7 +256,7 @@ public class HuntTallyHud extends HudElement {
         // the frame around the thing being counted.
         if (showPortals.get() && (!hideZero.get() || s.portalsBuilt() > 0)) {
             stats.add(new Stat("Portals", String.valueOf(s.portalsBuilt()),
-                Items.CRYING_OBSIDIAN.getDefaultStack(), true));
+                Items.CRYING_OBSIDIAN.getDefaultInstance(), true));
         }
         add(stats, showEnderChests.get(), "EChests", s.enderChestsOpened(), Items.ENDER_CHEST);
         add(stats, showShulkerChests.get(), "Loot chests", s.shulkerChests(), Items.CHEST);
@@ -270,25 +270,25 @@ public class HuntTallyHud extends HudElement {
         if (showDistance.get()) {
             double blocks = s.distance();
             if (!hideZero.get() || blocks >= 1.0) {
-                stats.add(new Stat("Travelled", formatDistance(blocks), Items.AIR.getDefaultStack()));
+                stats.add(new Stat("Travelled", formatDistance(blocks), Items.AIR.getDefaultInstance()));
             }
         }
 
         if (showTime.get()) {
             long seconds = s.elapsedSeconds();
             if (!hideZero.get() || seconds > 0) {
-                stats.add(new Stat("Session", formatTime(seconds), Items.AIR.getDefaultStack()));
+                stats.add(new Stat("Session", formatTime(seconds), Items.AIR.getDefaultInstance()));
             }
         }
 
         return stats;
     }
 
-    private void add(List<Stat> stats, boolean enabled, String label, int value, net.minecraft.item.Item icon) {
+    private void add(List<Stat> stats, boolean enabled, String label, int value, net.minecraft.world.item.Item icon) {
         if (!enabled) return;
         if (hideZero.get() && value == 0) return;
 
-        stats.add(new Stat(label, String.valueOf(value), icon.getDefaultStack()));
+        stats.add(new Stat(label, String.valueOf(value), icon.getDefaultInstance()));
     }
 
     private double measureInline(HudRenderer renderer, List<Stat> stats, boolean shadow, double scale,
@@ -429,7 +429,7 @@ public class HuntTallyHud extends HudElement {
      * whole it collapses into a purple smear.
      */
     private static final Identifier PORTAL_TEXTURE =
-        Identifier.of("hunterbuddy", "textures/portal.png");
+        Identifier.fromNamespaceAndPath("hunterbuddy", "textures/portal.png");
 
     /**
      * Draws one icon, by whichever route its subject allows.

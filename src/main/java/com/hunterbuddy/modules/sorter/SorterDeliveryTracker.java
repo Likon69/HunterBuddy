@@ -5,8 +5,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiPredicate;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.GenericContainerScreenHandler;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.item.ItemStack;
 
 final class SorterDeliveryTracker {
     private record Cargo(int slot, ItemStack stack) { }
@@ -15,7 +15,7 @@ final class SorterDeliveryTracker {
     private final List<ItemStack> purifiedCargo = new ArrayList<>();
     private final Map<String, Integer> byCategory = new LinkedHashMap<>();
     private final List<Cargo> beforeCargo = new ArrayList<>();
-    private GenericContainerScreenHandler visitHandler;
+    private ChestMenu visitHandler;
     private List<ItemStack> beforeInventory;
     private List<ItemStack> beforeContainer;
     private boolean started;
@@ -52,7 +52,7 @@ final class SorterDeliveryTracker {
         beforeCargo.clear();
     }
 
-    void begin(GenericContainerScreenHandler handler, String category, BiPredicate<Integer, ItemStack> accepts) {
+    void begin(ChestMenu handler, String category, BiPredicate<Integer, ItemStack> accepts) {
         if (started) {
             return;
         }
@@ -69,8 +69,8 @@ final class SorterDeliveryTracker {
         }
     }
 
-    Map<Integer, Integer> finish(GenericContainerScreenHandler handler) {
-        if (visitHandler != handler || !handler.getCursorStack().isEmpty()) {
+    Map<Integer, Integer> finish(ChestMenu handler) {
+        if (visitHandler != handler || !handler.getCarried().isEmpty()) {
             resetVisit();
             return Map.of();
         }
@@ -80,7 +80,7 @@ final class SorterDeliveryTracker {
         Map<Integer, Integer> confirmedSlots = new LinkedHashMap<>();
         for (Cargo cargo : beforeCargo) {
             ItemStack stack = cargo.stack();
-            if (counted.stream().anyMatch(item -> ItemStack.areItemsAndComponentsEqual(item, stack))) {
+            if (counted.stream().anyMatch(item -> ItemStack.isSameItemSameComponents(item, stack))) {
                 continue;
             }
             counted.add(stack);
@@ -88,12 +88,12 @@ final class SorterDeliveryTracker {
             int stored = count(afterContainer, stack) - count(beforeContainer, stack);
             int confirmed = Math.min(left, stored);
             for (Cargo source : beforeCargo) {
-                if (confirmed <= 0 || !ItemStack.areItemsAndComponentsEqual(source.stack(), stack)) {
+                if (confirmed <= 0 || !ItemStack.isSameItemSameComponents(source.stack(), stack)) {
                     continue;
                 }
                 ItemStack after = afterInventory.get(source.slot());
                 int loss = source.stack().getCount()
-                    - (ItemStack.areItemsAndComponentsEqual(source.stack(), after) ? after.getCount() : 0);
+                    - (ItemStack.isSameItemSameComponents(source.stack(), after) ? after.getCount() : 0);
                 int moved = Math.min(confirmed, Math.max(0, loss));
                 if (moved == 0) {
                     continue;
@@ -104,7 +104,7 @@ final class SorterDeliveryTracker {
                     shulkers += moved;
                     for (int i = 0; i < moved; i++) {
                         for (int j = 0; j < purifiedCargo.size(); j++) {
-                            if (ItemStack.areItemsAndComponentsEqual(purifiedCargo.get(j), source.stack())) {
+                            if (ItemStack.isSameItemSameComponents(purifiedCargo.get(j), source.stack())) {
                                 purifiedCargo.remove(j);
                                 purifiedDelivered++;
                                 break;
@@ -141,26 +141,26 @@ final class SorterDeliveryTracker {
     private static int count(List<ItemStack> inventory, ItemStack stack) {
         int count = 0;
         for (ItemStack item : inventory) {
-            if (ItemStack.areItemsAndComponentsEqual(item, stack)) {
+            if (ItemStack.isSameItemSameComponents(item, stack)) {
                 count += item.getCount();
             }
         }
         return count;
     }
 
-    private static List<ItemStack> inventorySnapshot(GenericContainerScreenHandler handler) {
+    private static List<ItemStack> inventorySnapshot(ChestMenu handler) {
         List<ItemStack> stacks = new ArrayList<>(36);
-        int slots = handler.getRows() * 9;
+        int slots = handler.getRowCount() * 9;
         for (int inv = 0; inv < 36; inv++) {
-            stacks.add(handler.getSlot(SorterInventory.handlerSlotOf(slots, inv)).getStack().copy());
+            stacks.add(handler.getSlot(SorterInventory.handlerSlotOf(slots, inv)).getItem().copy());
         }
         return stacks;
     }
 
-    private static List<ItemStack> containerSnapshot(GenericContainerScreenHandler handler) {
-        List<ItemStack> stacks = new ArrayList<>(handler.getRows() * 9);
-        for (int slot = 0; slot < handler.getRows() * 9; slot++) {
-            stacks.add(handler.getSlot(slot).getStack().copy());
+    private static List<ItemStack> containerSnapshot(ChestMenu handler) {
+        List<ItemStack> stacks = new ArrayList<>(handler.getRowCount() * 9);
+        for (int slot = 0; slot < handler.getRowCount() * 9; slot++) {
+            stacks.add(handler.getSlot(slot).getItem().copy());
         }
         return stacks;
     }

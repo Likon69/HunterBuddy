@@ -10,7 +10,7 @@ public final class HunterPathBlockage {
     private static final long WINDOW_MILLIS = 20_000;
     private static final String MARK = "Recalculated segment around path blockage";
     private static volatile long lastComplete = -1;
-    private static volatile net.minecraft.util.math.BlockPos completedGoal;
+    private static volatile net.minecraft.core.BlockPos completedGoal;
     private final Consumer<String> log;
     private final AtomicInteger count = new AtomicInteger();
     private long reportedAt = System.currentTimeMillis();
@@ -27,21 +27,21 @@ public final class HunterPathBlockage {
     }
 
     private void noteGoal(String kind) {
-        var player = net.minecraft.client.MinecraftClient.getInstance().player;
+        var player = net.minecraft.client.Minecraft.getInstance().player;
         var engine = baritone.api.BaritoneAPI.getProvider().getPrimaryBaritone();
-        net.minecraft.util.math.BlockPos goal = engine == null ? null : engine.getElytraProcess().currentDestination();
+        net.minecraft.core.BlockPos goal = engine == null ? null : engine.getElytraProcess().currentDestination();
         if (goal == null || player == null) {
             log.accept("ELYTRA_GOAL_SEEN msg=" + kind + " pos=none");
             return;
         }
         if ("complete".equals(kind)) completedGoal = goal;
         log.accept("ELYTRA_GOAL_SEEN msg=" + kind + " pos=" + goal.getX() + "," + goal.getY() + "," + goal.getZ()
-            + " dist=" + Math.round(Math.sqrt(player.getBlockPos().getSquaredDistance(goal))) + " sentDist=" + Math.round(BaritoneBridge.lastSentDistance()));
+            + " dist=" + Math.round(Math.sqrt(player.blockPosition().distSqr(goal))) + " sentDist=" + Math.round(BaritoneBridge.lastSentDistance()));
     }
 
     public static long lastComplete() { return lastComplete; }
 
-    public static net.minecraft.util.math.BlockPos completedGoal() { return completedGoal; }
+    public static net.minecraft.core.BlockPos completedGoal() { return completedGoal; }
 
     public static void forgetCompleted() { completedGoal = null; }
 

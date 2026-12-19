@@ -28,21 +28,22 @@ import meteordevelopment.meteorclient.gui.widgets.pressable.WCheckbox;
 import meteordevelopment.meteorclient.gui.widgets.pressable.WButton;
 import meteordevelopment.meteorclient.utils.misc.input.KeyAction;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ChestBlock;
-import net.minecraft.block.EnderChestBlock;
-import net.minecraft.block.entity.BarrelBlockEntity;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.ChestBlockEntity;
-import net.minecraft.block.entity.TrappedChestBlockEntity;
-import net.minecraft.block.enums.ChestType;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.item.ItemStack;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.screen.GenericContainerScreenHandler;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.Container;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.EnderChestBlock;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.TrappedChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 public final class SorterSetup {
@@ -66,9 +67,9 @@ public final class SorterSetup {
     private final ShulkerSorter owner;
     private TagState tagState = TagState.IDLE;
     private BlockPos tagPos;
-    private ClientWorld tagWorld;
+    private ClientLevel tagWorld;
     private SorterProfile tagProfile;
-    private GenericContainerScreenHandler tagHandler;
+    private ChestMenu tagHandler;
     private int ticks;
     private int attempts;
     private int receivedSyncId = -1;
@@ -84,7 +85,7 @@ public final class SorterSetup {
     }
 
     public BlockPos lookedAt() {
-        if (mc.world == null || !(mc.crosshairTarget instanceof BlockHitResult hit)
+        if (mc.level == null || !(mc.hitResult instanceof BlockHitResult hit)
             || hit.getType() != HitResult.Type.BLOCK) {
             owner.error("Look at a chest, barrel or station support first.");
             return null;
@@ -96,9 +97,9 @@ public final class SorterSetup {
         if (profile.whatIs(SorterStore.pos(pos)) != null) {
             return pos;
         }
-        BlockState state = mc.world.getBlockState(pos);
-        if (state.getBlock() instanceof ChestBlock && state.get(ChestBlock.CHEST_TYPE) != ChestType.SINGLE) {
-            BlockPos other = pos.offset(ChestBlock.getFacing(state));
+        BlockState state = mc.level.getBlockState(pos);
+        if (state.getBlock() instanceof ChestBlock && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
+            BlockPos other = pos.relative(ChestBlock.getConnectedDirection(state));
             if (profile.whatIs(SorterStore.pos(other)) != null) {
                 return other;
             }
@@ -107,7 +108,7 @@ public final class SorterSetup {
     }
 
     private boolean editable() {
-        if (mc.world == null || mc.player == null) {
+        if (mc.level == null || mc.player == null) {
             owner.error("Join a world before configuring the sorter.");
             return false;
         }
@@ -119,19 +120,19 @@ public final class SorterSetup {
     }
 
     static String blockedChestReason(BlockPos pos) {
-        if (mc.world == null) {
+        if (mc.level == null) {
             return null;
         }
-        BlockState state = mc.world.getBlockState(pos);
+        BlockState state = mc.level.getBlockState(pos);
         if (!(state.getBlock() instanceof ChestBlock)) {
             return null;
         }
         BlockPos blocked = null;
-        if (ChestBlock.isChestBlocked(mc.world, pos)) {
+        if (ChestBlock.isChestBlockedAt(mc.level, pos)) {
             blocked = pos;
-        } else if (state.get(ChestBlock.CHEST_TYPE) != ChestType.SINGLE) {
-            BlockPos other = pos.offset(ChestBlock.getFacing(state));
-            if (mc.world.getBlockState(other).isOf(state.getBlock()) && ChestBlock.isChestBlocked(mc.world, other)) {
+        } else if (state.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
+            BlockPos other = pos.relative(ChestBlock.getConnectedDirection(state));
+            if (mc.level.getBlockState(other).is(state.getBlock()) && ChestBlock.isChestBlockedAt(mc.level, other)) {
                 blocked = other;
             }
         }
@@ -140,7 +141,7 @@ public final class SorterSetup {
 
     private boolean valid(BlockPos pos, RoleChoice choice) {
         if (choice.role() == Role.ENDER) {
-            if (!(mc.world.getBlockState(pos).getBlock() instanceof EnderChestBlock)) {
+            if (!(mc.level.getBlockState(pos).getBlock() instanceof EnderChestBlock)) {
                 owner.error("That is not an ender chest at %s.", pos.toShortString());
                 return false;
             }
@@ -153,7 +154,7 @@ public final class SorterSetup {
             }
             return true;
         }
-        BlockEntity block = mc.world.getBlockEntity(pos);
+        BlockEntity block = mc.level.getBlockEntity(pos);
         if (!(block instanceof ChestBlockEntity) && !(block instanceof BarrelBlockEntity)) {
             owner.error("That is not a chest or barrel at %s.", pos.toShortString());
             return false;
@@ -276,8 +277,8 @@ public final class SorterSetup {
         if (!editable()) {
             return;
         }
-        if (mc.currentScreen != null || mc.player.currentScreenHandler != mc.player.playerScreenHandler
-            || !mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
+        if (mc.screen != null || mc.player.containerMenu != mc.player.inventoryMenu
+            || !mc.player.containerMenu.getCarried().isEmpty()) {
             owner.warning("Close the screen and empty the cursor before tagging.");
             return;
         }
@@ -298,14 +299,14 @@ public final class SorterSetup {
             owner.info("Already %s; category: %s; position: %s.", used, categoryAt(profile, at), at);
             return;
         }
-        if (mc.world.getBlockState(pos).getBlock() instanceof EnderChestBlock) {
+        if (mc.level.getBlockState(pos).getBlock() instanceof EnderChestBlock) {
             assign(pos, new RoleChoice(Role.ENDER, null), false);
             return;
         }
-        BlockEntity block = mc.world.getBlockEntity(pos);
+        BlockEntity block = mc.level.getBlockEntity(pos);
         if (!(block instanceof ChestBlockEntity) && !(block instanceof BarrelBlockEntity)) {
-            if (block instanceof Inventory || mc.world.getBlockState(pos).getBlock() instanceof EnderChestBlock
-                || !mc.world.getBlockState(pos).isSolidBlock(mc.world, pos)) {
+            if (block instanceof Container || mc.level.getBlockState(pos).getBlock() instanceof EnderChestBlock
+                || !mc.level.getBlockState(pos).isRedstoneConductor(mc.level, pos)) {
                 owner.error("Tagging supports chests, barrels or a non-container station support at %s.", at);
                 return;
             }
@@ -316,8 +317,8 @@ public final class SorterSetup {
             owner.warning("Container out of reach at %s.", at);
             return;
         }
-        tagPos = pos.toImmutable();
-        tagWorld = mc.world;
+        tagPos = pos.immutable();
+        tagWorld = mc.level;
         tagProfile = profile;
         tagHandler = null;
         receivedSyncId = -1;
@@ -329,7 +330,7 @@ public final class SorterSetup {
 
     @EventHandler
     private void onKey(KeyEvent event) {
-        if (!owner.isActive() && mc.currentScreen == null && event.action == KeyAction.Release
+        if (!owner.isActive() && mc.screen == null && event.action == KeyAction.Release
             && owner.tagKey().matches(event.input)) {
             tag();
         }
@@ -337,7 +338,7 @@ public final class SorterSetup {
 
     @EventHandler
     private void onMouse(MouseClickEvent event) {
-        if (!owner.isActive() && mc.currentScreen == null && event.action == KeyAction.Release
+        if (!owner.isActive() && mc.screen == null && event.action == KeyAction.Release
             && owner.tagKey().matches(event.input)) {
             tag();
         }
@@ -346,9 +347,9 @@ public final class SorterSetup {
     @EventHandler
     private void onInventory(InventoryEvent event) {
         if (isInspecting() && mc.player != null
-            && mc.player.currentScreenHandler instanceof GenericContainerScreenHandler handler
-            && event.packet.syncId() == handler.syncId) {
-            receivedSyncId = handler.syncId;
+            && mc.player.containerMenu instanceof ChestMenu handler
+            && event.packet.containerId() == handler.containerId) {
+            receivedSyncId = handler.containerId;
         }
     }
 
@@ -367,30 +368,30 @@ public final class SorterSetup {
         if (!isInspecting()) {
             return;
         }
-        if (mc.player == null || mc.world != tagWorld || SorterStore.get() != tagProfile) {
+        if (mc.player == null || mc.level != tagWorld || SorterStore.get() != tagProfile) {
             abort("World or profile changed during inspection");
             return;
         }
-        if (!mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
+        if (!mc.player.containerMenu.getCarried().isEmpty()) {
             abort("Cursor changed; empty it manually before closing the screen");
             return;
         }
         ticks++;
         switch (tagState) {
             case OPEN -> {
-                if (mc.player.currentScreenHandler instanceof GenericContainerScreenHandler handler) {
+                if (mc.player.containerMenu instanceof ChestMenu handler) {
                     tagHandler = handler;
                     enter(TagState.READ);
-                } else if (mc.currentScreen != null) {
+                } else if (mc.screen != null) {
                     abort("Another screen opened during inspection");
                 } else if (ticks == 1 || (ticks - 1) % owner.openTimeout() == 0) {
                     if (attempts == 3) {
                         String blocked = blockedChestReason(tagPos);
                         abort(blocked == null ? "Container did not open after three attempts" : blocked);
-                    } else if (mc.player.isSneaking() || !owner.inReach(tagPos)) {
+                    } else if (mc.player.isShiftKeyDown() || !owner.inReach(tagPos)) {
                         abort("Release sneak and stay within reach while tagging");
-                    } else if (!(mc.world.getBlockEntity(tagPos) instanceof ChestBlockEntity)
-                        && !(mc.world.getBlockEntity(tagPos) instanceof BarrelBlockEntity)) {
+                    } else if (!(mc.level.getBlockEntity(tagPos) instanceof ChestBlockEntity)
+                        && !(mc.level.getBlockEntity(tagPos) instanceof BarrelBlockEntity)) {
                         abort("Target is no longer a chest or barrel");
                     } else {
                         attempts++;
@@ -401,18 +402,18 @@ public final class SorterSetup {
                 }
             }
             case READ -> {
-                if (mc.player.currentScreenHandler != tagHandler) {
+                if (mc.player.containerMenu != tagHandler) {
                     abort("Container closed before its contents were read");
                 } else if (ticks > owner.openTimeout() + owner.actionDelay()) {
                     abort("Container contents did not arrive");
-                } else if (receivedSyncId == tagHandler.syncId && ticks > owner.actionDelay()) {
+                } else if (receivedSyncId == tagHandler.containerId && ticks > owner.actionDelay()) {
                     inferredRole = infer(tagHandler, tagProfile.rules);
-                    mc.player.closeHandledScreen();
+                    mc.player.closeContainer();
                     enter(TagState.CLOSE);
                 }
             }
             case CLOSE -> {
-                if (mc.player.currentScreenHandler == mc.player.playerScreenHandler && mc.currentScreen == null) {
+                if (mc.player.containerMenu == mc.player.inventoryMenu && mc.screen == null) {
                     BlockPos pos = tagPos;
                     RoleChoice choice = inferredRole;
                     clearInspection();
@@ -425,11 +426,11 @@ public final class SorterSetup {
         }
     }
 
-    private RoleChoice infer(GenericContainerScreenHandler handler, CategoryRules rules) {
+    private RoleChoice infer(ChestMenu handler, CategoryRules rules) {
         Set<String> categories = new LinkedHashSet<>();
         boolean occupied = false;
-        for (int i = 0; i < handler.getRows() * 9; i++) {
-            ItemStack stack = handler.getSlot(i).getStack();
+        for (int i = 0; i < handler.getRowCount() * 9; i++) {
+            ItemStack stack = handler.getSlot(i).getItem();
             if (stack.isEmpty()) {
                 continue;
             }
@@ -468,9 +469,9 @@ public final class SorterSetup {
 
     private void abort(String reason) {
         owner.warning("%s at %s; no role assigned.", reason, tagPos.toShortString());
-        if (mc.player != null && mc.world == tagWorld && tagHandler != null
-            && mc.player.currentScreenHandler == tagHandler && tagHandler.getCursorStack().isEmpty()) {
-            mc.player.closeHandledScreen();
+        if (mc.player != null && mc.level == tagWorld && tagHandler != null
+            && mc.player.containerMenu == tagHandler && tagHandler.getCarried().isEmpty()) {
+            mc.player.closeContainer();
         }
         clearInspection();
     }
@@ -484,7 +485,7 @@ public final class SorterSetup {
 
     private void fillTable(GuiTheme theme, WTable table) {
         table.clear();
-        if (mc.world == null || mc.player == null) {
+        if (mc.level == null || mc.player == null) {
             table.add(theme.label("Join a world to configure the sorter."));
             return;
         }
@@ -550,7 +551,7 @@ public final class SorterSetup {
         WCheckbox fullOnly = table.add(theme.checkbox(true)).widget();
         WButton withdraw = table.add(theme.button("Withdraw")).widget();
         withdraw.action = () -> {
-            if (mc.world == null || SorterStore.get() != profile) {
+            if (mc.level == null || SorterStore.get() != profile) {
                 owner.warning("Profile changed; reopen the withdrawal controls.");
                 fillTable(theme, table);
                 return;
@@ -560,7 +561,7 @@ public final class SorterSetup {
     }
 
     private void widgetAction(GuiTheme theme, WTable table, SorterProfile displayed, Runnable action) {
-        if (mc.world != null && SorterStore.get() == displayed) {
+        if (mc.level != null && SorterStore.get() == displayed) {
             action.run();
         } else {
             owner.warning("Profile changed; review the refreshed list before editing.");

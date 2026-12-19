@@ -1,12 +1,12 @@
 package com.hunterbuddy.pet;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
 
 public final class PetInput {
-    private KeyBinding[] bindings;
+    private KeyMapping[] bindings;
     private double mouseX;
     private double mouseY;
     private boolean observed;
@@ -15,26 +15,26 @@ public final class PetInput {
         observed = false;
     }
 
-    public boolean active(MinecraftClient mc) {
-        double x = mc.mouse.getX();
-        double y = mc.mouse.getY();
+    public boolean active(Minecraft mc) {
+        double x = mc.mouseHandler.xpos();
+        double y = mc.mouseHandler.ypos();
         boolean moved = observed && (x != mouseX || y != mouseY);
         mouseX = x;
         mouseY = y;
         observed = true;
-        return moved || mc.currentScreen == null && held(mc);
+        return moved || mc.screen == null && held(mc);
     }
 
-    private boolean held(MinecraftClient mc) {
+    private boolean held(Minecraft mc) {
         if (bindings == null) {
-            bindings = new KeyBinding[]{mc.options.forwardKey, mc.options.backKey, mc.options.leftKey, mc.options.rightKey,
-                mc.options.jumpKey, mc.options.sneakKey, mc.options.attackKey, mc.options.useKey};
+            bindings = new KeyMapping[]{mc.options.keyUp, mc.options.keyDown, mc.options.keyLeft, mc.options.keyRight,
+                mc.options.keyJump, mc.options.keyShift, mc.options.keyAttack, mc.options.keyUse};
         }
-        for (KeyBinding binding : bindings) {
-            InputUtil.Key key = InputUtil.fromTranslationKey(binding.getBoundKeyTranslationKey());
-            if (key.getCategory() == InputUtil.Type.KEYSYM && InputUtil.isKeyPressed(mc.getWindow(), key.getCode())) return true;
-            if (key.getCategory() == InputUtil.Type.MOUSE
-                && GLFW.glfwGetMouseButton(mc.getWindow().getHandle(), key.getCode()) == GLFW.GLFW_PRESS) return true;
+        for (KeyMapping binding : bindings) {
+            InputConstants.Key key = InputConstants.getKey(binding.saveString());
+            if (key.getType() == InputConstants.Type.KEYSYM && InputConstants.isKeyDown(mc.getWindow(), key.getValue())) return true;
+            if (key.getType() == InputConstants.Type.MOUSE
+                && GLFW.glfwGetMouseButton(mc.getWindow().handle(), key.getValue()) == GLFW.GLFW_PRESS) return true;
         }
         return false;
     }

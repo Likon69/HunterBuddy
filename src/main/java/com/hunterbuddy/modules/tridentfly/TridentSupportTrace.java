@@ -4,26 +4,26 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.ShapeContext;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.network.packet.Packet;
-import net.minecraft.network.packet.s2c.play.BlockUpdateS2CPacket;
-import net.minecraft.network.packet.s2c.play.ChunkDeltaUpdateS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerActionResponseS2CPacket;
-import net.minecraft.network.packet.s2c.play.PlayerPositionLookS2CPacket;
-import net.minecraft.network.packet.s2c.play.PositionFlag;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
+import net.minecraft.world.entity.Relative;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 public final class TridentSupportTrace {
-    private final MinecraftClient mc;
-    private final ClientWorld world;
-    private final Vec3d origin;
+    private final Minecraft mc;
+    private final ClientLevel world;
+    private final Vec3 origin;
     private final long started;
     private long nextPlacement;
     private volatile Placement placement;
@@ -43,16 +43,16 @@ public final class TridentSupportTrace {
         Placement(long id, long attempt, BlockPos support) {
             this.id = id;
             this.attempt = attempt;
-            this.support = support.toImmutable();
-            this.above = support.up();
+            this.support = support.immutable();
+            this.above = support.above();
         }
     }
 
     record Received(Placement placement, long nanos, BlockPos pos, BlockState state, Integer sequence) {}
 
-    TridentSupportTrace(MinecraftClient mc, Vec3d origin, long started) {
+    TridentSupportTrace(Minecraft mc, Vec3 origin, long started) {
         this.mc = mc;
-        this.world = mc.world;
+        this.world = mc.level;
         this.origin = origin;
         this.started = started;
     }
@@ -87,18 +87,18 @@ public final class TridentSupportTrace {
     void receive(Packet<?> packet, long nanos, Consumer<Received> sink) {
         Placement current = placement;
         if (current == null) return;
-        if (packet instanceof BlockUpdateS2CPacket update) {
-            capture(current, nanos, update.getPos(), update.getState(), sink);
-        } else if (packet instanceof ChunkDeltaUpdateS2CPacket update) {
-            update.visitUpdates((pos, state) -> capture(current, nanos, pos, state, sink));
-        } else if (packet instanceof PlayerActionResponseS2CPacket ack && !current.complete) {
+        if (packet instanceof ClientboundBlockUpdatePacket update) {
+            capture(current, nanos, update.getPos(), update.getBlockState(), sink);
+        } else if (packet instanceof ClientboundSectionBlocksUpdatePacket update) {
+            update.runUpdates((pos, state) -> capture(current, nanos, pos, state, sink));
+        } else if (packet instanceof ClientboundBlockChangedAckPacket ack && !current.complete) {
             sink.accept(new Received(current, nanos, null, null, ack.sequence()));
         }
     }
 
     private void capture(Placement current, long nanos, BlockPos pos, BlockState state, Consumer<Received> sink) {
         if (!pos.equals(current.support) && !pos.equals(current.above)) return;
-        sink.accept(new Received(current, nanos, pos.toImmutable(), state, null));
+        sink.accept(new Received(current, nanos, pos.immutable(), state, null));
     }
 
     void observe(Received event, BiConsumer<String, JsonObject> sink) {
@@ -108,7 +108,7 @@ public final class TridentSupportTrace {
         }
         JsonObject result = identity(event.placement);
         result.addProperty("receivedNs", event.nanos - started);
-        result.add("cellRelative", relative(Vec3d.of(event.pos)));
+        result.add("cellRelative", relative(Vec3.atLowerCornerOf(event.pos)));
         result.addProperty("cellRole", event.pos.equals(event.placement.support) ? "support" : "above");
         result.add("announcedState", state(event.state));
         result.add("lastRelevantAcknowledgedSequence", number(event.placement.confirmedSequence));
@@ -136,7 +136,7 @@ public final class TridentSupportTrace {
         sink.accept("TF_SUPPORT_ACK", result);
     }
 
-    JsonObject setback(PlayerPositionLookS2CPacket packet) {
+    JsonObject setback(ClientboundPlayerPositionPacket packet) {
         JsonObject result = new JsonObject();
         result.add("teleportTargetFromPacket", target(packet));
         result.addProperty("clientStateSampleNs", System.nanoTime() - started);
@@ -148,18 +148,18 @@ public final class TridentSupportTrace {
             support.add("clientState", snapshot(current.support));
             result.add("trackedSupport", support);
         }
-        if (mc.player != null && mc.world == world) {
-            BlockPos feet = BlockPos.ofFloored(mc.player.getX(), Math.nextDown(mc.player.getBoundingBox().minY), mc.player.getZ());
+        if (mc.player != null && mc.level == world) {
+            BlockPos feet = BlockPos.containing(mc.player.getX(), Math.nextDown(mc.player.getBoundingBox().minY), mc.player.getZ());
             result.add("clientImmediatelyBelowFeet", snapshot(feet));
         } else result.add("clientImmediatelyBelowFeet", JsonNull.INSTANCE);
         return result;
     }
 
-    private JsonObject target(PlayerPositionLookS2CPacket packet) {
-        Vec3d position = packet.change().position();
-        boolean x = packet.relatives().contains(PositionFlag.X);
-        boolean y = packet.relatives().contains(PositionFlag.Y);
-        boolean z = packet.relatives().contains(PositionFlag.Z);
+    private JsonObject target(ClientboundPlayerPositionPacket packet) {
+        Vec3 position = packet.change().position();
+        boolean x = packet.relatives().contains(Relative.X);
+        boolean y = packet.relatives().contains(Relative.Y);
+        boolean z = packet.relatives().contains(Relative.Z);
         JsonArray components = array(x ? position.x : position.x - origin.x,
             y ? position.y : position.y - origin.y, z ? position.z : position.z - origin.z);
         JsonArray modes = new JsonArray();
@@ -168,7 +168,7 @@ public final class TridentSupportTrace {
         modes.add(z ? "offset_from_preteleport_position" : "session_relative_coordinate");
         JsonArray flags = new JsonArray();
         packet.relatives().stream().map(Enum::name).sorted().forEach(flags::add);
-        JsonObject result = TridentFlightTrace.data("teleportId", packet.teleportId(),
+        JsonObject result = TridentFlightTrace.data("teleportId", packet.id(),
             "positionComponents", components, "positionAxisModes", modes, "relativeFlags", flags);
         result.add("sessionRelativeTarget", x || y || z ? JsonNull.INSTANCE : components.deepCopy());
         result.addProperty("resolution", x || y || z ? "relative_offsets_preserved_base_not_sampled" : "absolute_packet_position");
@@ -177,20 +177,20 @@ public final class TridentSupportTrace {
 
     private JsonObject snapshot(BlockPos pos) {
         JsonObject result = new JsonObject();
-        result.add("cellRelative", relative(Vec3d.of(pos)));
-        if (world == null || mc.world != world || mc.player == null) {
+        result.add("cellRelative", relative(Vec3.atLowerCornerOf(pos)));
+        if (world == null || mc.level != world || mc.player == null) {
             result.addProperty("available", false);
             return result;
         }
-        boolean loaded = world.getChunkManager().isChunkLoaded(pos.getX() >> 4, pos.getZ() >> 4);
+        boolean loaded = world.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4);
         result.addProperty("available", loaded);
         if (!loaded) return result;
         BlockState block = world.getBlockState(pos);
         result.add("state", state(block));
-        var collision = block.getCollisionShape(world, pos, ShapeContext.of(mc.player));
+        var collision = block.getCollisionShape(world, pos, CollisionContext.of(mc.player));
         result.addProperty("collisionEmpty", collision.isEmpty());
         JsonArray boxes = new JsonArray();
-        for (var box : collision.getBoundingBoxes()) {
+        for (var box : collision.toAabbs()) {
             boxes.add(array(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ));
         }
         result.add("collisionBoxesLocalToCell", boxes);
@@ -199,17 +199,17 @@ public final class TridentSupportTrace {
 
     private JsonObject state(BlockState state) {
         var fluid = state.getFluidState();
-        return TridentFlightTrace.data("block", Registries.BLOCK.getId(state.getBlock()).toString(),
-            "blockState", state.toString(), "fluid", Registries.FLUID.getId(fluid.getFluid()).toString(),
+        return TridentFlightTrace.data("block", BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString(),
+            "blockState", state.toString(), "fluid", BuiltInRegistries.FLUID.getKey(fluid.getType()).toString(),
             "fluidState", fluid.toString(), "fluidEmpty", fluid.isEmpty());
     }
 
     private JsonObject identity(Placement current) {
         return TridentFlightTrace.data("placementId", current.id, "supportAttempt", current.attempt,
-            "supportCellRelative", relative(Vec3d.of(current.support)), "aboveCellRelative", relative(Vec3d.of(current.above)));
+            "supportCellRelative", relative(Vec3.atLowerCornerOf(current.support)), "aboveCellRelative", relative(Vec3.atLowerCornerOf(current.above)));
     }
 
-    private JsonArray relative(Vec3d position) {
+    private JsonArray relative(Vec3 position) {
         return array(position.x - origin.x, position.y - origin.y, position.z - origin.z);
     }
 

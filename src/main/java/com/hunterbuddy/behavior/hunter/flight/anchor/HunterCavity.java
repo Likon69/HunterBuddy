@@ -2,7 +2,7 @@ package com.hunterbuddy.behavior.hunter.flight.anchor;
 
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.function.IntBinaryOperator;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterCavity {
     public static final int MAX_HEIGHT = 40;
@@ -14,15 +14,15 @@ public final class HunterCavity {
     public static int freeAbove(WorldReader world, BlockPos feet, int max) {
         int count = 0;
         for (int i = 1; i <= max; i++) {
-            BlockPos cell = feet.up(i);
-            if (!world.inBounds(cell) || !world.loaded(cell) || !world.state(cell).getCollisionShape(world.client().world, cell).isEmpty()) break;
+            BlockPos cell = feet.above(i);
+            if (!world.inBounds(cell) || !world.loaded(cell) || !world.state(cell).getCollisionShape(world.client().level, cell).isEmpty()) break;
             count++;
         }
         return count;
     }
 
     public static int openSkyDistance(WorldReader world, BlockPos feet) {
-        return openSkyDistance((dx, dz) -> freeAbove(world, feet.add(dx, 0, dz), MAX_HEIGHT));
+        return openSkyDistance((dx, dz) -> freeAbove(world, feet.offset(dx, 0, dz), MAX_HEIGHT));
     }
 
     static int openSkyDistance(IntBinaryOperator freeHeightAt) {

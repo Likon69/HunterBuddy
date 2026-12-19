@@ -4,7 +4,7 @@ import com.hunterbuddy.behavior.core.runtime.Sensors;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.function.Supplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class MineAccessPlan {
     private final ArrayDeque<BlockPos> steps = new ArrayDeque<>();

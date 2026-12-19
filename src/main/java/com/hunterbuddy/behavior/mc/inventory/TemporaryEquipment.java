@@ -4,9 +4,9 @@ import com.hunterbuddy.behavior.core.runtime.TickContext;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import com.hunterbuddy.behavior.mc.runtime.WorldIdentity;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 
@@ -28,7 +28,7 @@ public final class TemporaryEquipment {
 
     public TemporaryEquipment(String name, BlockPos pos, boolean enderChest, WorldReader world, EquipmentJournal journal) {
         this.name = name;
-        this.pos = pos.toImmutable();
+        this.pos = pos.immutable();
         this.enderChest = enderChest;
         this.world = world;
         this.journal = journal;
@@ -52,7 +52,7 @@ public final class TemporaryEquipment {
     }
 
     public Predicate<ItemStack> filter() {
-        return enderChest ? stack -> stack.isOf(Items.ENDER_CHEST) : signature()::matches;
+        return enderChest ? stack -> stack.is(Items.ENDER_CHEST) : signature()::matches;
     }
 
     public int beforePickup() {
@@ -110,7 +110,7 @@ public final class TemporaryEquipment {
         if (!enderChest) {
             shulkersBeforeBreak = new ArrayList<>();
             for (int slot = 0; slot < 36; slot++) {
-                ItemStack stack = world.client().player.getInventory().getStack(slot);
+                ItemStack stack = world.client().player.getInventory().getItem(slot);
                 if (signature().matchesItem(stack)) shulkersBeforeBreak.add(stack.copy());
             }
         }
@@ -168,9 +168,9 @@ public final class TemporaryEquipment {
             || inventory.confirmedCount(sameBox) <= shulkersBeforeBreak.size()) return null;
         ItemStack returned = null;
         for (int slot = 0; slot < 36; slot++) {
-            ItemStack stack = world.client().player.getInventory().getStack(slot);
+            ItemStack stack = world.client().player.getInventory().getItem(slot);
             if (!sameBox.test(stack)) continue;
-            Predicate<ItemStack> sameContents = other -> ItemStack.areItemsAndComponentsEqual(stack, other);
+            Predicate<ItemStack> sameContents = other -> ItemStack.isSameItemSameComponents(stack, other);
             long before = shulkersBeforeBreak.stream().filter(sameContents).count();
             if (world.countMatching(sameContents) <= before || inventory.confirmedCount(sameContents) <= before) continue;
             if (returned != null && !sameContents.test(returned)) return null;

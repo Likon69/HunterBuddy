@@ -3,7 +3,7 @@ package com.hunterbuddy.modules.regear.arealoader;
 import com.hunterbuddy.modules.ElytraRecast;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public abstract class NetherRouteMode extends AreaLoaderMode {
     private static final double SAVED_POSITION_ARRIVAL = 5.0;
@@ -52,7 +52,7 @@ public abstract class NetherRouteMode extends AreaLoaderMode {
     @Override
     public void onTick() {
         super.onTick();
-        if (mc.player == null || mc.world == null || pathData() == null) return;
+        if (mc.player == null || mc.level == null || pathData() == null) return;
         if (autosave.isDue()) {
             saveToJson(goingToStart, pathData());
         }
@@ -126,7 +126,7 @@ public abstract class NetherRouteMode extends AreaLoaderMode {
         if (isRecastRecovering()) {
             debugInfo("Waiting for the elytra recast to finish recovering");
         } else if (isWithin(recovery.target(), reach)) {
-            recovery.finish(mc.player.getBlockPos());
+            recovery.finish(mc.player.blockPosition());
             nextWaypoint = null;
         } else if (needsNewGoal()) {
             setBaritoneGoal(recovery.target());
@@ -174,8 +174,8 @@ public abstract class NetherRouteMode extends AreaLoaderMode {
     }
 
     private boolean startRecoveryIfOffTrack(int reach) {
-        if (!recovery.registerOffTrack(offTrackDistance(), mc.player.getBlockPos())) return false;
-        BlockPos player = mc.player.getBlockPos();
+        if (!recovery.registerOffTrack(offTrackDistance(), mc.player.blockPosition())) return false;
+        BlockPos player = mc.player.blockPosition();
         BlockPos target = recovery.isLastGoodWorthReturningTo(player, reach) ? recovery.lastGood() : pathData().currPos;
         saveProgressAt(target);
         ChatUtils.warning("Off track, flying back to %s", searchArea.coords(target.getX(), target.getZ()));

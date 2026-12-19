@@ -14,8 +14,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
-import net.minecraft.resource.ResourceManager;
-import net.minecraft.util.Identifier;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.ResourceManager;
 
 public final class PetAnimationPack {
     private static final int MAX_ANIMATIONS = 64;
@@ -25,8 +25,8 @@ public final class PetAnimationPack {
     }
 
     public static PetAnimation[] load(ResourceManager manager, Consumer<String> log) {
-        Identifier id = Identifier.of("hunterbuddy", "pet/animations.json");
-        try (InputStreamReader reader = new InputStreamReader(manager.getResourceOrThrow(id).getInputStream(), StandardCharsets.UTF_8)) {
+        Identifier id = Identifier.fromNamespaceAndPath("hunterbuddy", "pet/animations.json");
+        try (InputStreamReader reader = new InputStreamReader(manager.getResourceOrThrow(id).open(), StandardCharsets.UTF_8)) {
             return parse(JsonParser.parseReader(reader), log);
         } catch (FileNotFoundException e) {
             return new PetAnimation[0];

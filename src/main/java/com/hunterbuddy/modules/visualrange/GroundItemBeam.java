@@ -6,9 +6,9 @@ import meteordevelopment.meteorclient.renderer.Renderer3D;
 import meteordevelopment.meteorclient.renderer.ShapeMode;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.ItemEntity;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.phys.Vec3;
 
 public final class GroundItemBeam {
     private static final double CORE_HALF_WIDTH = 0.06;
@@ -29,17 +29,17 @@ public final class GroundItemBeam {
         Renderer3D renderer = settings.throughWalls.get() ? event.renderer : event.depthRenderer;
         SettingColor color = settings.beamColor.get();
         Color halo = new Color(color.r, color.g, color.b, (int) Math.round(color.a * HALO_ALPHA_SCALE));
-        for (Entity entity : MeteorClient.mc.world.getEntities()) {
+        for (Entity entity : MeteorClient.mc.level.entitiesForRendering()) {
             if (!(entity instanceof ItemEntity item)) continue;
-            if (!settings.trackedItems.get().contains(item.getStack().getItem())) continue;
-            Vec3d at = item.getLerpedPos(event.tickDelta);
+            if (!settings.trackedItems.get().contains(item.getItem().getItem())) continue;
+            Vec3 at = item.getPosition(event.tickDelta);
             drawBeam(renderer, at, CORE_HALF_WIDTH, color);
             drawBeam(renderer, at, HALO_HALF_WIDTH, halo);
             drawCube(renderer, at, color);
         }
     }
 
-    private void drawBeam(Renderer3D renderer, Vec3d at, double halfWidth, Color color) {
+    private void drawBeam(Renderer3D renderer, Vec3 at, double halfWidth, Color color) {
         double bottom = at.y + BASE_OFFSET;
         double top = at.y + settings.beamHeight.get();
         double solidTop = Math.min(at.y + SOLID_HEIGHT, top);
@@ -51,7 +51,7 @@ public final class GroundItemBeam {
     }
 
     private static void drawCrossedPlanes(
-        Renderer3D renderer, Vec3d at, double halfWidth, double bottom, double top, Color topColor, Color bottomColor
+        Renderer3D renderer, Vec3 at, double halfWidth, double bottom, double top, Color topColor, Color bottomColor
     ) {
         renderer.gradientQuadVertical(
             at.x - halfWidth, bottom, at.z - halfWidth, at.x + halfWidth, top, at.z + halfWidth, topColor, bottomColor);
@@ -59,7 +59,7 @@ public final class GroundItemBeam {
             at.x - halfWidth, bottom, at.z + halfWidth, at.x + halfWidth, top, at.z - halfWidth, topColor, bottomColor);
     }
 
-    private static void drawCube(Renderer3D renderer, Vec3d at, Color color) {
+    private static void drawCube(Renderer3D renderer, Vec3 at, Color color) {
         double y = at.y + CUBE_LIFT;
         renderer.box(
             at.x - CUBE_HALF_SIZE, y, at.z - CUBE_HALF_SIZE,

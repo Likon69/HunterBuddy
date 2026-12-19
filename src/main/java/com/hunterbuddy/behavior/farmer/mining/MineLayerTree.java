@@ -8,8 +8,7 @@ import com.hunterbuddy.behavior.nodes.recovery.RepeatUntil;
 import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
 import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
@@ -20,7 +19,7 @@ public final class MineLayerTree {
         return new Sequence("staircase-layer-galleries",
             new PlanStaircase(mine),
             new Deferred("reach-recorded-staircase-bottom", () -> GroundTravel.withoutBreaking(
-                BlockPos.fromLong(mine.facts().stairs().getLast()), mine.baritone(), mine.outputs())),
+                BlockPos.of(mine.facts().stairs().getLast()), mine.baritone(), mine.outputs())),
             new RepeatUntil("dig-and-traverse-staircase", () -> !mine.access().staircasePending() || mine.finished(), 384, stairStep(mine)),
             MineSiteTree.measure(mine),
             new RepeatUntil("mine-connected-layer-galleries", mine::finished, 1800,
@@ -32,10 +31,10 @@ public final class MineLayerTree {
     private static Node stairStep(MineSiteContext mine) {
         return new Sequence("next-stair-tread",
             new InventoryMilestone("choose-stair-tread", ctx -> {
-                mine.access().chooseStairStep(() -> BlockPos.fromLong(mine.facts().stairs().getLast()));
-                if (!MineGeometry.floor(mine.world(), mine.access().nextFeet().down())) throw new IllegalStateException("stair floor changed");
-                mine.protectSupport(mine.access().nextFeet().down());
-                mine.save(ctx, "mine-site protect stair floor=" + mine.access().nextFeet().down().toShortString());
+                mine.access().chooseStairStep(() -> BlockPos.of(mine.facts().stairs().getLast()));
+                if (!MineGeometry.floor(mine.world(), mine.access().nextFeet().below())) throw new IllegalStateException("stair floor changed");
+                mine.protectSupport(mine.access().nextFeet().below());
+                mine.save(ctx, "mine-site protect stair floor=" + mine.access().nextFeet().below().toShortString());
             }), corridor(mine, true)).resumable();
     }
 
@@ -52,7 +51,7 @@ public final class MineLayerTree {
                     mine.facts().addStair(mine.access().nextFeet().asLong());
                     mine.access().confirmStairStep();
                 } else mine.facts().addGalleryStep(mine.access().nextFeet().asLong());
-                mine.protectSupport(mine.access().nextFeet().down());
+                mine.protectSupport(mine.access().nextFeet().below());
                 mine.save(ctx, "mine-site traversed=" + mine.access().nextFeet().toShortString());
                 ctx.progress("carved mine step reached");
             })).resumable();
@@ -63,7 +62,7 @@ public final class MineLayerTree {
 
     private static Node clear(MineSiteContext mine, int height) {
         return new Deferred("clear-mine-corridor-height-" + height, () -> {
-            BlockPos point = mine.access().nextFeet().up(height);
+            BlockPos point = mine.access().nextFeet().above(height);
             return TreeOperations.unless("corridor cell already clear", () -> MineGeometry.clear(mine.world(), point)
                 && (mine.facts().pending() == null || mine.facts().pending() != point.asLong()),
                 MineBlockTree.build(mine, point, mine.work().blocks().contains(point) && mine.material(point), mine.access().stand()));

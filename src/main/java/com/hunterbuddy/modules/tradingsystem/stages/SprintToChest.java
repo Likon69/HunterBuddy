@@ -1,13 +1,13 @@
 package com.hunterbuddy.modules.tradingsystem.stages;
 
 import baritone.api.pathing.goals.GoalBlock;
-import net.minecraft.command.argument.EntityAnchorArgumentType;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
 import com.hunterbuddy.modules.tradingsystem.ExperienceTraderModule;
 import com.hunterbuddy.modules.tradingsystem.utilites.Stage;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 public class SprintToChest extends Stage {
     private boolean isPacketSent = false;
@@ -27,8 +27,8 @@ public class SprintToChest extends Stage {
         if (!super.mainModule.isTimeToClear()) return true;
 
 
-        boolean isAlreadyWithin = this.chest.getChestPosition(super.mainModule).isWithinDistance(
-            getPlayer().getEntityPos(),
+        boolean isAlreadyWithin = this.chest.getChestPosition(super.mainModule).closerToCenterThan(
+            getPlayer().position(),
             super.mainModule.baritoneStopDistance.get() + 1
         );
 
@@ -46,11 +46,11 @@ public class SprintToChest extends Stage {
                 reset();
 
                 getPlayer().lookAt(
-                    EntityAnchorArgumentType.EntityAnchor.EYES,
-                    this.chest.getChestPosition(super.mainModule).toCenterPos()
+                    EntityAnchorArgument.Anchor.EYES,
+                    this.chest.getChestPosition(super.mainModule).getCenter()
                 );
 
-                HitResult hitResult = getPlayer().raycast(5, 0, false);
+                HitResult hitResult = getPlayer().pick(5, 0, false);
 
                 if (!hitResult.getType().equals(HitResult.Type.BLOCK)) {
                     super.mainModule.error("Could not target the chest.");
@@ -60,9 +60,9 @@ public class SprintToChest extends Stage {
 
                 BlockHitResult blockHitResult = (BlockHitResult) hitResult;
 
-                requireNonNull(client.interactionManager).interactBlock(
+                requireNonNull(client.gameMode).useItemOn(
                     getPlayer(),
-                    Hand.MAIN_HAND,
+                    InteractionHand.MAIN_HAND,
                     blockHitResult
                 );
 
@@ -74,7 +74,7 @@ public class SprintToChest extends Stage {
                 }
 
                 return false;
-            } else if (client.currentScreen == null) {
+            } else if (client.screen == null) {
                 this.waitTicks++;
 
                 if (waitTicks > super.mainModule.maxServerTimeout.get() * 20) {
@@ -97,7 +97,7 @@ public class SprintToChest extends Stage {
                 return false;
             }
 
-            getGoalProcess().setGoalAndPath(new GoalBlock(this.chest.getChestPosition(super.mainModule).add(0, 1, 0)));
+            getGoalProcess().setGoalAndPath(new GoalBlock(this.chest.getChestPosition(super.mainModule).offset(0, 1, 0)));
 
             if (super.mainModule.doOutput()) {
                 super.mainModule.info("Chest goal set: " + this.chest + ".");

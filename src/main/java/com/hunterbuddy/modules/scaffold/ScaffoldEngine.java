@@ -1,7 +1,7 @@
 package com.hunterbuddy.modules.scaffold;
 
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 public final class ScaffoldEngine {
     private final ScaffoldSettings settings;
@@ -40,7 +40,7 @@ public final class ScaffoldEngine {
         placement.post();
     }
 
-    public void movementSent(PlayerMoveC2SPacket packet) {
+    public void movementSent(ServerboundMovePlayerPacket packet) {
         placement.movementSent(packet);
     }
 

@@ -8,9 +8,8 @@ import com.hunterbuddy.behavior.farmer.zones.FarmerZone;
 import com.hunterbuddy.behavior.farmer.logistics.LogisticsRoles;
 import com.hunterbuddy.util.Rockets;
 import java.util.List;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.BlockPos;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
 import com.hunterbuddy.behavior.mc.flight.FlightBudget;
 import com.hunterbuddy.behavior.mc.flight.FlightPerformance;
 import com.hunterbuddy.behavior.farmer.logistics.LogisticsInventory;

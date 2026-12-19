@@ -1,6 +1,6 @@
 package com.hunterbuddy.modules.stash;
 
-import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.level.ChunkPos;
 
 public final class SpawnGate {
     private static final int CHUNK_SIZE = 16;

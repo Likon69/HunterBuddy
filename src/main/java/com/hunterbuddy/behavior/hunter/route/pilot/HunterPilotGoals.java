@@ -1,6 +1,7 @@
 package com.hunterbuddy.behavior.hunter.route.pilot;
 
 import java.util.function.BooleanSupplier;
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.hunter.route.acquisition.HunterAcquisition;
 import com.hunterbuddy.behavior.hunter.crossing.passage.HunterCrossingRun;
 import com.hunterbuddy.behavior.hunter.trail.navigation.HunterNavigation;
@@ -30,7 +31,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.util.math.BlockPos;
 
 public final class HunterPilotGoals {
     private final HunterPilotPosition position;
@@ -151,7 +151,7 @@ public final class HunterPilotGoals {
             && proposed.getY() < destination.getY() + HunterAirApproach.RETARGET_HEIGHT && keptStillUsable(sensors)) return destination;
         if (destination != null && (proposed.getX() != destination.getX() || proposed.getZ() != destination.getZ()) && holding(sensors)) return destination;
         if (!proposed.equals(destination)) flewToDestination = failedGoal = failedEnded = false;
-        destination = proposed.toImmutable();
+        destination = proposed.immutable();
         heldDistance = position.blocksTo(destination);
         heldSince = runState.clockTick();
         return destination;

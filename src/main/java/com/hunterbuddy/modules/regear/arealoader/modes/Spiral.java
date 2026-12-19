@@ -9,9 +9,9 @@ import com.hunterbuddy.modules.regear.arealoader.Heading;
 import java.io.File;
 import java.io.FileReader;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 
 public class Spiral extends AreaLoaderMode {
     private static final int CHUNK_SIZE = 16;
@@ -61,7 +61,7 @@ public class Spiral extends AreaLoaderMode {
     }
 
     private void startFresh() {
-        BlockPos here = mc.player.getBlockPos();
+        BlockPos here = mc.player.blockPosition();
         pd = new PathingDataSpiral(here, here, FRESH_START_YAW, true, 0, 0);
         goingToStart = false;
     }
@@ -113,7 +113,7 @@ public class Spiral extends AreaLoaderMode {
     @Override
     public void onTick() {
         super.onTick();
-        if (mc.player == null || mc.world == null || pd == null) return;
+        if (mc.player == null || mc.level == null || pd == null) return;
         if (autosave.isDue()) {
             saveToJson(goingToStart, pd);
         }
@@ -162,7 +162,7 @@ public class Spiral extends AreaLoaderMode {
             stopForTurn();
         } else {
             holdForward();
-            steerYawTowards(Vec3d.ofCenter(nextCorner));
+            steerYawTowards(Vec3.atCenterOf(nextCorner));
         }
     }
 
@@ -179,7 +179,7 @@ public class Spiral extends AreaLoaderMode {
     }
 
     private static int clampBetween(double value, int first, int second) {
-        return (int) MathHelper.clamp(value, Math.min(first, second), Math.max(first, second));
+        return (int) Mth.clamp(value, Math.min(first, second), Math.max(first, second));
     }
 
     private double offTrackDistance(BlockPos expected) {

@@ -8,9 +8,9 @@ import com.hunterbuddy.behavior.core.result.Success;
 import com.hunterbuddy.behavior.core.runtime.TickContext;
 import com.hunterbuddy.behavior.farmer.logistics.LogisticsInventory;
 import com.hunterbuddy.behavior.mc.world.MineGeometry;
-import net.minecraft.entity.FallingBlockEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Box;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.phys.AABB;
 
 public final class ValidateMineBlock extends Node {
     private final MineSiteContext mine;
@@ -40,14 +40,14 @@ public final class ValidateMineBlock extends Node {
             return fail(FailureCode.NOT_CONFIRMED, "unconfirmed target already cleared");
         }
         if (material && !mine.material(point)) return fail(FailureCode.REFUSED, "target no longer belongs to the profile");
-        if (mine.facts().supports().contains(point.asLong()) || point.equals(mine.world().feet().down())) {
+        if (mine.facts().supports().contains(point.asLong()) || point.equals(mine.world().feet().below())) {
             return fail(FailureCode.REFUSED, "mining would remove a protected return step or the player's support");
         }
         if (MineGeometry.fallingAbove(mine.world(), point)
-            || !mine.world().client().world.getEntitiesByClass(FallingBlockEntity.class, new Box(point).expand(2), e -> true).isEmpty()) {
+            || !mine.world().client().level.getEntitiesOfClass(FallingBlockEntity.class, new AABB(point).inflate(2), e -> true).isEmpty()) {
             return fail(FailureCode.UNREACHABLE, "unstable falling blocks above the current slice");
         }
-        if (mine.world().client().world.getBlockEntity(point) != null || mine.world().hardness(point) < 0
+        if (mine.world().client().level.getBlockEntity(point) != null || mine.world().hardness(point) < 0
             || mine.outputs().mining().protectedBlock(point)) return fail(FailureCode.REFUSED, "unbreakable, container or protected target");
         if (!MineInventorySafety.room(mine, mine.world().state(point).getBlock())) {
             mine.facts().requireStorage("storage needed to preserve the free inventory slot");

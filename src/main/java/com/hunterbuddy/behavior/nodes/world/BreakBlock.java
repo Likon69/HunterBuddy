@@ -1,6 +1,8 @@
 package com.hunterbuddy.behavior.nodes.world;
 
 import meteordevelopment.meteorclient.utils.player.Rotations;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import com.hunterbuddy.behavior.core.runtime.Action;
 import com.hunterbuddy.behavior.core.progress.EvidenceKind;
 import com.hunterbuddy.behavior.core.result.ExitReason;
@@ -20,8 +22,6 @@ import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.behavior.resource.SlotIntent;
 import com.hunterbuddy.modules.mine.EnemyBlocks;
 import java.util.Objects;
-import net.minecraft.registry.Registries;
-import net.minecraft.util.math.BlockPos;
 
 public final class BreakBlock extends Action {
     public enum Look { VISIBLE, SILENT, SILENT_EXCEPT_VANILLA, UP }
@@ -101,12 +101,12 @@ public final class BreakBlock extends Action {
         emptyTicks = 0;
         String refusal = mining.refusal();
         if (refusal != null) return fail(FailureCode.REFUSED, refusal);
-        if (world.hardness(pos) < 0 || mining.protectedBlock(pos)) return fail(FailureCode.REFUSED, "unbreakable or protected block=" + pos + " type=" + Registries.BLOCK.getId(world.state(pos).getBlock()));
+        if (world.hardness(pos) < 0 || mining.protectedBlock(pos)) return fail(FailureCode.REFUSED, "unbreakable or protected block=" + pos + " type=" + BuiltInRegistries.BLOCK.getKey(world.state(pos).getBlock()));
         if (feetBelow && ctx.sensors().y() >= pos.getY()) return fail(FailureCode.REFUSED, "feet must remain below the mined block");
         TargetPoint center = new TargetPoint(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
         TargetPoint eyes = world.eyes();
         var player = world.client().player;
-        if (!BlockReach.within(player.getEyePos(), pos, player.getBlockInteractionRange())) return fail(FailureCode.UNREACHABLE, "mining position is out of reach");
+        if (!BlockReach.within(player.getEyePosition(), pos, player.blockInteractionRange())) return fail(FailureCode.UNREACHABLE, "mining position is out of reach");
         if (!mining.canQueue(pos)) return new Running("HMine is finishing its engaged block");
         LookChoice choice = chooseLook(straightUp, this.silent, vanillaVisible, mining.vanilla(pos));
         boolean silent = choice == LookChoice.TOWARDS_SILENT;

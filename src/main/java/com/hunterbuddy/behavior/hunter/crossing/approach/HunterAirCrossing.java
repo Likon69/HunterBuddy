@@ -35,7 +35,7 @@ import com.hunterbuddy.behavior.nodes.timing.Timeout;
 import com.hunterbuddy.behavior.nodes.timing.WaitUntil;
 import com.hunterbuddy.behavior.trees.inventory.EquipmentTree;
 import com.hunterbuddy.util.GliderSwap;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.hunter.flight.anchor.HunterRescuedCut;
 import com.hunterbuddy.behavior.core.result.FailureCode;
 import com.hunterbuddy.behavior.nodes.recovery.Fail;
@@ -97,7 +97,7 @@ public final class HunterAirCrossing {
         Key<BlockPos> ground = new Key<>("hunter-ground-platform", BlockPos.class, Scope.OWNER, false);
         return new Guard(new Condition("standing-on-dry-ground-at-new-site", check::groundedAtNewSite),
             checkFallback("PLATFORM", new Sequence("note-ground-as-platform",
-                new HunterBeginStage(check, "PLATFORM"), new HunterAwaitBaritoneRelease(), new HunterNoteGroundSite(check), new SetValue<>(ground, ctx -> check.route().world().feet().down()), site.noteAnchor().apply(ground)),
+                new HunterBeginStage(check, "PLATFORM"), new HunterAwaitBaritoneRelease(), new HunterNoteGroundSite(check), new SetValue<>(ground, ctx -> check.route().world().feet().below()), site.noteAnchor().apply(ground)),
                 shiftOrAbort(check, "PLATFORM", failure)));
     }
 
@@ -155,7 +155,7 @@ public final class HunterAirCrossing {
 
     private static Node holdChestPiece(HunterCheckContext check) {
         return EquipmentTree.prepareHeldKeepingHotbar(new InventoryLayout(check.route().world()),
-                stack -> GliderSwap.isChestPiece(stack) && !stack.willBreakNextUse(), CHEST_SLOT, check.route().outputs(), check.route().journal());
+                stack -> GliderSwap.isChestPiece(stack) && !stack.nextDamageWillBreak(), CHEST_SLOT, check.route().outputs(), check.route().journal());
     }
 
     private static Node abandonPassedTarget(HunterCheckContext check, HunterAirLeg leg, HunterCheckRecord.Result failure) {

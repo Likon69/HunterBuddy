@@ -16,10 +16,9 @@ import com.hunterbuddy.behavior.resource.Outputs;
 import java.util.ArrayList;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
-import net.minecraft.block.FallingBlock;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.FallingBlock;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.farmer.survey.ZoneCoverage;
@@ -123,7 +122,7 @@ public final class MineSiteContext {
         BlockPos point = floor;
         facts.protectSupport(point.asLong());
         while (world.loaded(point) && world.state(point).getBlock() instanceof FallingBlock) {
-            point = point.down();
+            point = point.below();
             if (!world.inBounds(point)) break;
             facts.protectSupport(point.asLong());
         }
@@ -135,7 +134,7 @@ public final class MineSiteContext {
         facts.confirmBreak(() -> site.markStarted());
         work.removeBlock(point);
         for (Direction direction : Direction.values()) {
-            BlockPos next = point.offset(direction);
+            BlockPos next = point.relative(direction);
             if (inside(next) && !world.loaded(next)) facts.noteUnexplored();
             if (material(next)) work.discoverBlock(next);
         }
@@ -154,7 +153,7 @@ public final class MineSiteContext {
     }
 
     public void closeBlock(TickContext ctx, String milestone) {
-        if (facts.pending() != null) work.changedSurface(BlockPos.fromLong(facts.pending()));
+        if (facts.pending() != null) work.changedSurface(BlockPos.of(facts.pending()));
         facts.closeBreak();
         outputs.mining().releaseTool();
         save(ctx, milestone);

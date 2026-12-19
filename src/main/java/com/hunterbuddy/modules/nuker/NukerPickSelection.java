@@ -2,7 +2,7 @@ package com.hunterbuddy.modules.nuker;
 
 import java.util.HashSet;
 import java.util.Set;
-import net.minecraft.block.Block;
+import net.minecraft.world.level.block.Block;
 
 public final class NukerPickSelection {
     private final Set<Block> picked = new HashSet<>();

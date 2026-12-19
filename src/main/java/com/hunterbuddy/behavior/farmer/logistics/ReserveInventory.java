@@ -5,9 +5,8 @@ import com.hunterbuddy.util.GliderSwap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.item.ItemStack;
-
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.ItemStack;
 import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.mc.inventory.ShulkerSignature;
@@ -59,8 +58,8 @@ public final class ReserveInventory {
         if (logistics.world().countMatching(stack -> InventoryLayout.silkPickaxe(stack) && ItemEquipmentRules.healthy(stack)) == 0) {
             needs.add(stack -> InventoryLayout.silkPickaxe(stack) && ItemEquipmentRules.healthy(stack));
         }
-        if (logistics.world().countMatching(stack -> stack.contains(DataComponentTypes.FOOD)) < 16) {
-            needs.add(stack -> stack.contains(DataComponentTypes.FOOD));
+        if (logistics.world().countMatching(stack -> stack.has(DataComponents.FOOD)) < 16) {
+            needs.add(stack -> stack.has(DataComponents.FOOD));
         }
         if (logistics.world().countMatching(GliderSwap::isGlider) > 0
             && logistics.world().countMatching(stack -> GliderSwap.isGlider(stack) && ItemEquipmentRules.healthy(stack)) == 0) {

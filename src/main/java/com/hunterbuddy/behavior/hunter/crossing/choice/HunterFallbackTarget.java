@@ -4,14 +4,14 @@ import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.hunter.spatial.HunterWindow;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 
 public final class HunterFallbackTarget {
     public Result resolve(HunterDimension dimension, BlockPos base, Direction along, boolean old) {
         List<Target> targets = new ArrayList<>();
         targets.add(new Target(base.getX(), base.getZ()));
-        if (!old) targets.add(new Target(base.offset(along).getX(), base.offset(along).getZ()));
+        if (!old) targets.add(new Target(base.relative(along).getX(), base.relative(along).getZ()));
         HunterWindow origin = null;
         for (Target target : targets) {
             HunterWindow part = new HunterWindow(low(target.x(), dimension, old), low(target.z(), dimension, old),

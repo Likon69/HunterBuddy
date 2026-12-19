@@ -6,14 +6,14 @@ import static org.lwjgl.glfw.GLFW.glfwGetTime;
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.modules.Skybox;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
 import meteordevelopment.meteorclient.renderer.MeshRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.client.gl.Framebuffer;
-import net.minecraft.client.gl.SimpleFramebuffer;
-import net.minecraft.client.world.ClientWorld;
+import net.minecraft.client.multiplayer.ClientLevel;
 import org.joml.Vector4f;
 
 public final class SkyboxRenderer {
@@ -22,7 +22,7 @@ public final class SkyboxRenderer {
     private static final float COLOR_MAX = 255.0f;
 
     private static boolean available;
-    private static Framebuffer skyTarget;
+    private static RenderTarget skyTarget;
 
     private SkyboxRenderer() {}
 
@@ -51,7 +51,7 @@ public final class SkyboxRenderer {
     public static boolean draw(boolean end) {
         try {
             Skybox module = module();
-            Framebuffer target = target(module.style(end));
+            RenderTarget target = target(module.style(end));
             GpuBufferSlice sky = SkyboxUniforms.sky(data(module, end));
             MeshRenderer.begin()
                 .attachments(target)
@@ -59,12 +59,12 @@ public final class SkyboxRenderer {
                 .fullscreen()
                 .uniform("SkyData", sky)
                 .end();
-            if (target != mc.getFramebuffer()) {
+            if (target != mc.getMainRenderTarget()) {
                 MeshRenderer.begin()
-                    .attachments(mc.getFramebuffer())
+                    .attachments(mc.getMainRenderTarget())
                     .pipeline(HbRenderPipelines.SKYBOX_UPSCALE)
                     .fullscreen()
-                    .sampler("SkyTexture", target.getColorAttachmentView(), RenderSystem.getSamplerCache().get(FilterMode.LINEAR))
+                    .sampler("SkyTexture", target.getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR))
                     .end();
             }
             return true;
@@ -75,19 +75,19 @@ public final class SkyboxRenderer {
         }
     }
 
-    private static Framebuffer target(SkyboxStyle style) {
-        Framebuffer main = mc.getFramebuffer();
+    private static RenderTarget target(SkyboxStyle style) {
+        RenderTarget main = mc.getMainRenderTarget();
         int divisor = switch (style) {
             case BLACK_HOLE -> 2;
             default -> 1;
         };
         if (divisor == 1) return main;
 
-        int width = Math.max(1, (main.textureWidth + divisor - 1) / divisor);
-        int height = Math.max(1, (main.textureHeight + divisor - 1) / divisor);
+        int width = Math.max(1, (main.width + divisor - 1) / divisor);
+        int height = Math.max(1, (main.height + divisor - 1) / divisor);
         if (skyTarget == null) {
-            skyTarget = new SimpleFramebuffer("HunterBuddy - Space Sky", width, height, false);
-        } else if (skyTarget.textureWidth != width || skyTarget.textureHeight != height) {
+            skyTarget = new TextureTarget("HunterBuddy - Space Sky", width, height, false);
+        } else if (skyTarget.width != width || skyTarget.height != height) {
             skyTarget.resize(width, height);
         }
         return skyTarget;
@@ -95,7 +95,7 @@ public final class SkyboxRenderer {
 
     public static void release() {
         if (skyTarget == null) return;
-        skyTarget.delete();
+        skyTarget.destroyBuffers();
         skyTarget = null;
     }
 
@@ -132,14 +132,14 @@ public final class SkyboxRenderer {
     }
 
     private static float timeOfDay(Skybox module, boolean end) {
-        ClientWorld world = mc.world;
+        ClientLevel world = mc.level;
         if (end || world == null || !module.followWorldTime()) return NO_TIME_OF_DAY;
-        return (world.getTimeOfDay() % (long) TICKS_PER_DAY) / TICKS_PER_DAY;
+        return (world.getDayTime() % (long) TICKS_PER_DAY) / TICKS_PER_DAY;
     }
 
     private static float rain(Skybox module, boolean end) {
-        ClientWorld world = mc.world;
+        ClientLevel world = mc.level;
         if (end || world == null || !module.rainDims()) return 0.0f;
-        return world.getRainGradient(mc.getRenderTickCounter().getTickProgress(false));
+        return world.getRainLevel(mc.getDeltaTracker().getGameTimeDeltaPartialTick(false));
     }
 }

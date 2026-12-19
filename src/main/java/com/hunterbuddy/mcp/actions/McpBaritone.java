@@ -7,10 +7,10 @@ import baritone.api.utils.interfaces.IGoalRenderPos;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import com.hunterbuddy.behavior.mc.navigation.BaritoneBridge;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.BlockPos;
 import com.hunterbuddy.mcp.server.McpInputs;
 import com.hunterbuddy.mcp.server.McpPermissions;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.mcp.game.McpPositions;
 
 public final class McpBaritone {
@@ -112,14 +112,14 @@ public final class McpBaritone {
         result.addProperty("elytraActive", bridge.elytraActive()); result.addProperty("ownedByMcp", owned || cleaning()); result.addProperty("cleanupPending", cleaning());
         Goal goal = bridge.goal();
         if (goal instanceof IGoalRenderPos rendered) {
-            BlockPos pos = rendered.getGoalPos(); JsonObject target = positions.json(pos.toCenterPos());
-            var player = MinecraftClient.getInstance().player;
+            BlockPos pos = rendered.getGoalPos(); JsonObject target = positions.json(pos.getCenter());
+            var player = Minecraft.getInstance().player;
             if (goal instanceof GoalXZ) { target.remove("y"); result.addProperty("distance", Math.hypot(player.getX() - pos.getX(), player.getZ() - pos.getZ())); }
-            else result.addProperty("distance", player.getEntityPos().distanceTo(pos.toCenterPos()));
+            else result.addProperty("distance", player.position().distanceTo(pos.getCenter()));
             result.add("goal", target);
         }
         else result.add("goal", JsonNull.INSTANCE);
-        BlockPos flight = bridge.elytraDestination(); result.add("elytraDestination", flight == null ? JsonNull.INSTANCE : positions.json(flight.toCenterPos()));
+        BlockPos flight = bridge.elytraDestination(); result.add("elytraDestination", flight == null ? JsonNull.INSTANCE : positions.json(flight.getCenter()));
         return result;
     }
     public void tick() {

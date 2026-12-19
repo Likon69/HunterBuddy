@@ -10,9 +10,8 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ChunkPos;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
 import com.hunterbuddy.behavior.mc.flight.FlightPlan;
 import com.hunterbuddy.behavior.mc.world.LoadedChunks;
 
@@ -126,7 +125,7 @@ public final class SurveyRoute {
             if (ctx.tick() - waitingAt < 600) {
                 if (orbitCentre == null) orbitCentre = waypoint;
                 double angle = Math.PI * (orbit++ % 4) / 2;
-                return orbitCentre.add((int) Math.round(Math.cos(angle) * 64), 0, (int) Math.round(Math.sin(angle) * 64));
+                return orbitCentre.offset((int) Math.round(Math.cos(angle) * 64), 0, (int) Math.round(Math.sin(angle) * 64));
             }
         }
         waitingAt = -1;

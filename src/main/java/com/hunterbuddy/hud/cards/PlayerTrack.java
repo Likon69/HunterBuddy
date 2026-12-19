@@ -2,10 +2,10 @@ package com.hunterbuddy.hud.cards;
 
 import java.util.ArrayDeque;
 import java.util.Arrays;
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.SkinTextures;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.PlayerSkin;
+import net.minecraft.world.item.ItemStack;
 
 public final class PlayerTrack {
     public static final EquipmentSlot[] GEAR_SLOTS = {
@@ -20,7 +20,7 @@ public final class PlayerTrack {
     private final ArrayDeque<double[]> samples = new ArrayDeque<>();
     private final ItemStack[] gear = new ItemStack[GEAR_SLOTS.length];
     private String name = "";
-    private SkinTextures skin;
+    private PlayerSkin skin;
     private long lastSeenAt;
     private double distance;
     private double approachSpeed;
@@ -29,7 +29,7 @@ public final class PlayerTrack {
         Arrays.fill(gear, ItemStack.EMPTY);
     }
 
-    public static PlayerTrack preview(String name, SkinTextures skin, long now, double distance,
+    public static PlayerTrack preview(String name, PlayerSkin skin, long now, double distance,
                                       double approachSpeed, ItemStack... gear) {
         PlayerTrack track = new PlayerTrack();
         track.name = name;
@@ -41,12 +41,12 @@ public final class PlayerTrack {
         return track;
     }
 
-    public void observe(PlayerEntity player, SkinTextures skin, double distance, long now) {
+    public void observe(Player player, PlayerSkin skin, double distance, long now) {
         name = player.getGameProfile().name();
         this.skin = skin;
         lastSeenAt = now;
         this.distance = distance;
-        for (int i = 0; i < GEAR_SLOTS.length; i++) gear[i] = player.getEquippedStack(GEAR_SLOTS[i]).copy();
+        for (int i = 0; i < GEAR_SLOTS.length; i++) gear[i] = player.getItemBySlot(GEAR_SLOTS[i]).copy();
 
         samples.addLast(new double[]{now, distance});
         while (!samples.isEmpty() && now - (long) samples.peekFirst()[0] > VECTOR_WINDOW_MS) samples.removeFirst();
@@ -81,7 +81,7 @@ public final class PlayerTrack {
         return name;
     }
 
-    public SkinTextures skin() {
+    public PlayerSkin skin() {
         return skin;
     }
 

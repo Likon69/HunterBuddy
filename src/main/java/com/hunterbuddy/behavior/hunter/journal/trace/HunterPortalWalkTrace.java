@@ -21,7 +21,7 @@ import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.recovery.Succeed;
 import java.util.Locale;
 import java.util.function.Supplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.hunter.crossing.portals.HunterPortalGeometry;
 
 public final class HunterPortalWalkTrace extends Action {
@@ -64,7 +64,7 @@ public final class HunterPortalWalkTrace extends Action {
         BlockPos cell = sensors.dimensionKey().equals(dimension) ? target.get() : null;
         String distance = cell == null ? "unknown" : String.format(Locale.ROOT, "%.2f",
             Math.hypot(cell.getX() + 0.5 - sensors.x(), cell.getZ() + 0.5 - sensors.z()));
-        boolean sneak = check.route().world().available() && check.route().world().client().player.isSneaking();
+        boolean sneak = check.route().world().available() && check.route().world().client().player.isShiftKeyDown();
         reported = true;
         check.route().runtime().log("PORTAL_WALK_END check=" + check.id() + " walk=" + walkName + " distance=" + distance
             + " onGround=" + sensors.onGround() + " sneak=" + sneak + " setbacks=" + (sensors.setbacks() - setbacks)
@@ -77,9 +77,9 @@ public final class HunterPortalWalkTrace extends Action {
         double dx = cell.getX() + 0.5 - sensors.x(), dz = cell.getZ() + 0.5 - sensors.z();
         double distance = Math.hypot(dx, dz);
         if (distance < 1.0E-6) return "unknown";
-        BlockPos ahead = BlockPos.ofFloored(sensors.x() + dx / distance, sensors.feetY(), sensors.z() + dz / distance);
+        BlockPos ahead = BlockPos.containing(sensors.x() + dx / distance, sensors.feetY(), sensors.z() + dz / distance);
         for (int down = 1; down <= SUPPORT_SEARCH_DEPTH; down++) {
-            if (HunterPortalGeometry.supported(world, ahead.down(down - 1))) return String.valueOf(ahead.getY() - down);
+            if (HunterPortalGeometry.supported(world, ahead.below(down - 1))) return String.valueOf(ahead.getY() - down);
         }
         return "none";
     }

@@ -13,8 +13,8 @@ import com.hunterbuddy.behavior.mc.inventory.TemporaryEquipment;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 public final class HunterChooseSupplyShulker extends Action {
     private final HunterRoute route;

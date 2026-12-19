@@ -4,14 +4,13 @@ import com.hunterbuddy.gui.theme.HbAlignmentGrid;
 import meteordevelopment.meteorclient.gui.renderer.GuiRenderer;
 import meteordevelopment.meteorclient.gui.utils.WindowConfig;
 import meteordevelopment.meteorclient.utils.misc.input.Input;
-import net.minecraft.client.gui.Click;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 import meteordevelopment.meteorclient.gui.utils.Cell;
 import meteordevelopment.meteorclient.gui.widgets.WWidget;
 import meteordevelopment.meteorclient.gui.widgets.containers.WWindow;
 import meteordevelopment.meteorclient.gui.widgets.containers.WContainer;
-import net.minecraft.util.math.MathHelper;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -171,7 +170,7 @@ public class HbWindow extends WWindow implements HbWidget {
         private boolean engaged;
 
         @Override
-        public boolean onMouseClicked(Click click, boolean doubled) {
+        public boolean onMouseClicked(MouseButtonEvent click, boolean doubled) {
             boolean handled = super.onMouseClicked(click, doubled);
             if (dragging) {
                 rawX = HbWindow.this.x;
@@ -184,7 +183,7 @@ public class HbWindow extends WWindow implements HbWidget {
         }
 
         @Override
-        public boolean onMouseReleased(Click click) {
+        public boolean onMouseReleased(MouseButtonEvent click) {
             boolean handled = super.onMouseReleased(click);
             guides = List.of();
             return handled;
@@ -307,7 +306,7 @@ public class HbWindow extends WWindow implements HbWidget {
         public boolean render(GuiRenderer renderer, double mouseX, double mouseY, double delta) {
             if (!moduleLook) return super.render(renderer, mouseX, mouseY, delta);
             if (!visible) return true;
-            animProgress = MathHelper.clamp(animProgress + (expanded ? 1 : -1) * delta * 14, 0, 1);
+            animProgress = Mth.clamp(animProgress + (expanded ? 1 : -1) * delta * 14, 0, 1);
             onRender(renderer, mouseX, mouseY, delta);
             for (int i = 0; i < cells.size(); i++) cells.get(i).widget().render(renderer, mouseX, mouseY, delta);
             return false;

@@ -6,13 +6,13 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.state.property.Properties;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
-import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 final class VaultRegistry {
     private final Map<Long, Set<BlockPos>> byChunk = new HashMap<>();
@@ -31,11 +31,11 @@ final class VaultRegistry {
         byChunk.remove(chunkKey);
     }
 
-    void scan(WorldChunk chunk) {
+    void scan(LevelChunk chunk) {
         Set<BlockPos> found = new HashSet<>();
         for (BlockEntity blockEntity : chunk.getBlockEntities().values()) {
-            if (isOminousVault(blockEntity.getCachedState())) {
-                found.add(blockEntity.getPos());
+            if (isOminousVault(blockEntity.getBlockState())) {
+                found.add(blockEntity.getBlockPos());
             }
         }
         if (!found.isEmpty()) {
@@ -43,12 +43,12 @@ final class VaultRegistry {
         }
     }
 
-    void recheck(World world) {
+    void recheck(Level world) {
         byChunk.values().forEach(positions -> positions.removeIf(pos -> !isOminousVault(world.getBlockState(pos))));
         byChunk.values().removeIf(Set::isEmpty);
     }
 
     private static boolean isOminousVault(BlockState state) {
-        return state.isOf(Blocks.VAULT) && state.contains(Properties.OMINOUS) && state.get(Properties.OMINOUS);
+        return state.is(Blocks.VAULT) && state.hasProperty(BlockStateProperties.OMINOUS) && state.getValue(BlockStateProperties.OMINOUS);
     }
 }

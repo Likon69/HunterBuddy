@@ -2,10 +2,10 @@ package com.hunterbuddy.modules.regear.util;
 
 import java.util.HashMap;
 import java.util.Map;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.text.Style;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 
 public final class MsgUtil {
     private static final String RAW_PREFIX = "[HunterBuddy]";
@@ -37,20 +37,20 @@ public final class MsgUtil {
     }
 
     private static String randomPrefix() {
-        return Formatting.DARK_GRAY + "<" + Utils.rCC() + Formatting.ITALIC + SPARKLE + Formatting.DARK_GRAY + ">";
+        return ChatFormatting.DARK_GRAY + "<" + Utils.rCC() + ChatFormatting.ITALIC + SPARKLE + ChatFormatting.DARK_GRAY + ">";
     }
 
     private static String modulePrefix(String module) {
         String title = meteordevelopment.meteorclient.utils.Utils.nameToTitle(module);
-        return Formatting.DARK_GRAY + "[" + MODULE_COLORS.computeIfAbsent(module, name -> Utils.rCC()) + Formatting.ITALIC + title + Formatting.DARK_GRAY + "]";
+        return ChatFormatting.DARK_GRAY + "[" + MODULE_COLORS.computeIfAbsent(module, name -> Utils.rCC()) + ChatFormatting.ITALIC + title + ChatFormatting.DARK_GRAY + "]";
     }
 
     private static void deliver(String prefix, String msg, Style style) {
-        MinecraftClient mc = MinecraftClient.getInstance();
+        Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         try {
-            Text text = Text.literal(prefix + " " + Formatting.GRAY + msg).setStyle(style);
-            mc.player.sendMessage(text, false);
+            Component text = Component.literal(prefix + " " + ChatFormatting.GRAY + msg).setStyle(style);
+            mc.player.displayClientMessage(text, false);
         } catch (Exception ignored) {
         }
     }

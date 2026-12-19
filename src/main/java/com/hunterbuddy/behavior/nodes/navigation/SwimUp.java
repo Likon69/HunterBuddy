@@ -14,7 +14,7 @@ import com.hunterbuddy.behavior.resource.LookIntent;
 import com.hunterbuddy.behavior.resource.MovementIntent;
 import com.hunterbuddy.behavior.resource.Outputs;
 import java.util.Objects;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class SwimUp extends Action {
     private final Key<BlockPos> columnKey;
@@ -44,9 +44,9 @@ public final class SwimUp extends Action {
         BlockPos feet = world.feet();
         if (!sensors.submerged()) return Success.INSTANCE;
         LookIntent look = new LookIntent(sensors.yaw(), -90);
-        for (var direction : net.minecraft.util.math.Direction.Type.HORIZONTAL) {
-            BlockPos next = feet.offset(direction);
-            if (world.loaded(next) && world.state(next).isAir() && world.state(next.up()).isAir()) {
+        for (var direction : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            BlockPos next = feet.relative(direction);
+            if (world.loaded(next) && world.state(next).isAir() && world.state(next.above()).isAir()) {
                 LookIntent desired = com.hunterbuddy.behavior.mc.runtime.Conditions.towards(world.eyes(),
                     new com.hunterbuddy.behavior.core.runtime.TargetPoint(next.getX() + 0.5, next.getY() + 1.5, next.getZ() + 0.5));
                 look = new LookIntent(sensors.yaw() + com.hunterbuddy.behavior.mc.runtime.Conditions.wrap(desired.yaw() - sensors.yaw()), desired.pitch());

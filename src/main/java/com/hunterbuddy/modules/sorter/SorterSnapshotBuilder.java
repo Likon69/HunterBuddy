@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.function.ToDoubleFunction;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class SorterSnapshotBuilder {
     record Run(boolean connected, boolean active, boolean autoStart, boolean dryRun, boolean withdrawing,

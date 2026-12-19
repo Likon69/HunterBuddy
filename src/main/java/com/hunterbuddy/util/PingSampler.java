@@ -7,10 +7,10 @@ import meteordevelopment.meteorclient.events.game.GameJoinedEvent;
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.network.PlayerListEntry;
-import net.minecraft.network.packet.c2s.play.RequestCommandCompletionsC2SPacket;
-import net.minecraft.network.packet.s2c.common.KeepAliveS2CPacket;
-import net.minecraft.network.packet.s2c.play.CommandSuggestionsS2CPacket;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.network.protocol.common.ClientboundKeepAlivePacket;
+import net.minecraft.network.protocol.game.ClientboundCommandSuggestionsPacket;
+import net.minecraft.network.protocol.game.ServerboundCommandSuggestionPacket;
 
 /**
  * The connection's recent past: half a minute of ping, and how fresh the keepalives are.
@@ -58,19 +58,19 @@ public final class PingSampler {
      * entry need not carry the same uuid as the entity, which is why the name is tried next, and
      * why the last resort walks the list and compares names itself.
      */
-    private static PlayerListEntry findSelfEntry() {
-        var handler = MeteorClient.mc.getNetworkHandler();
+    private static PlayerInfo findSelfEntry() {
+        var handler = MeteorClient.mc.getConnection();
         if (handler == null || MeteorClient.mc.player == null) return null;
 
-        PlayerListEntry entry = handler.getPlayerListEntry(MeteorClient.mc.player.getUuid());
+        PlayerInfo entry = handler.getPlayerInfo(MeteorClient.mc.player.getUUID());
         if (entry != null) return entry;
 
         String name = MeteorClient.mc.player.getGameProfile().name();
 
-        entry = handler.getPlayerListEntry(name);
+        entry = handler.getPlayerInfo(name);
         if (entry != null) return entry;
 
-        for (PlayerListEntry candidate : handler.getPlayerList()) {
+        for (PlayerInfo candidate : handler.getOnlinePlayers()) {
             if (candidate.getProfile() != null && name.equalsIgnoreCase(candidate.getProfile().name())) {
                 return candidate;
             }
@@ -157,7 +157,7 @@ public final class PingSampler {
      */
     @EventHandler
     private void onTick(TickEvent.Post event) {
-        if (MeteorClient.mc.player == null || MeteorClient.mc.getNetworkHandler() == null) return;
+        if (MeteorClient.mc.player == null || MeteorClient.mc.getConnection() == null) return;
 
         long now = System.currentTimeMillis();
 
@@ -171,7 +171,7 @@ public final class PingSampler {
 
         // The reported latency stays the preferred source when the server does fill it in: it is
         // the server's own measurement and costs nothing.
-        PlayerListEntry entry = findSelfEntry();
+        PlayerInfo entry = findSelfEntry();
         int reported = entry == null ? 0 : entry.getLatency();
 
         if (reported > 0) {
@@ -182,8 +182,8 @@ public final class PingSampler {
         if (probeSentAt != 0L) return;
 
         probeSentAt = now;
-        MeteorClient.mc.getNetworkHandler()
-            .sendPacket(new RequestCommandCompletionsC2SPacket(PING_PROBE_ID, "w "));
+        MeteorClient.mc.getConnection()
+            .send(new ServerboundCommandSuggestionPacket(PING_PROBE_ID, "w "));
     }
 
     private synchronized void record(int latency) {
@@ -193,14 +193,14 @@ public final class PingSampler {
 
     @EventHandler
     private void onPacketReceive(PacketEvent.Receive event) {
-        if (event.packet instanceof KeepAliveS2CPacket) {
+        if (event.packet instanceof ClientboundKeepAlivePacket) {
             lastKeepAliveAt = System.currentTimeMillis();
             return;
         }
 
         // id() and not getCompletionId(): the reply is a record, and the getter of that name lives
         // on the request we sent, not on the answer.
-        if (event.packet instanceof CommandSuggestionsS2CPacket c && c.id() == PING_PROBE_ID) {
+        if (event.packet instanceof ClientboundCommandSuggestionsPacket c && c.id() == PING_PROBE_ID) {
             long sent = probeSentAt;
             if (sent == 0L) return;
 

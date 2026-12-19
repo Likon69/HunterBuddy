@@ -2,11 +2,11 @@ package com.hunterbuddy.behavior.farmer.logistics;
 
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.util.math.BlockPos;
 import com.hunterbuddy.behavior.farmer.zones.FarmerZone;
 import com.hunterbuddy.behavior.farmer.base.BaseVisitContext;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
 import java.util.Collections;
 
 public final class LogisticsFacts {

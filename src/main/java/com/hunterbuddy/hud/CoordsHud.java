@@ -18,7 +18,7 @@ import meteordevelopment.meteorclient.systems.hud.HudElementInfo;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.world.World;
+import net.minecraft.world.level.Level;
 
 public final class CoordsHud extends HudElement {
     public static final HudElementInfo<CoordsHud> INFO = new HudElementInfo<>(HunterBuddyAddon.HUD_GROUP,
@@ -119,12 +119,12 @@ public final class CoordsHud extends HudElement {
 
     @Override
     public void tick(HudRenderer renderer) {
-        if (MeteorClient.mc.player == null || MeteorClient.mc.world == null) return;
-        var key = MeteorClient.mc.world.getRegistryKey();
-        dimension = key.equals(World.NETHER) ? "Nether" : key.equals(World.END) ? "End"
-            : key.equals(World.OVERWORLD) ? "Overworld" : "Other";
-        otherDimension = key.equals(World.NETHER) ? "Overworld" : key.equals(World.OVERWORLD) ? "Nether" : null;
-        yaw = MeteorClient.mc.player.getYaw();
+        if (MeteorClient.mc.player == null || MeteorClient.mc.level == null) return;
+        var key = MeteorClient.mc.level.dimension();
+        dimension = key.equals(Level.NETHER) ? "Nether" : key.equals(Level.END) ? "End"
+            : key.equals(Level.OVERWORLD) ? "Overworld" : "Other";
+        otherDimension = key.equals(Level.NETHER) ? "Overworld" : key.equals(Level.OVERWORLD) ? "Nether" : null;
+        yaw = MeteorClient.mc.player.getYRot();
         update(MeteorClient.mc.player.getX(), MeteorClient.mc.player.getY(), MeteorClient.mc.player.getZ());
     }
 
@@ -139,7 +139,7 @@ public final class CoordsHud extends HudElement {
 
     @Override
     public void render(HudRenderer renderer) {
-        if (MeteorClient.mc.player == null || MeteorClient.mc.world == null) {
+        if (MeteorClient.mc.player == null || MeteorClient.mc.level == null) {
             if (!HudEditing.active()) {
                 setSize(0, 0);
                 return;

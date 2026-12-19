@@ -9,10 +9,10 @@ import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonSurface;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapIcons;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBotPause;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBotStatus;
-import net.minecraft.client.font.TextRenderer;
-import net.minecraft.client.gui.Click;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.text.Text;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 
 final class HunterMapPauseButton {
     private static final int TOP = HunterMapButtonMetrics.ACTION_TOP;
@@ -25,22 +25,22 @@ final class HunterMapPauseButton {
 
     HunterMapPauseButton(Runnable toggle) { this.toggle = toggle; }
 
-    int left(TextRenderer text, int screenWidth) { return screenWidth - width(text); }
+    int left(Font text, int screenWidth) { return screenWidth - width(text); }
 
     boolean visible() { return HunterMapPower.on(); }
 
     static boolean enabled(boolean available, HunterBotStatus status) { return available; }
 
-    private int width(TextRenderer text) { return Math.max(MIN_WIDTH, iconSpan() + Math.min(MAX_LABEL_WIDTH, HunterMapFont.width(text, HunterBotPause.label())) + PADDING * 2); }
+    private int width(Font text) { return Math.max(MIN_WIDTH, iconSpan() + Math.min(MAX_LABEL_WIDTH, HunterMapFont.width(text, HunterBotPause.label())) + PADDING * 2); }
 
     private int iconSpan() { return HunterBotStatus.current() == HunterBotStatus.PAUSED ? 0 : HunterMapIcons.SIZE + ICON_GAP; }
 
-    private boolean hit(TextRenderer text, int screenWidth, double x, double y) {
+    private boolean hit(Font text, int screenWidth, double x, double y) {
         int left = left(text, screenWidth);
         return x >= left && x < left + width(text) && y >= TOP && y < TOP + HEIGHT;
     }
 
-    void draw(DrawContext context, TextRenderer text, int screenWidth, HunterMapMouse mouse) {
+    void draw(GuiGraphics context, Font text, int screenWidth, HunterMapMouse mouse) {
         if (!visible()) return;
         boolean enabled = enabled(HunterBotPause.available(), HunterBotStatus.current());
         boolean hovered = enabled && hit(text, screenWidth, mouse.x(), mouse.y());
@@ -55,10 +55,10 @@ final class HunterMapPauseButton {
             at += iconSpan();
         }
         HunterMapFont.draw(context, text, HunterMapFont.trim(text, HunterBotPause.label(), MAX_LABEL_WIDTH), at, TOP + (HEIGHT - HunterMapFont.height(text)) / 2 + 1, style.text());
-        if (hovered && HunterMapFont.width(text, HunterBotPause.label()) > MAX_LABEL_WIDTH) HunterMapTooltip.show(text, Text.literal(HunterBotPause.label()), mouse.x(), mouse.y());
+        if (hovered && HunterMapFont.width(text, HunterBotPause.label()) > MAX_LABEL_WIDTH) HunterMapTooltip.show(text, Component.literal(HunterBotPause.label()), mouse.x(), mouse.y());
     }
 
-    boolean click(Click click, TextRenderer text, int screenWidth) {
+    boolean click(MouseButtonEvent click, Font text, int screenWidth) {
         if (!visible() || click.button() != 0 || !hit(text, screenWidth, click.x(), click.y())) return false;
         if (enabled(HunterBotPause.available(), HunterBotStatus.current())) toggle.run();
         return true;

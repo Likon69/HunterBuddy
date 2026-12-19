@@ -5,10 +5,10 @@ import com.hunterbuddy.modules.mapwaypoint.MapWaypointOption;
 import com.hunterbuddy.modules.mapwaypoint.MapWaypointPlacer;
 import com.hunterbuddy.modules.mapwaypoint.WaypointKind;
 import meteordevelopment.meteorclient.systems.modules.Modules;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.gui.Element;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.client.gui.screens.Screen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -96,9 +96,9 @@ public abstract class MixinGuiMapWaypointFollower implements IRightClickableElem
 
     @Unique
     private static boolean hunterBuddy$typingInTextField() {
-        Screen screen = MinecraftClient.getInstance().currentScreen;
-        Element focused = screen == null ? null : screen.getFocused();
+        Screen screen = Minecraft.getInstance().screen;
+        GuiEventListener focused = screen == null ? null : screen.getFocused();
         if (focused == null) return false;
-        return focused instanceof TextFieldWidget || focused.getClass().getName().contains(TEXT_FIELD_MARKER);
+        return focused instanceof EditBox || focused.getClass().getName().contains(TEXT_FIELD_MARKER);
     }
 }

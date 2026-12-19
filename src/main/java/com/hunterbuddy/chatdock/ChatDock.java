@@ -9,16 +9,16 @@ import meteordevelopment.meteorclient.renderer.Renderer2D;
 import meteordevelopment.meteorclient.settings.Settings;
 import com.hunterbuddy.hud.text.HudText;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.resources.Identifier;
 import com.hunterbuddy.hud.text.OverlayPass;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.client.gui.hud.ChatHud;
-import net.minecraft.client.gui.screen.ChatScreen;
-import net.minecraft.util.Identifier;
 import org.lwjgl.glfw.GLFW;
 
 public final class ChatDock {
     public static final ChatDock INSTANCE = new ChatDock();
-    private static final Identifier BEE = Identifier.of("hunterbuddy", "textures/gui/bee.png");
+    private static final Identifier BEE = Identifier.fromNamespaceAndPath("hunterbuddy", "textures/gui/bee.png");
     private final DockRegistry registry = new DockRegistry();
     private final GlassPainter glass = new GlassPainter();
     private final HudBackgroundBlur blur = HudBackgroundBlur.cached(125_000_000L);
@@ -58,7 +58,7 @@ public final class ChatDock {
     }
 
     private boolean menuVisible() {
-        return enabled && preferences != null && (!(MeteorClient.mc.currentScreen instanceof ChatScreen) || preferences.dockInChat());
+        return enabled && preferences != null && (!(MeteorClient.mc.screen instanceof ChatScreen) || preferences.dockInChat());
     }
 
     public void enabled(boolean enabled) {
@@ -66,15 +66,15 @@ public final class ChatDock {
         if (enabled) registry.activate();
         else {
             registry.deactivate();
-            if (MeteorClient.mc.currentScreen instanceof HunterBuddyScreen) MeteorClient.mc.setScreen(null);
+            if (MeteorClient.mc.screen instanceof HunterBuddyScreen) MeteorClient.mc.setScreen(null);
             closed();
         }
     }
 
     public void toggleScreen() {
         if (!enabled || MeteorClient.mc.player == null) return;
-        if (MeteorClient.mc.currentScreen instanceof HunterBuddyScreen) MeteorClient.mc.setScreen(null);
-        else if (MeteorClient.mc.currentScreen == null) MeteorClient.mc.setScreen(new HunterBuddyScreen());
+        if (MeteorClient.mc.screen instanceof HunterBuddyScreen) MeteorClient.mc.setScreen(null);
+        else if (MeteorClient.mc.screen == null) MeteorClient.mc.setScreen(new HunterBuddyScreen());
     }
 
     public void fontChanged() { font++; registry.fontChanged(); }
@@ -132,9 +132,9 @@ public final class ChatDock {
         return registry.click(px, py, button);
     }
 
-    public void render(DrawContext context) {
+    public void render(GuiGraphics context) {
         if (!enabled || preferences == null) return;
-        registry.render(context, MeteorClient.mc.currentScreen instanceof ChatScreen);
+        registry.render(context, MeteorClient.mc.screen instanceof ChatScreen);
         if (!menuVisible()) { cancel(); return; }
         DockEntry[] all = registry.entries();
         int next = 0;
@@ -149,15 +149,15 @@ public final class ChatDock {
         count = next;
         if (changed) cancel();
         var window = MeteorClient.mc.getWindow();
-        double sw = window.getFramebufferWidth();
-        double sh = window.getFramebufferHeight();
+        double sw = window.getWidth();
+        double sh = window.getHeight();
         double s = preferences.dockScale();
         double t = s;
-        double gui = window.getScaleFactor();
-        double cs = MeteorClient.mc.options.getChatScale().getValue();
-        double right = (ChatHud.getWidth(MeteorClient.mc.options.getChatWidth().getValue()) + 8 * cs) * gui;
-        double top = (window.getScaledHeight() - 40) * gui - MeteorClient.mc.inGameHud.getChatHud().getVisibleLineCount()
-            * (int) (9 * (MeteorClient.mc.options.getChatLineSpacing().getValue() + 1)) * cs * gui;
+        double gui = window.getGuiScale();
+        double cs = MeteorClient.mc.options.chatScale().get();
+        double right = (ChatComponent.getWidth(MeteorClient.mc.options.chatWidth().get()) + 8 * cs) * gui;
+        double top = (window.getGuiScaledHeight() - 40) * gui - MeteorClient.mc.gui.getChat().getLinesPerPage()
+            * (int) (9 * (MeteorClient.mc.options.chatLineSpacing().get() + 1)) * cs * gui;
         HudRenderer renderer = HudRenderer.INSTANCE;
         OverlayPass.begin(context);
         try {
@@ -171,7 +171,7 @@ public final class ChatDock {
                 screenHeight = sh;
                 chatRight = right;
                 chatTop = top;
-                beeSize = (2 * MeteorClient.mc.textRenderer.fontHeight + 2) * gui * s;
+                beeSize = (2 * MeteorClient.mc.font.lineHeight + 2) * gui * s;
                 size = beeSize + 12 * s;
                 lineHeight = HudText.textHeight(renderer, false, 0.82 * t);
                 rowHeight = Math.max(32 * s, lineHeight + 14 * s);
@@ -184,7 +184,7 @@ public final class ChatDock {
             double mx = Pointer.x();
             double my = Pointer.y();
             if (drag.active) {
-                boolean released = drag.update(mx, my, GLFW.glfwGetMouseButton(window.getHandle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS,
+                boolean released = drag.update(mx, my, GLFW.glfwGetMouseButton(window.handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS,
                     sw, sh, size, size, 4 * s);
                 if (drag.moved) { x = drag.x; y = drag.y; expanded = false; }
                 if (released) {

@@ -3,7 +3,7 @@ package com.hunterbuddy.gui.theme.widgets;
 import meteordevelopment.meteorclient.gui.renderer.GuiRenderer;
 import meteordevelopment.meteorclient.gui.widgets.WWidget;
 import meteordevelopment.meteorclient.gui.widgets.containers.WContainer;
-import net.minecraft.client.gui.Click;
+import net.minecraft.client.input.MouseButtonEvent;
 
 public final class HbHorizontalViewport extends WContainer implements HbWidget {
     private final WWidget content;
@@ -57,7 +57,7 @@ public final class HbHorizontalViewport extends WContainer implements HbWidget {
     }
 
     @Override
-    public boolean onMouseClicked(Click click, boolean doubled) {
+    public boolean onMouseClicked(MouseButtonEvent click, boolean doubled) {
         if (click.button() != 0 || !mouseOver || overflow() == 0 || click.y() < y + height - theme().hbScale(8)) return false;
         dragging = true;
         setFocused(true);
@@ -82,7 +82,7 @@ public final class HbHorizontalViewport extends WContainer implements HbWidget {
     }
 
     @Override
-    public boolean onMouseReleased(Click click) {
+    public boolean onMouseReleased(MouseButtonEvent click) {
         boolean used = dragging;
         dragging = false;
         setFocused(false);

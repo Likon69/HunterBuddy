@@ -2,7 +2,7 @@ package com.hunterbuddy.modules.stash;
 
 import com.hunterbuddy.HunterBuddyAddon;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
-import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.level.ChunkPos;
 import xaeroplus.module.ModuleManager;
 import xaeroplus.module.impl.OldChunks;
 import xaeroplus.util.ChunkUtils;

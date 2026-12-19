@@ -9,7 +9,7 @@ import com.hunterbuddy.behavior.mc.inventory.InventoryLayout;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.util.GliderSwap;
 import com.hunterbuddy.util.Rockets;
-import net.minecraft.entity.EquipmentSlot;
+import net.minecraft.world.entity.EquipmentSlot;
 
 public final class HunterRegearTriggers {
     private static final long INVENTORY_FULL_LOG_TICKS = 60 * 20L;
@@ -41,7 +41,7 @@ public final class HunterRegearTriggers {
     public int chestplatesHeld() { return Math.max(world.countMatching(GliderSwap::isChestPiece), inventory.confirmedTotal(GliderSwap::isChestPiece)); }
 
     public boolean noChestplate() {
-        return !GliderSwap.isChestPiece(world.client().player.getEquippedStack(EquipmentSlot.CHEST)) && chestplatesHeld() == 0;
+        return !GliderSwap.isChestPiece(world.client().player.getItemBySlot(EquipmentSlot.CHEST)) && chestplatesHeld() == 0;
     }
 
     public boolean noFreeInventorySlot() { return new InventoryLayout(world).freeSlot() < 0; }
@@ -52,5 +52,5 @@ public final class HunterRegearTriggers {
         runtime.log("INVENTORY_FULL");
     }
 
-    public boolean glidingWithoutChestplate() { return !session.stateRestored() && world.client().player.isGliding() && noChestplate(); }
+    public boolean glidingWithoutChestplate() { return !session.stateRestored() && world.client().player.isFallFlying() && noChestplate(); }
 }

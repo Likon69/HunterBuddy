@@ -6,7 +6,7 @@ import meteordevelopment.meteorclient.settings.DoubleSetting;
 import meteordevelopment.meteorclient.settings.EnumSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 final class AreaCircleSettings {
     final Setting<BlockPos> center;
@@ -28,7 +28,7 @@ final class AreaCircleSettings {
         return new BlockPosSetting.Builder()
             .name("circle-center")
             .description("Center of the circle.")
-            .defaultValue(BlockPos.ORIGIN)
+            .defaultValue(BlockPos.ZERO)
             .visible(modeSettings.shownWithCoordinatesIn(AreaLoaderModes.Circle))
             .build();
     }

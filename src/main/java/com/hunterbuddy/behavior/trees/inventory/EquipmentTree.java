@@ -24,7 +24,7 @@ import com.hunterbuddy.behavior.resource.LeasePolicy;
 import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Set;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class EquipmentTree {
     private EquipmentTree() {}
@@ -53,7 +53,7 @@ public final class EquipmentTree {
             pos -> true, pos -> pos, () -> equipment.shulkerReceived(outputs.inventory()));
     }
 
-    public static Node prepareHeldKeepingHotbar(InventoryLayout layout, java.util.function.Predicate<net.minecraft.item.ItemStack> filter, int slot,
+    public static Node prepareHeldKeepingHotbar(InventoryLayout layout, java.util.function.Predicate<net.minecraft.world.item.ItemStack> filter, int slot,
         Outputs outputs, EquipmentJournal journal) {
         return new Selector("reuse-hotbar-or-prepare-held",
             new Condition("matching-item-in-hotbar", sensors -> {
@@ -62,7 +62,7 @@ public final class EquipmentTree {
             }), prepareHeld(layout, filter, slot, outputs, journal)).propagateFailures();
     }
 
-    public static Node prepareHeld(InventoryLayout layout, java.util.function.Predicate<net.minecraft.item.ItemStack> filter, int slot, Outputs outputs, EquipmentJournal journal) {
+    public static Node prepareHeld(InventoryLayout layout, java.util.function.Predicate<net.minecraft.world.item.ItemStack> filter, int slot, Outputs outputs, EquipmentJournal journal) {
         return new Timeout(400, new WithLease(Set.of(Resource.INVENTORY), LeasePolicy.WAIT,
             new PrepareInventory(layout, outputs.inventory(), journal, filter, slot)));
     }

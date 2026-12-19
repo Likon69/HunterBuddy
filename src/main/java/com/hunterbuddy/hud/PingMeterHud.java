@@ -103,7 +103,7 @@ public class PingMeterHud extends HudElement {
         int jitter;
         double keepAliveAge;
 
-        boolean live = MeteorClient.mc.world != null;
+        boolean live = MeteorClient.mc.level != null;
 
         if (live) {
             PingSampler sampler = PingSampler.get();

@@ -16,7 +16,7 @@ import com.hunterbuddy.behavior.mc.runtime.Conditions;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.resource.MovementIntent;
 import java.util.function.Supplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterStepOnto extends Action {
     private final HunterCheckContext check;
@@ -53,7 +53,7 @@ public final class HunterStepOnto extends Action {
             if (HunterDimension.from(sensors.dimensionKey()) != check.originDimension()) return Success.INSTANCE;
             BlockPos cell = target.get();
             var world = check.route().world();
-            if (cell == null || !world.loaded(cell) || !world.inBounds(cell.up())) return fail(FailureCode.UNREACHABLE, "aerial walk target is unavailable");
+            if (cell == null || !world.loaded(cell) || !world.inBounds(cell.above())) return fail(FailureCode.UNREACHABLE, "aerial walk target is unavailable");
             if (stoppedByServerRollback && check.platformWalk().rolledBack(check.platform().cell(), sensors.setbacks())) {
                 if (!rollbackNoted) check.route().runtime().log("STEP_ONTO_STOPPED reason=server-rollback setbacks=" + check.platformWalk().setbacksSince(sensors.setbacks()) + " air=" + check.platformWalk().airPlatform());
                 rollbackNoted = true;
@@ -68,7 +68,7 @@ public final class HunterStepOnto extends Action {
             if (stepUp && !stepUpNoted && sensors.setbacks() > setbacksAtStart) {
                 stepUpNoted = true;
                 check.route().runtime().log("STEP_UP_REFUSED_BLOCKS feet=" + world.feet().toShortString() + " target=" + cell.toShortString() + " column=" + column(world, world.feet(), 0, 0)
-                    + " ahead=" + column(world, world.feet(), Integer.signum((int) Math.round(dx)), Integer.signum((int) Math.round(dz))) + " targetColumn=" + column(world, cell.down(), 0, 0)
+                    + " ahead=" + column(world, world.feet(), Integer.signum((int) Math.round(dx)), Integer.signum((int) Math.round(dz))) + " targetColumn=" + column(world, cell.below(), 0, 0)
                     + " pending=" + check.route().pendingCells().anyPending(check.route().runState().clockTick()) + " setbacks=" + (sensors.setbacks() - setbacksAtStart));
             }
             if (running) HunterManualWalk.run(check.route().outputs(), ctx.owner(), sensors, dx, dz, edgeAhead(world, sensors, dx, dz));
@@ -88,8 +88,8 @@ public final class HunterStepOnto extends Action {
     private static String column(WorldReader world, BlockPos feet, int dx, int dz) {
         StringBuilder text = new StringBuilder();
         for (int dy = -1; dy <= 3; dy++) {
-            BlockPos pos = feet.add(dx, dy, dz);
-            text.append(dy).append(':').append(world.loaded(pos) ? net.minecraft.registry.Registries.BLOCK.getId(world.state(pos).getBlock()).getPath() : "unloaded").append(dy < 3 ? "," : "");
+            BlockPos pos = feet.offset(dx, dy, dz);
+            text.append(dy).append(':').append(world.loaded(pos) ? net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(world.state(pos).getBlock()).getPath() : "unloaded").append(dy < 3 ? "," : "");
         }
         return "[" + text + "]";
     }
@@ -97,7 +97,7 @@ public final class HunterStepOnto extends Action {
     private static boolean edgeAhead(WorldReader world, Sensors sensors, double dx, double dz) {
         double distance = Math.hypot(dx, dz);
         if (distance < 1.0E-6) return false;
-        BlockPos ahead = BlockPos.ofFloored(sensors.x() + dx / distance * HunterManualWalk.SNEAK_DISTANCE, sensors.y(),
+        BlockPos ahead = BlockPos.containing(sensors.x() + dx / distance * HunterManualWalk.SNEAK_DISTANCE, sensors.y(),
             sensors.z() + dz / distance * HunterManualWalk.SNEAK_DISTANCE);
         return !HunterPortalGeometry.supported(world, ahead);
     }

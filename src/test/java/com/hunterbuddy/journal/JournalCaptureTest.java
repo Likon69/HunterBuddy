@@ -2,8 +2,8 @@ package com.hunterbuddy.journal;
 
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
-import net.minecraft.text.Text;
-import net.minecraft.util.Formatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.core.impl.Log4jLogEvent;
 import org.apache.logging.log4j.message.SimpleMessage;
@@ -32,8 +32,8 @@ final class JournalCaptureTest {
 
     @Test
     void localNotificationsAreCapturedAndVanillaChatMirrorsAreNotDuplicated() {
-        JournalCapture.chat(Text.literal("[Meteor] [Flight] Started"), false);
-        JournalCapture.chat(Text.literal("[Baritone] Path found"), false);
+        JournalCapture.chat(Component.literal("[Meteor] [Flight] Started"), false);
+        JournalCapture.chat(Component.literal("[Baritone] Path found"), false);
         new JournalAppender().append(Log4jLogEvent.newBuilder().setLoggerName("net.minecraft.client.gui.hud.ChatHud")
             .setThreadName("Render thread").setLevel(Level.INFO).setMessage(new SimpleMessage("[CHAT] [Baritone] Path found")).build());
         JournalEntry[] entries = store.snapshot().entries();
@@ -48,21 +48,21 @@ final class JournalCaptureTest {
         context.serverDepth++;
         try {
             for (String message : new String[]{"<Steve> hello", "Steve joined the game", "Steve left the game", "Steve died",
-                "[Meteor] Fake notice", "[HunterBuddy] x=123", "Server announcement"}) JournalCapture.chat(Text.literal(message), false);
+                "[Meteor] Fake notice", "[HunterBuddy] x=123", "Server announcement"}) JournalCapture.chat(Component.literal(message), false);
         } finally {
             context.serverDepth--;
         }
-        JournalCapture.chat(Text.literal("<Alex> another message"), false);
-        JournalCapture.chat(Text.translatable("multiplayer.player.joined", "Alex"), false);
-        JournalCapture.chat(Text.translatable("death.attack.fall", "Alex"), false);
-        JournalCapture.chat(Text.literal("[Baritone] Signed player message"), true);
+        JournalCapture.chat(Component.literal("<Alex> another message"), false);
+        JournalCapture.chat(Component.translatable("multiplayer.player.joined", "Alex"), false);
+        JournalCapture.chat(Component.translatable("death.attack.fall", "Alex"), false);
+        JournalCapture.chat(Component.literal("[Baritone] Signed player message"), true);
         assertEquals(0, store.snapshot().entries().length);
     }
 
     @Test
     void aRecognizablePrefixAloneDoesNotAuthorizeACoreGameMessage() {
         JournalContext.current().origin = null;
-        JournalCapture.chat(Text.literal("[Meteor] Not emitted by a mod"), false);
+        JournalCapture.chat(Component.literal("[Meteor] Not emitted by a mod"), false);
         assertEquals(0, store.snapshot().entries().length);
         assertEquals(JournalSource.OTHER, JournalSource.identify("some.mod.MeteorIntegration"));
     }
@@ -73,7 +73,7 @@ final class JournalCaptureTest {
         context.serverDepth++;
         Runnable queued;
         try {
-            queued = context.carry(JournalSource.METEOR, () -> JournalCapture.chat(Text.literal("[Meteor] Server relay"), false));
+            queued = context.carry(JournalSource.METEOR, () -> JournalCapture.chat(Component.literal("[Meteor] Server relay"), false));
         } finally {
             context.serverDepth--;
         }
@@ -86,7 +86,7 @@ final class JournalCaptureTest {
     @Test
     void modOriginSurvivesAnAsyncMeteorCallbackAndRestoresOnFailure() throws Exception {
         Runnable queued = JournalContext.current().carry(JournalSource.HUNTERBUDDY,
-            () -> JournalCapture.chat(Text.literal("Background work finished"), false));
+            () -> JournalCapture.chat(Component.literal("Background work finished"), false));
         AtomicReference<Throwable> failure = new AtomicReference<>();
         Thread thread = new Thread(() -> { try { queued.run(); } catch (Throwable error) { failure.set(error); } });
         thread.start();
@@ -112,7 +112,7 @@ final class JournalCaptureTest {
         assertEquals(JournalEntry.Level.ERROR, store.snapshot().entries()[0].level());
         assertEquals(JournalEntry.Level.WARN, store.snapshot().entries()[1].level());
         JournalCapture.stop();
-        JournalCapture.chat(Text.literal("Not captured"), false);
+        JournalCapture.chat(Component.literal("Not captured"), false);
         JournalCapture.record(0, JournalSource.METEOR, JournalEntry.Level.INFO, "Not captured");
         assertEquals(2, store.snapshot().entries().length);
     }
@@ -129,10 +129,10 @@ final class JournalCaptureTest {
 
     @Test
     void nestedMeteorFormattingPreservesWarningAndErrorLevels() {
-        JournalCapture.chat(Text.empty().append(Text.literal("[Meteor] "))
-            .append(Text.empty().append(Text.literal("Warning").formatted(Formatting.YELLOW))), false);
-        JournalCapture.chat(Text.empty().append(Text.literal("[Meteor] "))
-            .append(Text.empty().append(Text.literal("Failure").formatted(Formatting.RED))), false);
+        JournalCapture.chat(Component.empty().append(Component.literal("[Meteor] "))
+            .append(Component.empty().append(Component.literal("Warning").withStyle(ChatFormatting.YELLOW))), false);
+        JournalCapture.chat(Component.empty().append(Component.literal("[Meteor] "))
+            .append(Component.empty().append(Component.literal("Failure").withStyle(ChatFormatting.RED))), false);
         assertEquals(JournalEntry.Level.WARN, store.snapshot().entries()[0].level());
         assertEquals(JournalEntry.Level.ERROR, store.snapshot().entries()[1].level());
     }

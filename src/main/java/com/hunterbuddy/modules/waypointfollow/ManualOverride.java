@@ -1,11 +1,11 @@
 package com.hunterbuddy.modules.waypointfollow;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.systems.modules.render.Freecam;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 import meteordevelopment.meteorclient.systems.modules.render.FreeLook;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
 
 public final class ManualOverride {
     private long lastInputAt = Long.MIN_VALUE;
@@ -13,14 +13,14 @@ public final class ManualOverride {
     public void noteLook(double dx, double dy) {
         if (dx == 0.0 && dy == 0.0) return;
         if (cameraDetached()) return;
-        if (MinecraftClient.getInstance().currentScreen != null) return;
+        if (Minecraft.getInstance().screen != null) return;
         this.lastInputAt = System.currentTimeMillis();
     }
 
-    public void poll(MinecraftClient mc) {
-        if (mc.currentScreen != null || mc.options == null) return;
-        if (anyHeld(mc, mc.options.forwardKey, mc.options.backKey, mc.options.leftKey,
-            mc.options.rightKey, mc.options.jumpKey, mc.options.sneakKey)) {
+    public void poll(Minecraft mc) {
+        if (mc.screen != null || mc.options == null) return;
+        if (anyHeld(mc, mc.options.keyUp, mc.options.keyDown, mc.options.keyLeft,
+            mc.options.keyRight, mc.options.keyJump, mc.options.keyShift)) {
             this.lastInputAt = System.currentTimeMillis();
         }
     }
@@ -33,16 +33,16 @@ public final class ManualOverride {
         this.lastInputAt = Long.MIN_VALUE;
     }
 
-    private static boolean anyHeld(MinecraftClient mc, KeyBinding... bindings) {
-        for (KeyBinding binding : bindings) {
+    private static boolean anyHeld(Minecraft mc, KeyMapping... bindings) {
+        for (KeyMapping binding : bindings) {
             if (physicallyHeld(mc, binding)) return true;
         }
         return false;
     }
 
-    private static boolean physicallyHeld(MinecraftClient mc, KeyBinding binding) {
-        InputUtil.Key key = InputUtil.fromTranslationKey(binding.getBoundKeyTranslationKey());
-        return key.getCategory() == InputUtil.Type.KEYSYM && InputUtil.isKeyPressed(mc.getWindow(), key.getCode());
+    private static boolean physicallyHeld(Minecraft mc, KeyMapping binding) {
+        InputConstants.Key key = InputConstants.getKey(binding.saveString());
+        return key.getType() == InputConstants.Type.KEYSYM && InputConstants.isKeyDown(mc.getWindow(), key.getValue());
     }
 
     private static boolean cameraDetached() {

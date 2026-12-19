@@ -6,7 +6,7 @@ import com.hunterbuddy.modules.regear.arealoader.NetherRouteMode;
 import java.io.File;
 import java.io.FileReader;
 import meteordevelopment.meteorclient.utils.player.ChatUtils;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public class Rectangle extends NetherRouteMode {
     private static final int CHUNK_SIZE = 16;
@@ -47,7 +47,7 @@ public class Rectangle extends NetherRouteMode {
         BlockPos start = resolveStart();
         BlockPos target = resolveTarget(start);
         float yaw = start.getX() < target.getX() ? RectangleYaw.EAST : RectangleYaw.WEST;
-        pd = new PathingDataRectangle(start, target, mc.player.getBlockPos(), yaw, true, mc.player.getBlockZ());
+        pd = new PathingDataRectangle(start, target, mc.player.blockPosition(), yaw, true, mc.player.getBlockZ());
         setGoingToStart(false);
         debugInfo("Rectangle started at %s heading for %s", searchArea.coords(start.getX(), start.getZ()),
             searchArea.coords(target.getX(), target.getZ()));
@@ -55,12 +55,12 @@ public class Rectangle extends NetherRouteMode {
 
     private BlockPos resolveStart() {
         BlockPos configured = searchArea.startPos.get();
-        return BlockPos.ORIGIN.equals(configured) ? mc.player.getBlockPos() : configured;
+        return BlockPos.ZERO.equals(configured) ? mc.player.blockPosition() : configured;
     }
 
     private BlockPos resolveTarget(BlockPos start) {
         BlockPos configured = searchArea.targetPos.get();
-        return BlockPos.ORIGIN.equals(configured) ? start.add(DEFAULT_SPAN, 0, DEFAULT_SPAN) : configured;
+        return BlockPos.ZERO.equals(configured) ? start.offset(DEFAULT_SPAN, 0, DEFAULT_SPAN) : configured;
     }
 
     private void loadSaved(File file) {

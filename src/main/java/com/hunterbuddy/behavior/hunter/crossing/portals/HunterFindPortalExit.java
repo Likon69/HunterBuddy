@@ -10,9 +10,9 @@ import com.hunterbuddy.behavior.hunter.crossing.check.HunterCheckContext;
 import com.hunterbuddy.behavior.hunter.regear.site.HunterRegearPortalExit;
 import com.hunterbuddy.behavior.hunter.spatial.HunterDimension;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.tags.FluidTags;
 
 public final class HunterFindPortalExit extends Action {
     private final HunterCheckContext check;
@@ -27,9 +27,9 @@ public final class HunterFindPortalExit extends Action {
             var world = check.route().world();
             if (check.platform().standing() && target == check.targetDimension()) {
                 BlockPos pos = check.reused().stand() != null ? check.reused().stand()
-                    : check.portalState().site().stand().offset(check.portalState().site().front().getOpposite());
-                if (!world.loaded(pos) || !world.state(pos.down()).isFullCube(world.client().world, pos.down())
-                    || !world.state(pos).isAir() || !world.state(pos.up()).isAir()) return fail(FailureCode.UNREACHABLE, "aerial portal exit is blocked");
+                    : check.portalState().site().stand().relative(check.portalState().site().front().getOpposite());
+                if (!world.loaded(pos) || !world.state(pos.below()).isCollisionShapeFullBlock(world.client().level, pos.below())
+                    || !world.state(pos).isAir() || !world.state(pos.above()).isAir()) return fail(FailureCode.UNREACHABLE, "aerial portal exit is blocked");
                 check.journey().noteExit(pos);
                 return Success.INSTANCE;
             }
@@ -46,16 +46,16 @@ public final class HunterFindPortalExit extends Action {
     }
 
     static boolean approachable(WorldReader world, BlockPos cell) {
-        return supported(world, cell) && HunterPortalSite.dry(world, cell) && world.state(cell).isAir() && world.state(cell.up()).isAir();
+        return supported(world, cell) && HunterPortalSite.dry(world, cell) && world.state(cell).isAir() && world.state(cell.above()).isAir();
     }
 
     private static boolean supported(WorldReader world, BlockPos cell) {
-        return world.inBounds(cell.down()) && world.inBounds(cell.up()) && world.loaded(cell.down()) && world.loaded(cell) && world.loaded(cell.up())
-            && world.state(cell.down()).isFullCube(world.client().world, cell.down());
+        return world.inBounds(cell.below()) && world.inBounds(cell.above()) && world.loaded(cell.below()) && world.loaded(cell) && world.loaded(cell.above())
+            && world.state(cell.below()).isCollisionShapeFullBlock(world.client().level, cell.below());
     }
 
     private static boolean water(WorldReader world, BlockPos cell) {
-        return world.state(cell).getFluidState().isIn(FluidTags.WATER) && (world.state(cell.up()).isAir() || world.state(cell.up()).getFluidState().isIn(FluidTags.WATER))
-            && world.state(cell).getCollisionShape(world.client().world, cell).isEmpty() && world.state(cell.up()).getCollisionShape(world.client().world, cell.up()).isEmpty();
+        return world.state(cell).getFluidState().is(FluidTags.WATER) && (world.state(cell.above()).isAir() || world.state(cell.above()).getFluidState().is(FluidTags.WATER))
+            && world.state(cell).getCollisionShape(world.client().level, cell).isEmpty() && world.state(cell.above()).getCollisionShape(world.client().level, cell.above()).isEmpty();
     }
 }

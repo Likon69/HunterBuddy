@@ -2,8 +2,8 @@ package com.hunterbuddy.behavior.hunter.flight.travel;
 
 import com.hunterbuddy.behavior.core.runtime.Sensors;
 import com.hunterbuddy.behavior.mc.runtime.Conditions;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.option.GameOptions;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
 
 public final class HunterKeyWalk {
     private static final float TURN_DEGREES = 5;
@@ -14,22 +14,22 @@ public final class HunterKeyWalk {
     private HunterKeyWalk() {}
 
     public static void toward(Sensors sensors, double dx, double dz) {
-        MinecraftClient client = MinecraftClient.getInstance();
+        Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
         double distance = Math.hypot(dx, dz);
-        float yaw = client.player.getYaw();
+        float yaw = client.player.getYRot();
         float yawDiff = Conditions.wrap((float) Math.toDegrees(Math.atan2(-dx, dz)) - yaw);
-        if (Math.abs(yawDiff) > TURN_DEGREES) client.player.setYaw(yaw + Math.signum(yawDiff) * TURN_DEGREES);
-        if (Math.abs(yawDiff) < ALIGNED_DEGREES && distance > REACHED_DISTANCE) client.options.forwardKey.setPressed(true);
-        client.options.sneakKey.setPressed(distance < SNEAK_DISTANCE);
+        if (Math.abs(yawDiff) > TURN_DEGREES) client.player.setYRot(yaw + Math.signum(yawDiff) * TURN_DEGREES);
+        if (Math.abs(yawDiff) < ALIGNED_DEGREES && distance > REACHED_DISTANCE) client.options.keyUp.setDown(true);
+        client.options.keyShift.setDown(distance < SNEAK_DISTANCE);
     }
 
     public static void release() {
-        GameOptions options = MinecraftClient.getInstance().options;
-        options.forwardKey.setPressed(false);
-        options.backKey.setPressed(false);
-        options.leftKey.setPressed(false);
-        options.rightKey.setPressed(false);
-        options.sneakKey.setPressed(false);
+        Options options = Minecraft.getInstance().options;
+        options.keyUp.setDown(false);
+        options.keyDown.setDown(false);
+        options.keyLeft.setDown(false);
+        options.keyRight.setDown(false);
+        options.keyShift.setDown(false);
     }
 }

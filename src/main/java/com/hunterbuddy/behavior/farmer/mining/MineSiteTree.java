@@ -15,9 +15,8 @@ import com.hunterbuddy.behavior.nodes.flow.Sequence;
 import com.hunterbuddy.behavior.nodes.lifecycle.TaskScope;
 import com.hunterbuddy.behavior.nodes.timing.Timeout;
 import com.hunterbuddy.behavior.farmer.survey.VerifySite;
-import net.minecraft.util.math.BlockPos;
-
 import com.hunterbuddy.behavior.trees.navigation.GroundTravel;
+import net.minecraft.core.BlockPos;
 import com.hunterbuddy.behavior.nodes.flow.TreeOperations;
 
 public final class MineSiteTree {
@@ -28,8 +27,8 @@ public final class MineSiteTree {
             new InitializeMineSite(mine),
             new Deferred("reconcile-pending-mining-drop", () -> TreeOperations.unless("no unfinished block",
                 () -> mine.facts().pending() == null, new Deferred("resume-confirmed-mining-block", () ->
-                    MineBlockTree.build(mine, BlockPos.fromLong(mine.facts().pending()), mine.facts().material(),
-                        BlockPos.fromLong(mine.facts().stand()))))),
+                    MineBlockTree.build(mine, BlockPos.of(mine.facts().pending()), mine.facts().material(),
+                        BlockPos.of(mine.facts().stand()))))),
             new Deferred("select-profile-mining-strategy", () -> TreeOperations.unless("mining goal already confirmed",
                 mine::finished, mine.profile().strategy().equals("surface") ? surface(mine) : MineLayerTree.build(mine)))
                 .resumable(), MineReturnTree.build(mine), new FinishMineSite(mine)).resumable();
@@ -47,16 +46,16 @@ public final class MineSiteTree {
         return new Sequence("reuse-or-refresh-connected-material-proof",
             TreeOperations.unless("connected patch already verified", () -> !mine.work().blocks().isEmpty(),
                 new Deferred("refresh-proof-from-carved-access", () -> new Sequence("reach-and-reverify-access",
-                    GroundTravel.build(BlockPos.fromLong(mine.facts().stairs().getLast()), 0, mine.baritone(), mine.outputs()),
+                    GroundTravel.build(BlockPos.of(mine.facts().stairs().getLast()), 0, mine.baritone(), mine.outputs()),
                     new Timeout(2400, new VerifySite(mine.world(), mine.zone(), mine.profile(), mine.knowledge(),
                         mine.knowledge().zone(mine.zone(), mine.profile()), () -> mine.site(),
-                        () -> BlockPos.fromLong(mine.facts().stairs().getLast()), verified)),
+                        () -> BlockPos.of(mine.facts().stairs().getLast()), verified)),
                     new InventoryMilestone("refresh-remaining-material-estimate", ctx -> {
                         mine.facts().noteEstimate(mine.site().quantity() + mine.facts().mined());
                         mine.save(ctx, "remaining connected material estimate refreshed");
                     })))),
             new InventoryMilestone("load-verified-material-members", ctx -> {
-                if (mine.work().blocks().isEmpty()) for (Long position : mine.site().blocks()) mine.work().discoverBlock(BlockPos.fromLong(position));
+                if (mine.work().blocks().isEmpty()) for (Long position : mine.site().blocks()) mine.work().discoverBlock(BlockPos.of(position));
             }));
     }
 

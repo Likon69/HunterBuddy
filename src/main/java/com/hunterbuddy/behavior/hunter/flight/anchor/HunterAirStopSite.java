@@ -7,7 +7,7 @@ import com.hunterbuddy.behavior.hunter.route.composition.HunterRoute;
 import com.hunterbuddy.behavior.nodes.recovery.Succeed;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
 
 public final class HunterAirStopSite implements HunterDropSite {
     private final HunterRoute route;

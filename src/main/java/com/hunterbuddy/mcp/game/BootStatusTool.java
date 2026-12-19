@@ -1,11 +1,11 @@
 package com.hunterbuddy.mcp.game;
 
 import com.google.gson.JsonObject;
-import net.minecraft.client.MinecraftClient;
 import com.hunterbuddy.mcp.server.McpBuild;
 import com.hunterbuddy.mcp.server.McpClientThread;
 import com.hunterbuddy.mcp.server.McpInputs;
 import com.hunterbuddy.mcp.server.McpTool;
+import net.minecraft.client.Minecraft;
 
 public final class BootStatusTool implements McpTool {
     private final McpClientThread client;
@@ -21,14 +21,14 @@ public final class BootStatusTool implements McpTool {
     public String call(JsonObject args) throws Exception {
         McpInputs.only(args);
         return client.call(() -> {
-            MinecraftClient mc = MinecraftClient.getInstance();
+            Minecraft mc = Minecraft.getInstance();
             JsonObject result = build.json();
-            result.addProperty("instance", instanceName(mc.runDirectory.toPath()));
+            result.addProperty("instance", instanceName(mc.gameDirectory.toPath()));
             result.addProperty("startedAt", java.time.Instant.ofEpochMilli(started).toString());
             result.addProperty("uptimeMs", System.currentTimeMillis() - started);
-            result.addProperty("worldOpen", mc.world != null);
+            result.addProperty("worldOpen", mc.level != null);
             result.addProperty("serverKey", com.hunterbuddy.behavior.hunter.route.composition.HunterWorldSession.serverOf(mc));
-            result.addProperty("dimension", mc.world == null ? null : McpDimension.key(mc.world.getRegistryKey().getValue().toString()));
+            result.addProperty("dimension", mc.level == null ? null : McpDimension.key(mc.level.dimension().identifier().toString()));
             McpScreens.describe(result, mc, coords);
             return result.toString();
         });

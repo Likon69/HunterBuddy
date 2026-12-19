@@ -1,23 +1,23 @@
 package com.hunterbuddy.util;
 
-import net.minecraft.entity.EquipmentSlot;
-import net.minecraft.entity.attribute.EntityAttributeInstance;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.item.ItemStack;
 
 public final class AttackCooldown {
     private AttackCooldown() {}
 
-    public static float ticks(EntityAttributeInstance current, ItemStack held, ItemStack weapon) {
-        EntityAttributeInstance speed = new EntityAttributeInstance(current.getAttribute(), instance -> {});
-        speed.setFrom(current);
-        held.applyAttributeModifiers(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
+    public static float ticks(AttributeInstance current, ItemStack held, ItemStack weapon) {
+        AttributeInstance speed = new AttributeInstance(current.getAttribute(), instance -> {});
+        speed.replaceFrom(current);
+        held.forEachModifier(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
             if (attribute.equals(current.getAttribute())) speed.removeModifier(modifier.id());
         });
-        weapon.applyAttributeModifiers(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
+        weapon.forEachModifier(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
             if (attribute.equals(current.getAttribute())) {
                 speed.removeModifier(modifier.id());
-                speed.addTemporaryModifier(modifier);
+                speed.addTransientModifier(modifier);
             }
         });
         return ticks(speed.getValue());
@@ -28,6 +28,6 @@ public final class AttackCooldown {
     }
 
     public static float progress(int ticks, float baseTime, float cooldown) {
-        return MathHelper.clamp((ticks + baseTime) / cooldown, 0.0f, 1.0f);
+        return Mth.clamp((ticks + baseTime) / cooldown, 0.0f, 1.0f);
     }
 }

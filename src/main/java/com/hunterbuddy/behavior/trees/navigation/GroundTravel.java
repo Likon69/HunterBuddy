@@ -23,9 +23,9 @@ import com.hunterbuddy.behavior.resource.Outputs;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.List;
 import java.util.Set;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.item.Item;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.Item;
 
 public final class GroundTravel {
     private GroundTravel() {}
@@ -65,7 +65,7 @@ public final class GroundTravel {
         return new TaskScope(new Timeout(2_400, new Sequence("ground-logistics", new SetValue<>(key, ctx -> target.goal()),
             new WithLease(Set.of(Resource.BARITONE, Resource.MINING), LeasePolicy.WAIT, new BaritoneGoTo(key, () -> {
                 var rule = outputs.mining().breakRule();
-                return edit.breaks && rule != null && rule.test(MinecraftClient.getInstance().player.getBlockPos()) && rule.test(target.destination());
+                return edit.breaks && rule != null && rule.test(Minecraft.getInstance().player.blockPosition()) && rule.test(target.destination());
             }, edit.places, bridge, outputs).placing(target.placementItems()).limit(2_400)))));
     }
 

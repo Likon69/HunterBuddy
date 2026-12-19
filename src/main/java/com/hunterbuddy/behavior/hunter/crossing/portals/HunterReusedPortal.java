@@ -1,8 +1,8 @@
 package com.hunterbuddy.behavior.hunter.crossing.portals;
 
 import java.util.function.Consumer;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 
 public final class HunterReusedPortal {
     public static final int FLOOR_WAIT_TICKS = 100;

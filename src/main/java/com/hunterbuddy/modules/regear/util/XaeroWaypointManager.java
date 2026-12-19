@@ -6,9 +6,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 public class XaeroWaypointManager {
@@ -37,8 +37,8 @@ public class XaeroWaypointManager {
         return addWaypoint(category, pos, name, initials, color, temporary, getCurrentDimension());
     }
 
-    public static boolean addWaypoint(String category, Vec3d pos, String name, String initials, MapUtil.WpColor color, boolean temporary) {
-        return addWaypoint(category, BlockPos.ofFloored(pos), name, initials, color, temporary);
+    public static boolean addWaypoint(String category, Vec3 pos, String name, String initials, MapUtil.WpColor color, boolean temporary) {
+        return addWaypoint(category, BlockPos.containing(pos), name, initials, color, temporary);
     }
 
     public static boolean addChunkWaypoint(String category, int chunkX, int chunkZ, int y, String name, String initials, MapUtil.WpColor color, boolean temporary, @Nullable String dimension) {
@@ -123,9 +123,9 @@ public class XaeroWaypointManager {
 
     @Nullable
     public static String getCurrentDimension() {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.world == null) return null;
-        return mc.world.getRegistryKey().getValue().getPath();
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return null;
+        return mc.level.dimension().identifier().getPath();
     }
 
     public static String formatEntityName(String entityType, int count) {

@@ -1,9 +1,8 @@
 package com.hunterbuddy.modules.visualrange;
 
 import meteordevelopment.meteorclient.MeteorClient;
-import net.minecraft.client.sound.PositionedSoundInstance;
-import net.minecraft.sound.SoundEvent;
-
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.sounds.SoundEvent;
 import java.util.List;
 
 public final class RangeSound {
@@ -18,6 +17,6 @@ public final class RangeSound {
         if (!settings.soundEnabled.get() || sounds.isEmpty()) return;
         float pitch = settings.soundPitch.get().floatValue();
         float volume = settings.soundVolume.get().floatValue();
-        MeteorClient.mc.getSoundManager().play(PositionedSoundInstance.master(sounds.get(0), pitch, volume));
+        MeteorClient.mc.getSoundManager().play(SimpleSoundInstance.forUI(sounds.get(0), pitch, volume));
     }
 }

@@ -35,23 +35,23 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.misc.Keybind;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.block.BarrelBlock;
-import net.minecraft.block.Block;
-import net.minecraft.block.ChestBlock;
-import net.minecraft.block.EnderChestBlock;
-import net.minecraft.block.ShulkerBoxBlock;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket.LookAndOnGround;
-import net.minecraft.registry.Registries;
-import net.minecraft.screen.GenericContainerScreenHandler;
-import net.minecraft.screen.ShulkerBoxScreenHandler;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.util.Hand;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.util.math.Vec3d;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.Rot;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ShulkerBoxMenu;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.BarrelBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.EnderChestBlock;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 
 public class ShulkerSorter extends Module {
     private final SettingGroup sgSort = settings.createGroup("Sorting");
@@ -199,7 +199,7 @@ public class ShulkerSorter extends Module {
     private long closedScreenWaitSince;
     private int closedDepositTicks;
     private int contentsSyncId = -1;
-    private GenericContainerScreenHandler visitHandler;
+    private ChestMenu visitHandler;
 
     private final Set<Pos> exhaustedInputs = new HashSet<>();
     private final Set<Pos> excludedChests = new HashSet<>();
@@ -250,7 +250,7 @@ public class ShulkerSorter extends Module {
             warning("Stop the sorter and wait for tagging before withdrawing.");
             return false;
         }
-        if (mc.player == null || mc.world == null) {
+        if (mc.player == null || mc.level == null) {
             warning("Join a world before withdrawing.");
             return false;
         }
@@ -263,8 +263,8 @@ public class ShulkerSorter extends Module {
             warning("Register an ender chest with tag-key first.");
             return false;
         }
-        if (mc.player.currentScreenHandler != mc.player.playerScreenHandler
-            || !mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
+        if (mc.player.containerMenu != mc.player.inventoryMenu
+            || !mc.player.containerMenu.getCarried().isEmpty()) {
             warning("Close the container and empty the cursor before withdrawing.");
             return false;
         }
@@ -294,7 +294,7 @@ public class ShulkerSorter extends Module {
             toggle();
             return;
         }
-        if (mc.player == null || mc.world == null) {
+        if (mc.player == null || mc.level == null) {
             toggle();
             return;
         }
@@ -315,8 +315,8 @@ public class ShulkerSorter extends Module {
             toggle();
             return;
         }
-        if (mc.player.currentScreenHandler != mc.player.playerScreenHandler
-            || !mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
+        if (mc.player.containerMenu != mc.player.inventoryMenu
+            || !mc.player.containerMenu.getCarried().isEmpty()) {
             error("Close the container and empty the cursor before starting the sorter.");
             toggle();
             return;
@@ -385,18 +385,18 @@ public class ShulkerSorter extends Module {
         if (runStarted != 0 && runEnded == 0) {
             runEnded = System.nanoTime();
         }
-        if (state == State.PURIFY && mc.world != null && purifier.needsRecovery() && !alerts.blocking()) {
+        if (state == State.PURIFY && mc.level != null && purifier.needsRecovery() && !alerts.blocking()) {
             blockingWarning("Recovery required at %s.", purifier.position().toShortString());
         }
         stopPathing();
         purifier.restoreSelectedSlot();
-        if (mc.player != null && mc.player.currentScreenHandler instanceof GenericContainerScreenHandler handler
-            && handler.getCursorStack().isEmpty()) {
+        if (mc.player != null && mc.player.containerMenu instanceof ChestMenu handler
+            && handler.getCarried().isEmpty()) {
             recordVisitClose(handler);
         }
-        if (mc.player != null && mc.player.currentScreenHandler != mc.player.playerScreenHandler
-            && mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
-            mc.player.closeHandledScreen();
+        if (mc.player != null && mc.player.containerMenu != mc.player.inventoryMenu
+            && mc.player.containerMenu.getCarried().isEmpty()) {
+            mc.player.closeContainer();
         }
         SorterStore.save();
         state = State.IDLE;
@@ -413,7 +413,7 @@ public class ShulkerSorter extends Module {
     }
 
     private void tickRun() {
-        if (mc.player == null || mc.world == null) {
+        if (mc.player == null || mc.level == null) {
             return;
         }
         if (runProfile != SorterStore.get()) {
@@ -445,7 +445,7 @@ public class ShulkerSorter extends Module {
         }
         stateTicks++;
         if (state == State.TAKE || state == State.DEPOSIT || state == State.CLOSE) {
-            int slots = mc.player.currentScreenHandler instanceof GenericContainerScreenHandler handler ? handler.slots.size() : 90;
+            int slots = mc.player.containerMenu instanceof ChestMenu handler ? handler.slots.size() : 90;
             long limit = 4L * slots * (clickDelay.get() + 1L) + openTimeout.get() + 2L * actionDelay.get() + 40;
             if (stateTicks > limit) {
                 warning("Sorter container wait exceeded its limit; stopped with cargo in inventory.");
@@ -509,12 +509,12 @@ public class ShulkerSorter extends Module {
 
     @EventHandler
     private void onInventory(InventoryEvent event) {
-        if (mc.player != null && mc.player.currentScreenHandler instanceof GenericContainerScreenHandler handler
-            && event.packet.syncId() == handler.syncId) {
-            contentsSyncId = handler.syncId;
-        } else if (mc.player != null && mc.player.currentScreenHandler instanceof ShulkerBoxScreenHandler handler
-            && event.packet.syncId() == handler.syncId) {
-            purifier.receiveContents(handler.syncId);
+        if (mc.player != null && mc.player.containerMenu instanceof ChestMenu handler
+            && event.packet.containerId() == handler.containerId) {
+            contentsSyncId = handler.containerId;
+        } else if (mc.player != null && mc.player.containerMenu instanceof ShulkerBoxMenu handler
+            && event.packet.containerId() == handler.containerId) {
+            purifier.receiveContents(handler.containerId);
         }
     }
 
@@ -561,7 +561,7 @@ public class ShulkerSorter extends Module {
             if (exhaustedInputs.contains(p) || excludedChests.contains(p)) {
                 continue;
             }
-            double d = mc.player.getBlockPos().getSquaredDistance(SorterStore.blockPos(p));
+            double d = mc.player.blockPosition().distSqr(SorterStore.blockPos(p));
             if (d < bestDist) {
                 bestDist = d;
                 best = p;
@@ -624,7 +624,7 @@ public class ShulkerSorter extends Module {
 
     private boolean hasCargo() {
         for (int inv = 0; inv < 36; inv++) {
-            if (inventory.isCargoSlot(inv) && !mc.player.getInventory().getStack(inv).isEmpty()) {
+            if (inventory.isCargoSlot(inv) && !mc.player.getInventory().getItem(inv).isEmpty()) {
                 return true;
             }
         }
@@ -724,10 +724,10 @@ public class ShulkerSorter extends Module {
     }
 
     private void tickOpen() {
-        if (mc.player.currentScreenHandler instanceof GenericContainerScreenHandler handler) {
+        if (mc.player.containerMenu instanceof ChestMenu handler) {
             visitHandler = handler;
-            if (retries == 0 || target == Target.ENDER && (handler.getRows() != 3
-                || !(mc.world.getBlockState(targetPos).getBlock() instanceof EnderChestBlock))) {
+            if (retries == 0 || target == Target.ENDER && (handler.getRowCount() != 3
+                || !(mc.level.getBlockState(targetPos).getBlock() instanceof EnderChestBlock))) {
                 skipTarget();
                 return;
             }
@@ -747,7 +747,7 @@ public class ShulkerSorter extends Module {
             setState(depositing() ? State.DEPOSIT : State.TAKE);
             return;
         }
-        if (isWithdrawing() && mc.player.currentScreenHandler != mc.player.playerScreenHandler) {
+        if (isWithdrawing() && mc.player.containerMenu != mc.player.inventoryMenu) {
             skipTarget();
             return;
         }
@@ -769,7 +769,7 @@ public class ShulkerSorter extends Module {
     }
 
     boolean interact(BlockPos pos, ContainerType type) {
-        Block block = mc.world.getBlockState(pos).getBlock();
+        Block block = mc.level.getBlockState(pos).getBlock();
         boolean valid = switch (type) {
             case STORAGE -> block instanceof ChestBlock || block instanceof BarrelBlock;
             case ENDER -> block instanceof EnderChestBlock;
@@ -779,26 +779,26 @@ public class ShulkerSorter extends Module {
             warning("Container at %s changed; skipping it.", pos.toShortString());
             return false;
         }
-        Vec3d eye = mc.player.getEyePos();
-        Vec3d center = Vec3d.ofCenter(pos);
-        Vec3d toEye = eye.subtract(center);
-        Direction face = Direction.getFacing(toEye.x, toEye.y, toEye.z);
-        Vec3d hit = center.add(face.getOffsetX() * 0.5, face.getOffsetY() * 0.5, face.getOffsetZ() * 0.5);
+        Vec3 eye = mc.player.getEyePosition();
+        Vec3 center = Vec3.atCenterOf(pos);
+        Vec3 toEye = eye.subtract(center);
+        Direction face = Direction.getApproximateNearest(toEye.x, toEye.y, toEye.z);
+        Vec3 hit = center.add(face.getStepX() * 0.5, face.getStepY() * 0.5, face.getStepZ() * 0.5);
         float yaw = (float) RotationUtils.getYaw(hit);
         float pitch = (float) RotationUtils.getPitch(hit);
-        mc.player.setYaw(yaw);
-        mc.player.setPitch(pitch);
-        mc.player.networkHandler.sendPacket(new LookAndOnGround(yaw, pitch, mc.player.isOnGround(), mc.player.horizontalCollision));
+        mc.player.setYRot(yaw);
+        mc.player.setXRot(pitch);
+        mc.player.connection.send(new Rot(yaw, pitch, mc.player.onGround(), mc.player.horizontalCollision));
 
-        mc.interactionManager.interactBlock(mc.player, Hand.MAIN_HAND, new BlockHitResult(hit, face, pos, false));
+        mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(hit, face, pos, false));
         return true;
     }
 
     private void skipTarget() {
         excludedChests.add(SorterStore.pos(targetPos));
-        if (mc.player.currentScreenHandler instanceof GenericContainerScreenHandler) {
+        if (mc.player.containerMenu instanceof ChestMenu) {
             inventory.closingRequested = true;
-            if (mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
+            if (mc.player.containerMenu.getCarried().isEmpty()) {
                 closeThen();
             } else if (!isWithdrawing() && runDryRun) {
                 stopWithCursor();
@@ -807,7 +807,7 @@ public class ShulkerSorter extends Module {
             }
             return;
         }
-        if (!mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
+        if (!mc.player.containerMenu.getCarried().isEmpty()) {
             stopWithCursor();
             return;
         }
@@ -817,7 +817,7 @@ public class ShulkerSorter extends Module {
     private void tickTake() {
         int clicksBefore = inventory.openingClicks;
         try {
-            if (!(mc.player.currentScreenHandler instanceof GenericContainerScreenHandler handler)) {
+            if (!(mc.player.containerMenu instanceof ChestMenu handler)) {
                 setState(State.OPEN);
                 return;
             }
@@ -826,13 +826,13 @@ public class ShulkerSorter extends Module {
                 toggle();
                 return;
             }
-            int containerSlots = handler.getRows() * 9;
+            int containerSlots = handler.getRowCount() * 9;
             if (!checkOpening(handler)) {
                 return;
             }
 
             if (target == Target.PACK && !canPack()) {
-                if (!handler.getCursorStack().isEmpty()) {
+                if (!handler.getCarried().isEmpty()) {
                     stopWithCursor();
                 } else {
                     closeThen();
@@ -841,12 +841,12 @@ public class ShulkerSorter extends Module {
             }
 
             if (!isWithdrawing() && runDryRun) {
-                if (!handler.getCursorStack().isEmpty()) {
+                if (!handler.getCarried().isEmpty()) {
                     stopWithCursor();
                     return;
                 }
                 for (int i = 0; i < containerSlots; i++) {
-                    ItemStack stack = handler.getSlot(i).getStack();
+                    ItemStack stack = handler.getSlot(i).getItem();
                     if (!stack.isEmpty()) {
                         report.merge(describe(stack), 1, Integer::sum);
                     }
@@ -861,7 +861,7 @@ public class ShulkerSorter extends Module {
                     abandonOpening("Too many clicks");
                 }
                 if (inventory.closingRequested) {
-                    if (handler.getCursorStack().isEmpty()) {
+                    if (handler.getCarried().isEmpty()) {
                         closeThen();
                         return;
                     }
@@ -886,11 +886,11 @@ public class ShulkerSorter extends Module {
                 }
                 if (candidate != null) {
                     int slot = SorterInventory.handlerSlotOf(containerSlots, inventory.reservedSlot);
-                    if (!handler.getCursorStack().isEmpty() && handler.getSlot(slot).getStack().isEmpty()) {
-                        mc.interactionManager.clickSlot(handler.syncId, slot, 0, SlotActionType.PICKUP, mc.player);
+                    if (!handler.getCarried().isEmpty() && handler.getSlot(slot).getItem().isEmpty()) {
+                        mc.gameMode.handleInventoryMouseClick(handler.containerId, slot, 0, ClickType.PICKUP, mc.player);
                         inventory.openingClicks++;
-                    } else if (handler.getCursorStack().isEmpty()) {
-                        if (!isShulker(handler.getSlot(slot).getStack())) {
+                    } else if (handler.getCarried().isEmpty()) {
+                        if (!isShulker(handler.getSlot(slot).getItem())) {
                             candidate = null;
                         }
                         closeThen();
@@ -901,7 +901,7 @@ public class ShulkerSorter extends Module {
                     }
                     continue;
                 }
-                if (!handler.getCursorStack().isEmpty()) {
+                if (!handler.getCarried().isEmpty()) {
                     if (!inventory.emptyCursor(handler)) {
                         return;
                     }
@@ -910,10 +910,10 @@ public class ShulkerSorter extends Module {
                 inventory.cursorSourceSlot = -1;
                 int source = -1;
                 for (int i = 0; i < containerSlots; i++) {
-                    ItemStack stack = handler.getSlot(i).getStack();
+                    ItemStack stack = handler.getSlot(i).getItem();
                     if (!purificationDisabled && inventory.reservedSlot >= 0 && purifyMixed.get()
                         && SorterStore.get().unpackStation != null
-                        && mc.player.getInventory().getStack(inventory.reservedSlot).isEmpty()
+                        && mc.player.getInventory().getItem(inventory.reservedSlot).isEmpty()
                         && isShulker(stack) && SorterShulkers.classify(stack, SorterStore.get().rules, purity.get()).isMixed()
                         && !attemptedSources.getOrDefault(SorterStore.pos(targetPos), Set.of()).contains(i)) {
                         PurificationPlan plan = Purifier.plan(stack);
@@ -951,7 +951,7 @@ public class ShulkerSorter extends Module {
                     return;
                 }
                 inventory.cursorSourceSlot = source;
-                mc.interactionManager.clickSlot(handler.syncId, source, 0, SlotActionType.PICKUP, mc.player);
+                mc.gameMode.handleInventoryMouseClick(handler.containerId, source, 0, ClickType.PICKUP, mc.player);
                 inventory.openingClicks++;
             }
         } finally {
@@ -965,11 +965,11 @@ public class ShulkerSorter extends Module {
         if (!isWithdrawing() || target != Target.ENDER || state != State.DEPOSIT && state != State.CLOSE) {
             return false;
         }
-        if (mc.player.currentScreenHandler != mc.player.playerScreenHandler) {
+        if (mc.player.containerMenu != mc.player.inventoryMenu) {
             closedDepositTicks = 0;
             return false;
         }
-        if (mc.currentScreen != null || !mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
+        if (mc.screen != null || !mc.player.containerMenu.getCarried().isEmpty()) {
             closedDepositTicks = 0;
             return true;
         }
@@ -987,7 +987,7 @@ public class ShulkerSorter extends Module {
     private void tickDeposit() {
         int clicksBefore = inventory.openingClicks;
         try {
-            if (!(mc.player.currentScreenHandler instanceof GenericContainerScreenHandler handler)) {
+            if (!(mc.player.containerMenu instanceof ChestMenu handler)) {
                 deliveries.resetVisit();
                 setState(State.OPEN);
                 return;
@@ -997,13 +997,13 @@ public class ShulkerSorter extends Module {
                 toggle();
                 return;
             }
-            int containerSlots = handler.getRows() * 9;
+            int containerSlots = handler.getRowCount() * 9;
             if (!checkOpening(handler)) {
                 return;
             }
             if (isWithdrawing() && withdrawal.cargoChanged()) {
                 inventory.closingRequested = true;
-                if (handler.getCursorStack().isEmpty()) {
+                if (handler.getCarried().isEmpty()) {
                     closeThen();
                 } else {
                     inventory.emptyCursor(handler);
@@ -1022,8 +1022,8 @@ public class ShulkerSorter extends Module {
                 if (!inventory.closingRequested && inventory.openingClicks >= SorterInventory.clickLimit(handler)) {
                     abandonOpening("Too many clicks");
                 }
-                if (inventory.closingRequested || !handler.getCursorStack().isEmpty()) {
-                    if (!handler.getCursorStack().isEmpty()) {
+                if (inventory.closingRequested || !handler.getCarried().isEmpty()) {
+                    if (!handler.getCarried().isEmpty()) {
                         inventory.emptyCursor(handler);
                     } else {
                         closeThen();
@@ -1033,7 +1033,7 @@ public class ShulkerSorter extends Module {
                 if (!inventory.isCargoSlot(inv)) {
                     continue;
                 }
-                ItemStack stack = mc.player.getInventory().getStack(inv);
+                ItemStack stack = mc.player.getInventory().getItem(inv);
                 if (stack.isEmpty() || (isWithdrawing() ? !withdrawal.owns(inv, stack)
                     : !currentDest.category.equals(routedCategory(stack)))) {
                     continue;
@@ -1042,7 +1042,7 @@ public class ShulkerSorter extends Module {
                 if (!hasRoomFor(handler, containerSlots, stack)) {
                     break;
                 }
-                mc.interactionManager.clickSlot(handler.syncId, SorterInventory.handlerSlotOf(containerSlots, inv), 0, SlotActionType.QUICK_MOVE, mc.player);
+                mc.gameMode.handleInventoryMouseClick(handler.containerId, SorterInventory.handlerSlotOf(containerSlots, inv), 0, ClickType.QUICK_MOVE, mc.player);
                 if (isWithdrawing()) {
                     withdrawal.depositClicked(inv);
                 }
@@ -1072,42 +1072,42 @@ public class ShulkerSorter extends Module {
         }
     }
 
-    private static boolean hasRoomFor(GenericContainerScreenHandler handler, int containerSlots, ItemStack stack) {
+    private static boolean hasRoomFor(ChestMenu handler, int containerSlots, ItemStack stack) {
         for (int i = 0; i < containerSlots; i++) {
-            ItemStack in = handler.getSlot(i).getStack();
+            ItemStack in = handler.getSlot(i).getItem();
             if (in.isEmpty()) {
                 return true;
             }
-            if (ItemStack.areItemsAndComponentsEqual(in, stack) && in.getCount() < in.getMaxCount()) {
+            if (ItemStack.isSameItemSameComponents(in, stack) && in.getCount() < in.getMaxStackSize()) {
                 return true;
             }
         }
         return false;
     }
 
-    private static int occupiedSlots(GenericContainerScreenHandler handler) {
+    private static int occupiedSlots(ChestMenu handler) {
         int occupied = 0;
-        for (int i = 0; i < handler.getRows() * 9; i++) {
-            if (!handler.getSlot(i).getStack().isEmpty()) {
+        for (int i = 0; i < handler.getRowCount() * 9; i++) {
+            if (!handler.getSlot(i).getItem().isEmpty()) {
                 occupied++;
             }
         }
         return occupied;
     }
 
-    private boolean checkOpening(GenericContainerScreenHandler handler) {
-        if (contentsSyncId != handler.syncId) {
+    private boolean checkOpening(ChestMenu handler) {
+        if (contentsSyncId != handler.containerId) {
             if (stateTicks > openTimeout.get() + actionDelay.get()) {
                 assignedReserve = false;
                 abandonOpening("Container contents did not arrive");
-                if (!handler.getCursorStack().isEmpty()) {
+                if (!handler.getCarried().isEmpty()) {
                     if (runDryRun) {
                         stopWithCursor();
                     } else {
                         inventory.emptyCursor(handler);
                     }
                 }
-                if (isActive() && handler.getCursorStack().isEmpty()) {
+                if (isActive() && handler.getCarried().isEmpty()) {
                     closeThen();
                 }
             }
@@ -1132,7 +1132,7 @@ public class ShulkerSorter extends Module {
         int occupied = occupiedSlots(handler);
         if (previous != null && (depositing() ? occupied < previous : occupied > previous)) {
             abandonOpening("the server undid our clicks");
-            if (handler.getCursorStack().isEmpty()) {
+            if (handler.getCarried().isEmpty()) {
                 closeThen();
             } else if (!isWithdrawing() && runDryRun) {
                 stopWithCursor();
@@ -1158,10 +1158,10 @@ public class ShulkerSorter extends Module {
 
     void closeThen() {
         inventory.closingRequested = true;
-        if (!mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
+        if (!mc.player.containerMenu.getCarried().isEmpty()) {
             return;
         }
-        if (mc.player.currentScreenHandler instanceof GenericContainerScreenHandler handler) {
+        if (mc.player.containerMenu instanceof ChestMenu handler) {
             occupiedOnClose.put(SorterStore.pos(targetPos), occupiedSlots(handler));
         }
         timer = actionDelay.get();
@@ -1169,9 +1169,9 @@ public class ShulkerSorter extends Module {
     }
 
     private void tickClose() {
-        if (!mc.player.currentScreenHandler.getCursorStack().isEmpty()) {
+        if (!mc.player.containerMenu.getCarried().isEmpty()) {
             if (++cursorReappearances > 3 || !isWithdrawing() && runDryRun
-                || !(mc.player.currentScreenHandler instanceof GenericContainerScreenHandler)) {
+                || !(mc.player.containerMenu instanceof ChestMenu)) {
                 stopWithCursor();
             } else {
                 inventory.closingRequested = true;
@@ -1179,10 +1179,10 @@ public class ShulkerSorter extends Module {
             }
             return;
         }
-        if (mc.player.currentScreenHandler instanceof GenericContainerScreenHandler handler) {
+        if (mc.player.containerMenu instanceof ChestMenu handler) {
             recordVisitClose(handler);
         }
-        mc.player.closeHandledScreen();
+        mc.player.closeContainer();
         timer = actionDelay.get();
         if (isWithdrawing()) {
             setState(target == Target.ENDER && withdrawal.held() > 0 ? State.DONE : State.PICK_INPUT);
@@ -1194,7 +1194,7 @@ public class ShulkerSorter extends Module {
         }
         if (candidate != null) {
             boolean ready = SorterStore.get().unpackStation != null
-                && isShulker(mc.player.getInventory().getStack(inventory.reservedSlot));
+                && isShulker(mc.player.getInventory().getItem(inventory.reservedSlot));
             if (ready) {
                 purifier.start(candidate, inventory.reservedSlot, timer);
                 timer = 0;
@@ -1235,7 +1235,7 @@ public class ShulkerSorter extends Module {
         toggle();
     }
 
-    private void recordVisitClose(GenericContainerScreenHandler handler) {
+    private void recordVisitClose(ChestMenu handler) {
         if (handler != visitHandler) {
             deliveries.resetVisit();
             return;
@@ -1245,16 +1245,16 @@ public class ShulkerSorter extends Module {
             if (target == Target.ENDER) {
                 withdrawal.finishDeposit(handler);
             }
-            if (contentsSyncId == handler.syncId) {
+            if (contentsSyncId == handler.containerId) {
                 occupiedOnClose.put(SorterStore.pos(targetPos), occupiedSlots(handler));
             }
             return;
         }
-        if (target != Target.INPUT && contentsSyncId == handler.syncId) {
+        if (target != Target.INPUT && contentsSyncId == handler.containerId) {
             Pos pos = SorterStore.pos(targetPos);
             packing.observe(pos, handler);
             occupiedOnClose.put(pos, occupiedSlots(handler));
-            if (target == Target.PACK && occupiedSlots(handler) < handler.getRows() * 9) {
+            if (target == Target.PACK && occupiedSlots(handler) < handler.getRowCount() * 9) {
                 boolean changed = false;
                 for (Destination destination : SorterStore.get().destinations) {
                     if (destination.chests.contains(pos)) {
@@ -1268,7 +1268,7 @@ public class ShulkerSorter extends Module {
         }
         if (target == Target.DEST && !runDryRun) {
             deliveries.finish(handler);
-        } else if (target == Target.INPUT && targetPos != null && contentsSyncId == handler.syncId && occupiedSlots(handler) == 0) {
+        } else if (target == Target.INPUT && targetPos != null && contentsSyncId == handler.containerId && occupiedSlots(handler) == 0) {
             emptiedInputs.add(SorterStore.pos(targetPos));
         }
     }
@@ -1278,7 +1278,7 @@ public class ShulkerSorter extends Module {
         if (isShulker(stack)) {
             return SorterShulkers.classify(stack, profile.rules, purity.get()).category();
         }
-        return profile.rules.categoryOf(Registries.ITEM.getId(stack.getItem()).toString());
+        return profile.rules.categoryOf(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
     }
 
     private String routedCategory(ItemStack stack) {
@@ -1308,7 +1308,7 @@ public class ShulkerSorter extends Module {
             if (excludedChests.contains(pos)) {
                 continue;
             }
-            double candidate = mc.player.getBlockPos().getSquaredDistance(SorterStore.blockPos(pos));
+            double candidate = mc.player.blockPosition().distSqr(SorterStore.blockPos(pos));
             if (candidate < distance) {
                 reserve = pos;
                 distance = candidate;
@@ -1353,7 +1353,7 @@ public class ShulkerSorter extends Module {
     private String describe(ItemStack stack) {
         SorterProfile profile = SorterStore.get();
         ShulkerClassifier.Result result = isShulker(stack) ? SorterShulkers.classify(stack, profile.rules, purity.get()) : null;
-        String item = result != null ? "shulker (" + result.describe() + ")" : Registries.ITEM.getId(stack.getItem()).getPath();
+        String item = result != null ? "shulker (" + result.describe() + ")" : BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
         if (result != null && result.isMixed() && purifyMixed.get() && !purificationDisabled
             && inventory.reservedSlot >= 0 && profile.unpackStation != null) {
             PurificationPlan plan = Purifier.plan(stack);
@@ -1383,7 +1383,7 @@ public class ShulkerSorter extends Module {
             if (!inventory.isCargoSlot(i)) {
                 continue;
             }
-            ItemStack stack = mc.player.getInventory().getStack(i);
+            ItemStack stack = mc.player.getInventory().getItem(i);
             if (!stack.isEmpty()) {
                 String routed = routedCategory(stack);
                 if (routed != null) {
@@ -1395,7 +1395,7 @@ public class ShulkerSorter extends Module {
     }
 
     boolean inReach(BlockPos pos) {
-        return mc.player.getEyePos().squaredDistanceTo(Vec3d.ofCenter(pos)) <= REACH * REACH;
+        return mc.player.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos)) <= REACH * REACH;
     }
 
     void stopPathing() {
@@ -1411,8 +1411,8 @@ public class ShulkerSorter extends Module {
     }
 
     private boolean safeToPause() {
-        return mc.currentScreen == null && mc.player.currentScreenHandler == mc.player.playerScreenHandler
-            && mc.player.currentScreenHandler.getCursorStack().isEmpty();
+        return mc.screen == null && mc.player.containerMenu == mc.player.inventoryMenu
+            && mc.player.containerMenu.getCarried().isEmpty();
     }
 
     private void tickPaused() {
@@ -1494,18 +1494,18 @@ public class ShulkerSorter extends Module {
 
     @Override
     public void warning(String message, Object... args) {
-        alerts.record(message, false, mc.world == null ? snapshotProfile : SorterStore.get(), args);
+        alerts.record(message, false, mc.level == null ? snapshotProfile : SorterStore.get(), args);
         super.warning(message, args);
     }
 
     @Override
     public void error(String message, Object... args) {
-        alerts.record(message, isActive(), mc.world == null ? snapshotProfile : SorterStore.get(), args);
+        alerts.record(message, isActive(), mc.level == null ? snapshotProfile : SorterStore.get(), args);
         super.error(message, args);
     }
 
     void blockingWarning(String message, Object... args) {
-        alerts.record(message, true, mc.world == null ? snapshotProfile : SorterStore.get(), args);
+        alerts.record(message, true, mc.level == null ? snapshotProfile : SorterStore.get(), args);
         super.warning(message, args);
     }
 
@@ -1515,7 +1515,7 @@ public class ShulkerSorter extends Module {
 
     void refreshSnapshot() {
         long now = System.nanoTime();
-        SorterProfile profile = mc.world == null || mc.player == null ? null : SorterStore.get();
+        SorterProfile profile = mc.level == null || mc.player == null ? null : SorterStore.get();
         if (profile != null) {
             if (snapshotProfile != null && snapshotProfile != profile) {
                 runCompleted = false;
@@ -1536,14 +1536,14 @@ public class ShulkerSorter extends Module {
             new SorterSnapshotBuilder.Inputs(exhaustedInputs, excludedChests, emptiedInputs),
             profile == null ? null : SorterSnapshotBuilder.storage(profile), deliveries.results(), this::missingCargoCategories,
             withdrawal == null ? null : withdrawal::snapshot,
-            pos -> Math.sqrt(mc.player.squaredDistanceTo(Vec3d.ofCenter(pos)))), now);
+            pos -> Math.sqrt(mc.player.distanceToSqr(Vec3.atCenterOf(pos)))), now);
     }
 
     private List<String> missingCargoCategories() {
         Set<String> missing = new LinkedHashSet<>();
         SorterProfile profile = SorterStore.get();
         for (int inv = 0; inv < 36; inv++) {
-            ItemStack stack = mc.player.getInventory().getStack(inv);
+            ItemStack stack = mc.player.getInventory().getItem(inv);
             if (inventory.isCargoSlot(inv) && !stack.isEmpty()) {
                 String category = categoryOf(stack);
                 if (category != null && resolveDestination(profile, category) == null) {
@@ -1556,7 +1556,7 @@ public class ShulkerSorter extends Module {
 
     @EventHandler
     private void onRender(Render3DEvent event) {
-        if (!render.get() || mc.world == null) {
+        if (!render.get() || mc.level == null) {
             return;
         }
         SorterProfile profile = SorterStore.get();
