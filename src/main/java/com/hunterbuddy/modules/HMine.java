@@ -201,7 +201,7 @@ public class HMine extends Module {
         .visible(this::packetMode)
         .onChanged(value -> {
             if (value && this.mc.player != null) {
-                this.mc.player.sendSystemMessage(Component.literal("§7[§bh-mine§7] §aPersistent mode enabled! Module cannot be disabled until you turn this off or disconnect."));
+                this.mc.gui.hud.getChat().addClientSystemMessage(Component.literal("§7[§bh-mine§7] §aPersistent mode enabled! Module cannot be disabled until you turn this off or disconnect."));
             }
         })
         .build());
@@ -632,7 +632,7 @@ public class HMine extends Module {
 
     private void chat(String text) {
         if (this.mc.player != null) {
-            this.mc.player.sendSystemMessage(Component.literal(PREFIX + text));
+            this.mc.gui.hud.getChat().addClientSystemMessage(Component.literal(PREFIX + text));
         }
     }
 
