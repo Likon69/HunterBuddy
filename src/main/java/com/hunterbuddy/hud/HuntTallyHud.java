@@ -262,7 +262,7 @@ public class HuntTallyHud extends HudElement {
         add(stats, showShulkerChests.get(), "Loot chests", s.shulkerChests(), Items.CHEST);
         add(stats, showShulkers.get(), "Shulkers", s.shulkersSeen(), Items.SHULKER_BOX);
         add(stats, showRockets.get(), "Rockets", s.rocketsUsed(), Items.FIREWORK_ROCKET);
-        add(stats, showStashes.get(), "Stashes", s.stashesFound(), Items.WHITE_BANNER);
+        add(stats, showStashes.get(), "Stashes", s.stashesFound(), Items.BANNER.white());
         add(stats, showXpBottles.get(), "XP", s.xpBottlesUsed(), Items.EXPERIENCE_BOTTLE);
         add(stats, showBlocks.get(), "Mined", s.blocksMined(), Items.NETHERITE_PICKAXE);
         add(stats, showJumps.get(), "Jumps", s.jumps(), Items.RABBIT_FOOT);

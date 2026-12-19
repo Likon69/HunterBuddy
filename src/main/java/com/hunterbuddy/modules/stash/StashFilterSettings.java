@@ -72,8 +72,8 @@ public final class StashFilterSettings {
 
     private static Block[] defaultBlacklist() {
         return new Block[] {
-            Blocks.OXIDIZED_COPPER, Blocks.OXIDIZED_CUT_COPPER, Blocks.TUFF_BRICKS, Blocks.WAXED_COPPER_BLOCK,
-            Blocks.WAXED_OXIDIZED_COPPER, Blocks.WAXED_OXIDIZED_CUT_COPPER, Blocks.WAXED_COPPER_BULB, Blocks.BARREL,
+            Blocks.COPPER_BLOCK.weathering().oxidized(), Blocks.CUT_COPPER.weathering().oxidized(), Blocks.TUFF_BRICKS, Blocks.COPPER_BLOCK.waxed().unaffected(),
+            Blocks.COPPER_BLOCK.waxed().oxidized(), Blocks.CUT_COPPER.waxed().oxidized(), Blocks.COPPER_BULB.waxed().unaffected(), Blocks.BARREL,
             Blocks.SMOOTH_STONE, Blocks.STONE_BRICKS, Blocks.MOSSY_STONE_BRICKS, Blocks.CRACKED_STONE_BRICKS,
             Blocks.DEEPSLATE_BRICKS, Blocks.DEEPSLATE_TILES, Blocks.POLISHED_DEEPSLATE, Blocks.SCULK,
             Blocks.COBBLESTONE, Blocks.MOSSY_COBBLESTONE, Blocks.SANDSTONE, Blocks.CUT_SANDSTONE,

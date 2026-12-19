@@ -35,11 +35,11 @@ public class InventoryCleaner extends Module {
         .name("whitelist")
         .description("The item list the mode above checks against.")
         .defaultValue(
-            Items.EXPERIENCE_BOTTLE, Items.SHULKER_BOX, Items.WHITE_SHULKER_BOX, Items.ORANGE_SHULKER_BOX,
-            Items.MAGENTA_SHULKER_BOX, Items.LIGHT_BLUE_SHULKER_BOX, Items.YELLOW_SHULKER_BOX, Items.LIME_SHULKER_BOX,
-            Items.PINK_SHULKER_BOX, Items.GRAY_SHULKER_BOX, Items.LIGHT_GRAY_SHULKER_BOX, Items.CYAN_SHULKER_BOX,
-            Items.PURPLE_SHULKER_BOX, Items.BLUE_SHULKER_BOX, Items.BROWN_SHULKER_BOX, Items.GREEN_SHULKER_BOX,
-            Items.RED_SHULKER_BOX, Items.BLACK_SHULKER_BOX, Items.CRAFTING_TABLE, Items.CRYING_OBSIDIAN,
+            Items.EXPERIENCE_BOTTLE, Items.SHULKER_BOX, Items.DYED_SHULKER_BOX.white(), Items.DYED_SHULKER_BOX.orange(),
+            Items.DYED_SHULKER_BOX.magenta(), Items.DYED_SHULKER_BOX.lightBlue(), Items.DYED_SHULKER_BOX.yellow(), Items.DYED_SHULKER_BOX.lime(),
+            Items.DYED_SHULKER_BOX.pink(), Items.DYED_SHULKER_BOX.gray(), Items.DYED_SHULKER_BOX.lightGray(), Items.DYED_SHULKER_BOX.cyan(),
+            Items.DYED_SHULKER_BOX.purple(), Items.DYED_SHULKER_BOX.blue(), Items.DYED_SHULKER_BOX.brown(), Items.DYED_SHULKER_BOX.green(),
+            Items.DYED_SHULKER_BOX.red(), Items.DYED_SHULKER_BOX.black(), Items.CRAFTING_TABLE, Items.CRYING_OBSIDIAN,
             Items.DIAMOND_CHESTPLATE, Items.DIAMOND_PICKAXE, Items.ELYTRA, Items.ENCHANTED_GOLDEN_APPLE,
             Items.ENDER_CHEST, Items.FIREWORK_ROCKET, Items.FIREWORK_STAR, Items.FLINT_AND_STEEL, Items.GLOWSTONE,
             Items.GOLDEN_CARROT, Items.JUNGLE_SIGN, Items.NETHERITE_AXE, Items.NETHERITE_CHESTPLATE,
