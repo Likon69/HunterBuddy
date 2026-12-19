@@ -3,7 +3,7 @@ package com.hunterbuddy.behavior.mc.world;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReferenceArray;
-import meteordevelopment.meteorclient.mixin.ClientChunkManagerAccessor;
+import meteordevelopment.meteorclient.mixin.ClientChunkCacheAccessor;
 import meteordevelopment.meteorclient.mixin.ClientChunkMapAccessor;
 import net.minecraft.world.level.chunk.LevelChunk;
 
@@ -11,8 +11,8 @@ public final class LoadedChunks {
     private LoadedChunks() {}
 
     public static List<LevelChunk> read(WorldReader world) {
-        ClientChunkManagerAccessor manager = (ClientChunkManagerAccessor) world.client().level.getChunkSource();
-        ClientChunkMapAccessor map = (ClientChunkMapAccessor) (Object) manager.meteor$getChunks();
+        ClientChunkCacheAccessor manager = (ClientChunkCacheAccessor) world.client().level.getChunkSource();
+        ClientChunkMapAccessor map = (ClientChunkMapAccessor) (Object) manager.meteor$getStorage();
         AtomicReferenceArray<LevelChunk> array = map.meteor$getChunks();
         List<LevelChunk> result = new ArrayList<>();
         for (int i = 0; i < array.length(); i++) {

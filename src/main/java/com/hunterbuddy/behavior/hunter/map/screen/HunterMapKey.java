@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
 import com.hunterbuddy.behavior.hunter.route.composition.HunterSettings;
-import meteordevelopment.meteorclient.events.meteor.KeyEvent;
+import meteordevelopment.meteorclient.events.meteor.KeyInputEvent;
 import meteordevelopment.meteorclient.events.meteor.MouseClickEvent;
 import meteordevelopment.meteorclient.utils.misc.input.KeyAction;
 import meteordevelopment.orbit.EventHandler;
@@ -14,7 +14,7 @@ public final class HunterMapKey {
     public HunterMapKey(HunterSettings settings) { this.settings = settings; }
 
     @EventHandler(priority = EventPriority.HIGH)
-    private void onKey(KeyEvent event) {
+    private void onKey(KeyInputEvent event) {
         if (event.action == KeyAction.Release && settings.mapKey().matches(event.input)) open();
     }
 

@@ -7,7 +7,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import meteordevelopment.meteorclient.MeteorClient;
-import meteordevelopment.meteorclient.mixininterface.IClientPlayerInteractionManager;
+import meteordevelopment.meteorclient.mixininterface.IMultiPlayerGameMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.state.BlockState;
@@ -95,7 +95,7 @@ public class ToolHold {
         this.own = true;
         try {
             this.mc.player.getInventory().setSelectedSlot(slot);
-            ((IClientPlayerInteractionManager) this.mc.gameMode).meteor$syncSelected();
+            ((IMultiPlayerGameMode) this.mc.gameMode).meteor$syncSelected();
         } finally {
             this.own = false;
         }

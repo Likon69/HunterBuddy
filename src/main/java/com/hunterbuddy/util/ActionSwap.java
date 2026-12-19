@@ -2,7 +2,7 @@ package com.hunterbuddy.util;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
-import meteordevelopment.meteorclient.mixininterface.IClientPlayerInteractionManager;
+import meteordevelopment.meteorclient.mixininterface.IMultiPlayerGameMode;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.inventory.ContainerInput;
@@ -59,6 +59,6 @@ public final class ActionSwap {
 
     private static void select(LocalPlayer player, MultiPlayerGameMode manager, int slot) {
         player.getInventory().setSelectedSlot(slot);
-        ((IClientPlayerInteractionManager) manager).meteor$syncSelected();
+        ((IMultiPlayerGameMode) manager).meteor$syncSelected();
     }
 }

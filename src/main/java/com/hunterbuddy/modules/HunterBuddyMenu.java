@@ -6,7 +6,7 @@ import com.hunterbuddy.chatdock.DockMigration;
 import com.hunterbuddy.chatdock.DockPreferences;
 import com.hunterbuddy.chatdock.HunterBuddyScreen;
 import meteordevelopment.meteorclient.events.meteor.CustomFontChangedEvent;
-import meteordevelopment.meteorclient.events.meteor.KeyEvent;
+import meteordevelopment.meteorclient.events.meteor.KeyInputEvent;
 import meteordevelopment.meteorclient.events.meteor.MouseClickEvent;
 import meteordevelopment.meteorclient.gui.GuiTheme;
 import meteordevelopment.meteorclient.gui.widgets.WWidget;
@@ -56,7 +56,7 @@ public final class HunterBuddyMenu extends Module implements DockPreferences {
     public void onDeactivate() { ChatDock.INSTANCE.enabled(false); }
 
     @EventHandler
-    private void onMenuKey(KeyEvent event) {
+    private void onMenuKey(KeyInputEvent event) {
         if (event.action != KeyAction.Press || !menuKey.get().matches(event.input) || !canToggleMenu()) return;
         ChatDock.INSTANCE.toggleScreen();
         event.cancel();

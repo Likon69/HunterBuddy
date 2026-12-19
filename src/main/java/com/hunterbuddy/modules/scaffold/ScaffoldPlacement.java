@@ -1,7 +1,7 @@
 package com.hunterbuddy.modules.scaffold;
 
 import com.hunterbuddy.modules.regear.util.PlacementUtils;
-import meteordevelopment.meteorclient.mixininterface.IClientPlayerInteractionManager;
+import meteordevelopment.meteorclient.mixininterface.IMultiPlayerGameMode;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.world.BlockUtils;
 import net.minecraft.client.Minecraft;
@@ -95,7 +95,7 @@ final class ScaffoldPlacement {
     private void send(BlockHitResult hit, InteractionHand hand, BlockState state) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        ((IClientPlayerInteractionManager) mc.gameMode).meteor$syncSelected();
+        ((IMultiPlayerGameMode) mc.gameMode).meteor$syncSelected();
         Input input = player.input.keyPresses;
         boolean sneak = !hit.isInside() && BlockUtils.isClickable(mc.level.getBlockState(hit.getBlockPos()).getBlock()) && !input.shift();
         try {

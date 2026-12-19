@@ -23,7 +23,7 @@ import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.events.render.Render2DEvent;
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
-import meteordevelopment.meteorclient.mixininterface.IClientPlayerInteractionManager;
+import meteordevelopment.meteorclient.mixininterface.IMultiPlayerGameMode;
 import meteordevelopment.meteorclient.renderer.ShapeMode;
 import meteordevelopment.meteorclient.settings.BlockListSetting;
 import meteordevelopment.meteorclient.settings.BoolSetting;
@@ -1701,7 +1701,7 @@ public class HMine extends Module {
             this.ownChange = true;
             try {
                 this.setSelected(slot);
-                ((IClientPlayerInteractionManager) HMine.this.mc.gameMode).meteor$syncSelected();
+                ((IMultiPlayerGameMode) HMine.this.mc.gameMode).meteor$syncSelected();
             } finally {
                 this.ownChange = false;
             }
@@ -2017,7 +2017,7 @@ public class HMine extends Module {
             try {
                 if (swap) {
                     this.setSelected(decoy.slot);
-                    ((IClientPlayerInteractionManager) HMine.this.mc.gameMode).meteor$syncSelected();
+                    ((IMultiPlayerGameMode) HMine.this.mc.gameMode).meteor$syncSelected();
                 }
                 this.sendingCustomPacket = true;
                 try {
@@ -2029,7 +2029,7 @@ public class HMine extends Module {
             } finally {
                 if (swap) {
                     this.setSelected(previous);
-                    ((IClientPlayerInteractionManager) HMine.this.mc.gameMode).meteor$syncSelected();
+                    ((IMultiPlayerGameMode) HMine.this.mc.gameMode).meteor$syncSelected();
                 }
                 this.ownChange = false;
             }

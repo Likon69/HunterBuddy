@@ -4,7 +4,7 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 import com.hunterbuddy.modules.Shader;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import meteordevelopment.meteorclient.mixininterface.IWorldRenderer;
+import meteordevelopment.meteorclient.mixininterface.ILevelRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 
 /**
@@ -33,7 +33,7 @@ public final class HandGlowState {
     private static int color;
 
     /** The renderer we redirected, kept so the pop cannot land on another one. */
-    private static IWorldRenderer pushedRenderer;
+    private static ILevelRenderer pushedRenderer;
 
     private HandGlowState() {}
 
@@ -51,7 +51,7 @@ public final class HandGlowState {
         submitting = false;
 
         if (pushedRenderer != null) {
-            IWorldRenderer stale = pushedRenderer;
+            ILevelRenderer stale = pushedRenderer;
             pushedRenderer = null;
             stale.meteor$popEntityOutlineFramebuffer();
         }
@@ -80,8 +80,8 @@ public final class HandGlowState {
         // block of the hand colour, with no halo, because our capture never saw
         // it. Items that stay on one layer, an apple or a firework, waited for the
         // drain and looked right, which is exactly the split observed in game.
-        ((IWorldRenderer) mc.levelRenderer).meteor$pushEntityOutlineFramebuffer(target);
-        pushedRenderer = (IWorldRenderer) mc.levelRenderer;
+        ((ILevelRenderer) mc.levelRenderer).meteor$pushEntityOutlineFramebuffer(target);
+        pushedRenderer = (ILevelRenderer) mc.levelRenderer;
 
         submitting = true;
         color = shader.handGlowColor();
@@ -126,7 +126,7 @@ public final class HandGlowState {
             // spans every draw renderItem triggers on its own. Guarded by the
             // stored renderer: a world swap between begin and flush must not pop
             // a stack we never pushed.
-            IWorldRenderer renderer = pushedRenderer;
+            ILevelRenderer renderer = pushedRenderer;
             pushedRenderer = null;
             renderer.meteor$popEntityOutlineFramebuffer();
         }

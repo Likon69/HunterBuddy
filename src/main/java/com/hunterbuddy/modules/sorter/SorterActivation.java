@@ -5,7 +5,7 @@ import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.events.entity.player.InteractBlockEvent;
 import meteordevelopment.meteorclient.events.game.GameLeftEvent;
 import meteordevelopment.meteorclient.events.game.OpenScreenEvent;
-import meteordevelopment.meteorclient.events.meteor.KeyEvent;
+import meteordevelopment.meteorclient.events.meteor.KeyInputEvent;
 import meteordevelopment.meteorclient.events.packets.PacketEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
 import meteordevelopment.meteorclient.utils.misc.input.KeyAction;
@@ -90,7 +90,7 @@ final class SorterActivation {
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
-    private void onKey(KeyEvent event) {
+    private void onKey(KeyInputEvent event) {
         if (event.action == KeyAction.Press && !event.isCancelled() && canWatchInput()
             && inputHandler != null && mc.player.containerMenu == inputHandler
             && (event.input.key() == GLFW.GLFW_KEY_ESCAPE || mc.options.keyInventory.matches(event.input))) {
