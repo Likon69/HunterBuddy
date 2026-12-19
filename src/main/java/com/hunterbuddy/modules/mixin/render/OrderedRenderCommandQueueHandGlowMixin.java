@@ -15,7 +15,6 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  * <ul>
  *   <li>{@code submitItem(.., light, overlay, outlineColors, ..)} -> 2</li>
  *   <li>{@code submitModel(.., light, overlay, tintedColor, .., outlineColor, ..)} -> 3</li>
- *   <li>{@code submitModelPart(.., light, overlay, .., tintedColor, .., outlineColor)} -> 3</li>
  * </ul>
  */
 @Mixin(SubmitNodeStorage.class)
@@ -27,11 +26,6 @@ public abstract class OrderedRenderCommandQueueHandGlowMixin {
 
     @ModifyVariable(method = "submitModel", at = @At("HEAD"), argsOnly = true, ordinal = 3)
     private int hb$modelOutlineColor(int outlineColor) {
-        return HandGlowState.outlineColor(outlineColor);
-    }
-
-    @ModifyVariable(method = "submitModelPart", at = @At("HEAD"), argsOnly = true, ordinal = 3)
-    private int hb$modelPartOutlineColor(int outlineColor) {
         return HandGlowState.outlineColor(outlineColor);
     }
 }

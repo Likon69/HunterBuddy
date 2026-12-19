@@ -3,7 +3,10 @@ package com.hunterbuddy.render;
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 import com.hunterbuddy.modules.Shader;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import meteordevelopment.meteorclient.mixininterface.ILevelRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 
@@ -12,17 +15,13 @@ import meteordevelopment.meteorclient.systems.modules.Modules;
  * entity-outline pass, so the {@link Shader} module's outline and glow cover it
  * like Future 3.0 does.
  *
- * <p>Vanilla already knows how to do this: every render command carries an
- * {@code outlineColor}, and {@code ItemCommandRenderer} /
- * {@code ModelCommandRenderer} re-render the command into the shared
- * {@code OutlineVertexConsumerProvider} whenever that colour is non-zero. The
- * hand simply always submits {@code 0}. So we:
+ * <p>Non-zero outline colours queue an outline phase in the prepared frame.
+ * The hand normally submits zero, so we:
  * <ol>
  *   <li>redirect the outline render target to {@link HbGlowShader}'s capture for
- *       the whole window in which {@code GameRenderer.renderHand} submits,</li>
+ *       the whole window in which {@code GameRenderer.renderItemInHand} submits,</li>
  *   <li>rewrite the outline colour of every command submitted inside it,</li>
- *   <li>drain the outline provider once the hand has been dispatched, still
- *       inside that window.</li>
+ *   <li>execute the outline phase before the hand frame closes.</li>
  * </ol>
  * {@link HbGlowShader} then picks the hand up with everything else. Vanilla's own
  * outline is not involved: {@code WorldRendererOutlineMixin} suppresses both its
@@ -60,26 +59,10 @@ public final class HandGlowState {
         if (shader == null || !shader.isActive() || !shader.handGlowActive()) return;
 
         // Only arm the rewrite when there is somewhere to send the result.
-        // OutlineVertexConsumerProvider is shared with the world pass: colouring
-        // commands we then fail to drain leaves the hand geometry sitting in it,
-        // and next frame's WorldRenderer flush draws it into vanilla's outline
-        // framebuffer under the world's matrices and FOV — a frame-late, offset
-        // copy of the hand.
         RenderTarget target = HbGlowShader.captureTarget();
         if (target == null || mc.levelRenderer == null) return;
 
-        // Redirect for the WHOLE hand window, not just the final drain.
-        //
-        // RenderLayer.draw resolves the outline target through the frame graph
-        // handle, which is stale by the time renderHand runs, and falls back to
-        // the main framebuffer. That matters because the vertex consumer provider
-        // draws on layer switch: the moment a second outline layer appears during
-        // renderItem's own dispatch, the first one is flushed there and then. A
-        // chest, a shulker, any block-entity item uses a different layer from the
-        // arm, so its silhouette was drawn straight to the screen — a flat
-        // block of the hand colour, with no halo, because our capture never saw
-        // it. Items that stay on one layer, an apple or a firework, waited for the
-        // drain and looked right, which is exactly the split observed in game.
+        // Keep the capture bound through submission and outline execution.
         ((ILevelRenderer) mc.levelRenderer).meteor$pushEntityOutlineFramebuffer(target);
         pushedRenderer = (ILevelRenderer) mc.levelRenderer;
 
@@ -106,21 +89,21 @@ public final class HandGlowState {
      * opened in {@link #begin()} keeps every outline draw of the hand in our own
      * capture instead.
      *
-     * <p>Must be called from inside {@code renderHand}'s model-view push:
-     * {@link net.minecraft.client.renderer.rendertype.RenderType#draw} reads the model-view
-     * at flush time, and the hand's vertices are baked against the camera
-     * rotation that is only on the stack there.
+     * <p>Keep the vanilla hand passes in order. Preparing the frame drains
+     * the submissions, so the outline must use that same frame.
      */
-    public static void flush() {
-        if (pushedRenderer == null) return;
+    public static void flush(FeatureRenderDispatcher dispatcher, SubmitNodeStorage storage, Operation<Void> original) {
+        if (pushedRenderer == null) {
+            original.call(dispatcher, storage);
+            return;
+        }
 
-        try {
-            // Drained whenever the window was opened, not only when we recoloured
-            // something. Anything left in the shared provider would otherwise be
-            // picked up by the next world pass, and an empty draw costs nothing.
-            if (mc.gameRenderer.renderBuffers() != null) {
-                mc.renderBuffers().outlineBufferSource().endOutlineBatch();
-            }
+        try (var frame = dispatcher.prepareFrame(storage)) {
+            frame.executeSolid();
+            frame.executeTranslucent();
+            frame.executeOutline();
+            frame.executeTranslucentAfterTerrain();
+            frame.executeAlwaysOnTop();
         } finally {
             // Closed here rather than around the drain alone, so the redirect
             // spans every draw renderItem triggers on its own. Guarded by the
