@@ -30,8 +30,7 @@ public class OpenTradeMenu extends Stage {
             Input input = player.input.keyPresses;
             player.input.keyPresses = new Input(input.forward(), input.backward(), input.left(), input.right(), input.jump(), false, input.sprint());
             try {
-                interactionManager.interactAt(player, target, new EntityHitResult(target, target.getBoundingBox().getCenter()), InteractionHand.MAIN_HAND);
-                interactionManager.interact(player, target, InteractionHand.MAIN_HAND);
+                interactionManager.interact(player, target, new EntityHitResult(target, target.getBoundingBox().getCenter()), InteractionHand.MAIN_HAND);
             } finally {
                 player.input.keyPresses = input;
             }
