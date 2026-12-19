@@ -1365,7 +1365,7 @@ public class WaypointFollower extends Module {
         StringBuilder bar = new StringBuilder(this.waypointsToFollow.size() + " waypoints");
         if (this.waypointsCompletedThisSession > 0) bar.append(" | ").append(this.waypointsCompletedThisSession).append(" done");
         bar.append(" | ").append(String.format("%.0f", this.totalDistanceTraveled)).append(" blocks traveled");
-        mc.player.displayClientMessage(Component.literal(bar.toString()), true);
+        mc.player.sendOverlayMessage(Component.literal(bar.toString()));
     }
 
     @Override

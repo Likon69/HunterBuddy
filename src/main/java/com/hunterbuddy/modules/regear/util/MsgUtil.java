@@ -50,7 +50,7 @@ public final class MsgUtil {
         if (mc.player == null) return;
         try {
             Component text = Component.literal(prefix + " " + ChatFormatting.GRAY + msg).setStyle(style);
-            mc.player.displayClientMessage(text, false);
+            mc.player.sendSystemMessage(text);
         } catch (Exception ignored) {
         }
     }

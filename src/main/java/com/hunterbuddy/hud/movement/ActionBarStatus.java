@@ -40,7 +40,7 @@ public final class ActionBarStatus {
 
     private void announce(LocalPlayer player, String message) {
         if (message.isEmpty()) return;
-        player.displayClientMessage(Component.literal(message), true);
+        player.sendOverlayMessage(Component.literal(message));
         lastMessageAt = System.currentTimeMillis();
         wasActive = true;
     }
@@ -49,7 +49,7 @@ public final class ActionBarStatus {
         if (!wasActive) return;
         long lingerMs = options.fadeDelay.get() * MS_PER_TICK;
         if (System.currentTimeMillis() - lastMessageAt < lingerMs) return;
-        player.displayClientMessage(Component.literal(""), true);
+        player.sendOverlayMessage(Component.literal(""));
         wasActive = false;
     }
 }

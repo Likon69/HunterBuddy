@@ -351,6 +351,6 @@ public class FireworkDelay extends Module {
             + "\n§7+" + remaining + "ms left | pongs: " + pongQueue.size() + setbackTag;
       }
 
-      mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal(msg), true);
+      mc.player.sendOverlayMessage(net.minecraft.network.chat.Component.literal(msg));
    }
 }
