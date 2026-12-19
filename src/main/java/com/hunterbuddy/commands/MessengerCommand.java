@@ -6,7 +6,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import java.util.regex.Pattern;
 import meteordevelopment.meteorclient.commands.Command;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.client.multiplayer.ClientSuggestionProvider;
 
 public class MessengerCommand extends Command {
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
@@ -16,7 +16,7 @@ public class MessengerCommand extends Command {
     }
 
     @Override
-    public void build(LiteralArgumentBuilder<SharedSuggestionProvider> builder) {
+    public void build(LiteralArgumentBuilder<ClientSuggestionProvider> builder) {
         builder.executes(context -> {
             info("Usage: open <name> | clear | ignore <name> | unignore <name>");
             return SINGLE_SUCCESS;
@@ -66,7 +66,7 @@ public class MessengerCommand extends Command {
         })));
     }
 
-    private String name(CommandContext<SharedSuggestionProvider> context) {
+    private String name(CommandContext<ClientSuggestionProvider> context) {
         String name = StringArgumentType.getString(context, "name");
         if (NAME.matcher(name).matches()) return name;
 
