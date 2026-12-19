@@ -55,7 +55,7 @@ public final class McpInteractions {
                 if (selected != player.getInventory().getSelectedSlot() || !net.minecraft.world.item.ItemStack.matches(stack,
                     player.getMainHandItem())) throw new IllegalArgumentException("held item changed");
                 if (!positions.loaded(pos)) throw new IllegalArgumentException("not loaded");
-                mc.gameRenderer.pick(1);
+                mc.pick(1);
                 var ray = mc.hitResult;
                 return McpBlockAim.interact(ray, pos, face, player.getEyePosition(), player.blockInteractionRange(), hit -> {
                     if (!mc.gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hit).consumesAction()) throw new IllegalArgumentException("use refused");

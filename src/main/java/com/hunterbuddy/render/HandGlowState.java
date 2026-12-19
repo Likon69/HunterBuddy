@@ -118,7 +118,7 @@ public final class HandGlowState {
             // Drained whenever the window was opened, not only when we recoloured
             // something. Anything left in the shared provider would otherwise be
             // picked up by the next world pass, and an empty draw costs nothing.
-            if (mc.renderBuffers() != null) {
+            if (mc.gameRenderer.renderBuffers() != null) {
                 mc.renderBuffers().outlineBufferSource().endOutlineBatch();
             }
         } finally {

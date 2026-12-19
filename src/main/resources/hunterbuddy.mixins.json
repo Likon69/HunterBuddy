@@ -55,7 +55,6 @@
     "render.GameRendererDroneHandMixin",
     "render.GameRendererSpeedBlurMixin",
     "render.InGameHudDroneCrosshairMixin",
-    "accessors.GameRendererFovAccessor",
     "accessors.GuiThemeNameAccessor",
     "accessors.GuiRendererScissorAccessor",
     "accessors.PetHudAccess",

@@ -24,7 +24,6 @@ import meteordevelopment.meteorclient.settings.EnumSetting;
 import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
-import meteordevelopment.meteorclient.mixininterface.IGameRenderer;
 import meteordevelopment.meteorclient.systems.config.Config;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.Utils;
@@ -691,7 +690,7 @@ public class EntityView extends Module {
         for (int i = layoutCount - 1; i >= 0; i--) drawBackground(event, layouts.get(i));
         for (int i = layoutCount - 1; i >= 0; i--) drawIcons(event, layouts.get(i));
 
-        ((IGameRenderer) mc.gameRenderer).meteor$flushGuiState();
+        event.graphics.nextStratum();
 
         // GuiRenderer installs its own orthographic projection while it drains the
         // state and leaves it behind. Meteor's own renderers read the static

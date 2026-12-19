@@ -3,7 +3,6 @@ package com.hunterbuddy.render;
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 import com.hunterbuddy.modules.SpeedBlur;
-import com.hunterbuddy.modules.mixin.accessors.GameRendererFovAccessor;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -76,7 +75,7 @@ public final class SpeedBlurPass {
 
         dt = Math.min(dt, MAX_FRAME_SECONDS);
 
-        float fov = ((GameRendererFovAccessor) mc.gameRenderer).hb$getFov(camera, camera.getPartialTickTime(), true);
+        float fov = camera.getFov();
         double tanHalf = Math.tan(Math.toRadians(fov) * 0.5);
         double aspect = (double) mc.getWindow().getWidth() / mc.getWindow().getHeight();
 
@@ -157,7 +156,7 @@ public final class SpeedBlurPass {
         double[] none = {0.0, 0.0, 0.0};
         if (!camera.isDetached()) return none;
 
-        Vec3 centre = player.getPosition(camera.getPartialTickTime()).add(0.0, player.getBbHeight() * 0.5, 0.0);
+        Vec3 centre = player.getPosition(camera.getCameraEntityPartialTicks(mc.getDeltaTracker())).add(0.0, player.getBbHeight() * 0.5, 0.0);
         Vec3 offset = centre.subtract(camera.position());
         Vector3f view = new Vector3f((float) offset.x, (float) offset.y, (float) offset.z);
         camera.rotation().transformInverse(view);

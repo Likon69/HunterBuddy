@@ -27,7 +27,7 @@ public final class DroneCullGuard {
         saved = false;
         Minecraft client = Minecraft.getInstance();
         client.smartCull = original;
-        if (client.levelRenderer != null) client.levelRenderer.needsUpdate();
+        if (client.levelRenderer != null) client.levelRenderer.sectionOcclusionGraph().invalidate();
     }
 
     private void disable() {
@@ -37,6 +37,6 @@ public final class DroneCullGuard {
         original = client.smartCull;
         saved = true;
         client.smartCull = false;
-        if (client.levelRenderer != null) client.levelRenderer.needsUpdate();
+        if (client.levelRenderer != null) client.levelRenderer.sectionOcclusionGraph().invalidate();
     }
 }
