@@ -1,5 +1,5 @@
 plugins {
-    id "fabric-loom" version "1.17-SNAPSHOT"
+    id "net.fabricmc.fabric-loom" version "1.17-SNAPSHOT"
 }
 
 base {
@@ -9,6 +9,12 @@ base {
 }
 
 repositories {
+    maven {
+        url = "https://chocolateminecraft.com/maven"
+    }
+    maven {
+        url = "https://api.modrinth.com/maven"
+    }
     maven {
         name = "Meteor Dev Releases"
         url = "https://maven.meteordev.org/releases"
@@ -22,24 +28,24 @@ repositories {
 dependencies {
     // Fabric
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
-    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
     // Baritone (https://github.com/MeteorDevelopment/baritone)
-    modCompileOnly "meteordevelopment:baritone:${project.baritone_version}-SNAPSHOT"
+    compileOnly "meteordevelopment:baritone:${project.baritone_version}-SNAPSHOT"
 
     // Meteor
-    modImplementation "meteordevelopment:meteor-client:${project.meteor_version}"
+    implementation "meteordevelopment:meteor-client:${project.meteor_version}"
 
     // Caffeine + Gson (runtime-only) are used by mlep's ported modules.
-    modImplementation "com.github.ben-manes.caffeine:caffeine:3.1.8"
-    modImplementation files("libs/LambdaEvents-2.4.2.jar")
-    modImplementation "com.google.code.gson:gson:2.10.1"
+    implementation "com.github.ben-manes.caffeine:caffeine:3.1.8"
+    implementation files("libs/LambdaEvents-2.4.2.jar")
+    implementation "com.google.code.gson:gson:2.10.1"
     // Xaero mods — bundled locally (same versions as mlep references).
-    modImplementation files("libs/XaeroPlus-2.33.1+fabric-1.21.11-WM1.41.2-MM26.1.4.jar")
-    modImplementation files("libs/xaerominimap-fabric-1.21.11-26.1.4.jar")
-    modImplementation files("libs/xaeroworldmap-fabric-1.21.11-1.41.2.jar")
+    implementation "xaero.lib:xaerolib-fabric-26.2:1.8.11"
+    implementation "maven.modrinth:xaeroplus:BsaL6k0H"
+    implementation "maven.modrinth:xaeros-minimap:e1D3Ei69"
+    implementation "maven.modrinth:xaeros-world-map:5OKukukw"
 }
 
 loom {
@@ -66,13 +72,13 @@ tasks {
     }
 
     java {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
+        sourceCompatibility = JavaVersion.VERSION_25
+        targetCompatibility = JavaVersion.VERSION_25
     }
 
     tasks.withType(JavaCompile).configureEach {
         it.options.encoding = "UTF-8"
-        it.options.release = 21
+        it.options.release = 25
     }
 }
 
