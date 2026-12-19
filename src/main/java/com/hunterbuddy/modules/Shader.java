@@ -743,7 +743,7 @@ public class Shader extends Module {
         LevelChunk chunk = event.chunk();
         if (chunk == null) return;
 
-        queueHolesChunk(chunk.getPos().toLong(), holesTickCounter);
+        queueHolesChunk(chunk.getPos().pack(), holesTickCounter);
     }
 
     @EventHandler
@@ -916,7 +916,7 @@ public class Shader extends Module {
             LevelChunk chunk = chunks.get(i);
             if (chunk == null) continue;
 
-            long key = chunk.getPos().toLong();
+            long key = chunk.getPos().pack();
             if (holesCache.containsKey(key) || holesPending.containsKey(key) || holesInFlight.contains(key)) continue;
 
             holesPending.put(key, holesTickCounter);
@@ -925,7 +925,7 @@ public class Shader extends Module {
 
     private void pruneHolesCache() {
         holesCache.keySet().removeIf(key -> {
-            ChunkPos cp = new ChunkPos(key);
+            ChunkPos cp = ChunkPos.unpack(key);
             return !mc.level.hasChunk(cp.x(), cp.z());
         });
     }
@@ -962,7 +962,7 @@ public class Shader extends Module {
         Iterator<java.util.Map.Entry<Long, Integer>> it = holesPending.entrySet().iterator();
         while (it.hasNext()) {
             java.util.Map.Entry<Long, Integer> e = it.next();
-            ChunkPos cp = new ChunkPos(e.getKey());
+            ChunkPos cp = ChunkPos.unpack(e.getKey());
             if (!world.getChunkSource().hasChunk(cp.x(), cp.z())) {
                 it.remove();
                 continue;
@@ -984,7 +984,7 @@ public class Shader extends Module {
         int sent = 0;
         for (java.util.Map.Entry<Long, Double> e : ready) {
             if (sent >= 6) break;
-            if (!holesNeighborsLoaded(world, new ChunkPos(e.getKey()))) continue;
+            if (!holesNeighborsLoaded(world, ChunkPos.unpack(e.getKey()))) continue;
             submitHolesChunk(e.getKey());
             sent++;
         }
@@ -1016,7 +1016,7 @@ public class Shader extends Module {
             return;
         }
 
-        ChunkPos cp = new ChunkPos(key);
+        ChunkPos cp = ChunkPos.unpack(key);
         DugHoles.Params params = new DugHoles.Params(
             holesMinTunnelLength.get(), holesMinShaftDepth.get(), holesMinStairSteps.get(),
             holesPocketMaxSize.get(), holesMinCover.get(),

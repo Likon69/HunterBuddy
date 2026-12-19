@@ -6,6 +6,7 @@ import java.util.Comparator;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.phys.Vec3;
 import com.hunterbuddy.mcp.server.McpInputs;
 import com.hunterbuddy.mcp.game.McpPositions;
 
@@ -23,7 +24,7 @@ public final class McpWorld {
     }
     private JsonObject entry(BlockPos pos) {
         var world = Minecraft.getInstance().level;
-        JsonObject result = positions.json(pos.getCenter());
+        JsonObject result = positions.json(Vec3.atCenterOf(pos));
         result.addProperty("block", BuiltInRegistries.BLOCK.getKey(world.getBlockState(pos).getBlock()).toString());
         result.addProperty("state", world.getBlockState(pos).toString());
         result.addProperty("provenance", "loaded");

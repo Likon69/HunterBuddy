@@ -33,7 +33,7 @@ final class DimensionCache {
     }
 
     synchronized void add(FlowChunk chunk) {
-        long key = chunk.pos().toLong();
+        long key = chunk.pos().pack();
         chunks.put(key, chunk);
         scanned.add(key);
     }

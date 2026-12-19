@@ -76,7 +76,7 @@ public final class CaveAirEngine {
 
     public void onChunkLoaded(LevelChunk chunk) {
         if (isDimensionEnabled()) {
-            dispatcher.queue(chunk.getPos().toLong());
+            dispatcher.queue(chunk.getPos().pack());
         }
     }
 

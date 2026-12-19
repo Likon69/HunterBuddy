@@ -43,6 +43,7 @@ import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
@@ -221,7 +222,7 @@ public class ElytraBounce extends Module {
          new meteordevelopment.meteorclient.settings.EntityTypeListSetting.Builder()
             .name("hazard-entities")
             .description("The entities that stop the module when they are within range.")
-            .defaultValue(EntityType.WARDEN, EntityType.TNT_MINECART, EntityType.TNT)
+            .defaultValue(EntityTypes.WARDEN, EntityTypes.TNT_MINECART, EntityTypes.TNT)
             .visible(() -> (Boolean)this.stopNearEntities.get())
             .build()
       );
@@ -709,7 +710,7 @@ public class ElytraBounce extends Module {
                BlockPos goal = this.mc.player.blockPosition();
                double currDistance = (Double)this.distance.get();
                if (this.portalTrap != null) {
-                  currDistance += this.mc.player.position().distanceTo(this.portalTrap.getCenter());
+                  currDistance += this.mc.player.position().distanceTo(Vec3.atCenterOf(this.portalTrap));
                   this.portalTrap = null;
                   this.info("Pathing around portal.", new Object[0]);
                }
@@ -722,10 +723,10 @@ public class ElytraBounce extends Module {
                   }
 
                   Vec3 unitYawVec = Utils.yawToDirection((Double)this.yaw.get());
-                  Vec3 travelVec = this.mc.player.position().subtract(this.startPos.getCenter());
+                  Vec3 travelVec = this.mc.player.position().subtract(Vec3.atCenterOf(this.startPos));
                   double parallelCurrPosDot = travelVec.multiply(new Vec3(1.0, 0.0, 1.0)).dot(unitYawVec);
                   Vec3 parallelCurrPosComponent = unitYawVec.scale(parallelCurrPosDot);
-                  Vec3 pos = this.startPos.getCenter().add(parallelCurrPosComponent);
+                  Vec3 pos = Vec3.atCenterOf(this.startPos).add(parallelCurrPosComponent);
                   pos = Utils.positionInDirection(pos, (Double)this.yaw.get(), currDistance);
                   goal = new BlockPos((int)Math.floor(pos.x), this.targetY, (int)Math.floor(pos.z));
                   currDistance++;

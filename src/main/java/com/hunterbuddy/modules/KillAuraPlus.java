@@ -38,6 +38,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
@@ -239,12 +240,12 @@ public class KillAuraPlus extends Module {
         .description("What to attack. Nothing outside this list is ever touched, whatever the other settings say.")
         .onlyAttackable()
         .defaultValue(
-            EntityType.ZOMBIE, EntityType.ZOMBIE_VILLAGER, EntityType.HUSK, EntityType.DROWNED,
-            EntityType.SKELETON, EntityType.STRAY, EntityType.BOGGED, EntityType.WITHER_SKELETON,
-            EntityType.SPIDER, EntityType.CAVE_SPIDER, EntityType.CREEPER, EntityType.ENDERMAN,
-            EntityType.WITCH, EntityType.SLIME, EntityType.MAGMA_CUBE, EntityType.BLAZE,
-            EntityType.PHANTOM, EntityType.SILVERFISH, EntityType.PILLAGER, EntityType.VINDICATOR,
-            EntityType.PIGLIN_BRUTE, EntityType.HOGLIN, EntityType.ZOGLIN
+            EntityTypes.ZOMBIE, EntityTypes.ZOMBIE_VILLAGER, EntityTypes.HUSK, EntityTypes.DROWNED,
+            EntityTypes.SKELETON, EntityTypes.STRAY, EntityTypes.BOGGED, EntityTypes.WITHER_SKELETON,
+            EntityTypes.SPIDER, EntityTypes.CAVE_SPIDER, EntityTypes.CREEPER, EntityTypes.ENDERMAN,
+            EntityTypes.WITCH, EntityTypes.SLIME, EntityTypes.MAGMA_CUBE, EntityTypes.BLAZE,
+            EntityTypes.PHANTOM, EntityTypes.SILVERFISH, EntityTypes.PILLAGER, EntityTypes.VINDICATOR,
+            EntityTypes.PIGLIN_BRUTE, EntityTypes.HOGLIN, EntityTypes.ZOGLIN
         )
         .build()
     );

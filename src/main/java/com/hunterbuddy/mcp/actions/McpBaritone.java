@@ -11,6 +11,7 @@ import com.hunterbuddy.mcp.server.McpInputs;
 import com.hunterbuddy.mcp.server.McpPermissions;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 import com.hunterbuddy.mcp.game.McpPositions;
 
 public final class McpBaritone {
@@ -112,14 +113,14 @@ public final class McpBaritone {
         result.addProperty("elytraActive", bridge.elytraActive()); result.addProperty("ownedByMcp", owned || cleaning()); result.addProperty("cleanupPending", cleaning());
         Goal goal = bridge.goal();
         if (goal instanceof IGoalRenderPos rendered) {
-            BlockPos pos = rendered.getGoalPos(); JsonObject target = positions.json(pos.getCenter());
+            BlockPos pos = rendered.getGoalPos(); JsonObject target = positions.json(Vec3.atCenterOf(pos));
             var player = Minecraft.getInstance().player;
             if (goal instanceof GoalXZ) { target.remove("y"); result.addProperty("distance", Math.hypot(player.getX() - pos.getX(), player.getZ() - pos.getZ())); }
-            else result.addProperty("distance", player.position().distanceTo(pos.getCenter()));
+            else result.addProperty("distance", player.position().distanceTo(Vec3.atCenterOf(pos)));
             result.add("goal", target);
         }
         else result.add("goal", JsonNull.INSTANCE);
-        BlockPos flight = bridge.elytraDestination(); result.add("elytraDestination", flight == null ? JsonNull.INSTANCE : positions.json(flight.getCenter()));
+        BlockPos flight = bridge.elytraDestination(); result.add("elytraDestination", flight == null ? JsonNull.INSTANCE : positions.json(Vec3.atCenterOf(flight)));
         return result;
     }
     public void tick() {

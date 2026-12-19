@@ -101,6 +101,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -1452,7 +1453,7 @@ public class SpawnerDetector extends Module {
 
             LevelChunk chunk = chunks.get(i);
             if (chunk != null) {
-                long key = chunk.getPos().toLong();
+                long key = chunk.getPos().pack();
                 if (!mossyScanned.contains(key)) {
                     mossyScanned.add(key);
                     examined++;
@@ -1488,7 +1489,7 @@ public class SpawnerDetector extends Module {
         int bottomY = chunk.getMinY();
         int startX = chunk.getPos().getMinBlockX();
         int startZ = chunk.getPos().getMinBlockZ();
-        long chunkKey = chunk.getPos().toLong();
+        long chunkKey = chunk.getPos().pack();
         int chunkX = chunk.getPos().x();
         int chunkZ = chunk.getPos().z();
 
@@ -2191,9 +2192,9 @@ public class SpawnerDetector extends Module {
         if (approached.contains(c)) return false;
 
         EntityType<?> type = switch (site.mob) {
-            case "zombie" -> EntityType.ZOMBIE;
-            case "skeleton" -> EntityType.SKELETON;
-            case "spider" -> EntityType.SPIDER;
+            case "zombie" -> EntityTypes.ZOMBIE;
+            case "skeleton" -> EntityTypes.SKELETON;
+            case "spider" -> EntityTypes.SPIDER;
             default -> null;
         };
         if (type == null) return false;

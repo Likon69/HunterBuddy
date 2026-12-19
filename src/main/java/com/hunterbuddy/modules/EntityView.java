@@ -38,6 +38,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -280,12 +281,12 @@ public class EntityView extends Module {
         .name("entities")
         .description("Which entities get a gear tag. Ones carrying nothing are skipped anyway.")
         .defaultValue(
-            EntityType.PLAYER,
-            EntityType.ZOMBIE, EntityType.ZOMBIE_VILLAGER, EntityType.HUSK, EntityType.DROWNED,
-            EntityType.SKELETON, EntityType.STRAY, EntityType.BOGGED, EntityType.WITHER_SKELETON,
-            EntityType.PIGLIN, EntityType.PIGLIN_BRUTE, EntityType.ZOMBIFIED_PIGLIN,
-            EntityType.VINDICATOR, EntityType.PILLAGER, EntityType.EVOKER, EntityType.ILLUSIONER,
-            EntityType.ARMOR_STAND
+            EntityTypes.PLAYER,
+            EntityTypes.ZOMBIE, EntityTypes.ZOMBIE_VILLAGER, EntityTypes.HUSK, EntityTypes.DROWNED,
+            EntityTypes.SKELETON, EntityTypes.STRAY, EntityTypes.BOGGED, EntityTypes.WITHER_SKELETON,
+            EntityTypes.PIGLIN, EntityTypes.PIGLIN_BRUTE, EntityTypes.ZOMBIFIED_PIGLIN,
+            EntityTypes.VINDICATOR, EntityTypes.PILLAGER, EntityTypes.EVOKER, EntityTypes.ILLUSIONER,
+            EntityTypes.ARMOR_STAND
         )
         .visible(gearTags::get)
         .build()
@@ -725,7 +726,7 @@ public class EntityView extends Module {
         double range = portalRange.get();
         double maxDistSq = range * range;
         int chunkRadius = (int) Math.ceil(range / 16.0);
-        ChunkPos centre = new ChunkPos(BlockPos.containing(camera));
+        ChunkPos centre = ChunkPos.containing(BlockPos.containing(camera));
 
         PortalBlocks.forEach(centre.x(), centre.z(), chunkRadius, pos -> {
             if (pos.distToCenterSqr(camera) <= maxDistSq) portalBlocks.add(pos);

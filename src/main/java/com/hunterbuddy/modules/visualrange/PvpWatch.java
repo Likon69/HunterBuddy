@@ -8,7 +8,7 @@ import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -46,7 +46,7 @@ public final class PvpWatch {
     }
 
     private void onSpawn(ClientboundAddEntityPacket spawn) {
-        if (spawn.getType() != EntityType.END_CRYSTAL || !settings.crystalPlace.get()) return;
+        if (spawn.getType() != EntityTypes.END_CRYSTAL || !settings.crystalPlace.get()) return;
         announcer.announce(PvpEvent.CRYSTAL_PLACED, new Vec3(spawn.getX(), spawn.getY(), spawn.getZ()));
     }
 

@@ -68,7 +68,7 @@ public final class FlowEngine {
     public void onChunkData(LevelChunk chunk) {
         if (mc.level == null || cache == null) return;
         ResourceKey<Level> dimension = mc.level.dimension();
-        long key = chunk.getPos().toLong();
+        long key = chunk.getPos().pack();
         if (!scanner.scansDimension(dimension) || cache.of(dimension).isScanned(key) || !cache.beginScan(key)) return;
         try {
             storeIfInteresting(scanner.scan(chunk, dimension), dimension);

@@ -45,7 +45,7 @@ public final class DetectionEngine {
     }
 
     public void requeue(LevelChunk chunk) {
-        long key = chunk.getPos().toLong();
+        long key = chunk.getPos().pack();
         cache.remove(key);
         queue.add(key);
     }

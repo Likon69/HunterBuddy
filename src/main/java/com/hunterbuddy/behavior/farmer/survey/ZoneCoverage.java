@@ -41,7 +41,7 @@ public final class ZoneCoverage {
             if (intersects(x, z)) {
                 ChunkPos chunk = new ChunkPos(x, z);
                 chunks.add(chunk);
-                included.add(chunk.toLong());
+                included.add(chunk.pack());
                 if (memory.state(key(x, z)) == CoverageState.VERIFIED) verifiedChunks++;
             }
             z++;

@@ -15,6 +15,7 @@ import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.minecraft.world.level.block.SignBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import com.hunterbuddy.mcp.server.McpInputs;
 import com.hunterbuddy.mcp.server.McpPermissions;
 import com.hunterbuddy.mcp.game.McpPositions;
@@ -60,7 +61,7 @@ public final class McpWorldScan {
         if (!chunks.isEmpty()) return;
         JsonArray blocks = new JsonArray();
         hits.stream().sorted(Comparator.comparingDouble(Hit::distance)).forEach(hit -> {
-            JsonObject block = positions.json(hit.pos().getCenter()); block.addProperty("block", BuiltInRegistries.BLOCK.getKey(hit.state().getBlock()).toString());
+            JsonObject block = positions.json(Vec3.atCenterOf(hit.pos())); block.addProperty("block", BuiltInRegistries.BLOCK.getKey(hit.state().getBlock()).toString());
                 block.addProperty("state", hit.state().toString()); block.addProperty("distance", Math.sqrt(hit.distance())); block.addProperty("provenance",
                 "loaded"); blocks.add(block);
         });

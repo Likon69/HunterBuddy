@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 public class SprintToChest extends Stage {
     private boolean isPacketSent = false;
@@ -47,7 +48,7 @@ public class SprintToChest extends Stage {
 
                 getPlayer().lookAt(
                     EntityAnchorArgument.Anchor.EYES,
-                    this.chest.getChestPosition(super.mainModule).getCenter()
+                    Vec3.atCenterOf(this.chest.getChestPosition(super.mainModule))
                 );
 
                 HitResult hitResult = getPlayer().pick(5, 0, false);

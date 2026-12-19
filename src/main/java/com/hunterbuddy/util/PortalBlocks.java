@@ -78,7 +78,7 @@ public final class PortalBlocks {
     private void onChunkData(ChunkDataEvent event) {
         ClientLevel current = current();
         if (current == null) return;
-        rescan(event.chunk().getPos().toLong(), event.chunk());
+        rescan(event.chunk().getPos().pack(), event.chunk());
         purgeUnloaded(current);
     }
 

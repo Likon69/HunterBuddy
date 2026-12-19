@@ -83,7 +83,7 @@ public final class EntityWatch {
         int minimum = thresholds.minimum(StashType.STACKED_MINECART);
         for (Map.Entry<BlockPos, Integer> pile : EntityCensus.minecartPiles(world).entrySet()) {
             if (pile.getValue() >= minimum) {
-                detections.record(new ChunkPos(pile.getKey()), StashType.STACKED_MINECART, pile.getValue());
+                detections.record(ChunkPos.containing(pile.getKey()), StashType.STACKED_MINECART, pile.getValue());
             }
         }
     }

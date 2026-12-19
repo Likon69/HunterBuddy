@@ -120,13 +120,13 @@ public class MineRender {
         Vec3 previous = null;
         for (HMine.MiningData d : active) {
             if (!this.cleared(world, d.pos())) {
-                previous = d.pos().getCenter();
+                previous = Vec3.atCenterOf(d.pos());
                 break;
             }
         }
 
         for (int i = 0; i < waiting.size(); i++) {
-            Vec3 center = waiting.get(i).getCenter();
+            Vec3 center = Vec3.atCenterOf(waiting.get(i));
             int rank = Math.min(i, 4);
             double half = (0.62 - 0.06 * rank) / 2.0;
             double glow = 1.0 - 0.13 * rank;

@@ -66,7 +66,7 @@ final class FlowRenderer {
         Set<Long> seen = new HashSet<>();
         double initialFade = options.animation.fadeLoad.get() ? 0.0 : 1.0;
         for (FlowChunk chunk : chunks) {
-            long key = chunk.pos().toLong();
+            long key = chunk.pos().pack();
             double fade = isInRange(chunk, frame)
                 ? fades.fadeIn(key, frame.fadeStep(), initialFade)
                 : fades.fadeOut(key, frame.fadeStep());

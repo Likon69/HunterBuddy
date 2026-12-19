@@ -731,7 +731,7 @@ public class TrailFollower extends Module {
                 ResourceKey<Level> currentDimension = this.mc.level.dimension();
                 LevelChunk chunk = event.chunk();
                 ChunkPos chunkPos = chunk.getPos();
-                long chunkLong = chunkPos.toLong();
+                long chunkLong = chunkPos.pack();
                 if (this.seenChunksCache.getIfPresent(chunkLong) == null) {
                     ChunkPos chunkDelta = new ChunkPos(
                         chunkPos.x() - this.mc.player.chunkPosition().x(), chunkPos.z() - this.mc.player.chunkPosition().z()
@@ -754,7 +754,7 @@ public class TrailFollower extends Module {
 
                     if (this.isValidChunk(chunkPos, currentDimension)) {
                         this.seenChunksCache.put(chunkLong, (byte)127);
-                        Vec3 pos = chunk.getPos().getMiddleBlockPosition(0).getCenter();
+                        Vec3 pos = Vec3.atCenterOf(chunk.getPos().getMiddleBlockPosition(0));
                         this.posDebug = pos;
                         if (!this.followingTrail) {
                             if (System.currentTimeMillis() - this.lastFoundPossibleTrailTime > this.chunkConsiderationWindow.get() * 1000) {

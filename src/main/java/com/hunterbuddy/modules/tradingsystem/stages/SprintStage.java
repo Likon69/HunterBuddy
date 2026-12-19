@@ -65,7 +65,7 @@ public class SprintStage extends Stage {
 
                 getPlayer().lookAt(
                     EntityAnchorArgument.Anchor.EYES,
-                    super.mainModule.getTarget().blockPosition().getCenter().add(new Vec3(lookAtOffset.getX(), lookAtOffset.getY(), lookAtOffset.getZ()))
+                    Vec3.atCenterOf(super.mainModule.getTarget().blockPosition()).add(new Vec3(lookAtOffset.getX(), lookAtOffset.getY(), lookAtOffset.getZ()))
                 );
 
                 reset();

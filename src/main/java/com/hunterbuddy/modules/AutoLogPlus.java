@@ -32,6 +32,7 @@ import net.minecraft.world.entity.vehicle.minecart.MinecartTNT;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 public class AutoLogPlus extends Module
 {
@@ -386,7 +387,7 @@ public class AutoLogPlus extends Module
         }
         if (logPosition.get())
         {
-            double distanceToTarget = mc.player.position().multiply(1,0,1).distanceTo(position.get().getCenter().multiply(1,0,1));
+            double distanceToTarget = mc.player.position().multiply(1,0,1).distanceTo(Vec3.atCenterOf(position.get()).multiply(1,0,1));
             if (distanceToTarget < distance.get())
             {
                 logOut("Player was within " + distanceToTarget + " blocks of the target position.", stopAutoReconnect.get());
@@ -497,7 +498,7 @@ public class AutoLogPlus extends Module
         double rangeSquared = proxRange.get() * proxRange.get();
         for (int scanned = 0; scanned < 2048 && portalPositions.hasNext(); scanned++) {
             BlockPos pos = portalPositions.next();
-            if (mc.player.distanceToSqr(pos.getCenter()) > rangeSquared) {
+            if (mc.player.distanceToSqr(Vec3.atCenterOf(pos)) > rangeSquared) {
                 continue;
             }
             var block = mc.level.getBlockState(pos);

@@ -41,7 +41,7 @@ public final class McpInteractions {
             Direction face;
             try { face = Direction.valueOf(McpInputs.text(args, "face", "up").toUpperCase(java.util.Locale.ROOT)); }
             catch (IllegalArgumentException error) { throw new IllegalArgumentException("invalid face"); }
-            Vec3 point = pos.getCenter().add(Vec3.atLowerCornerOf(face.getUnitVec3i()).scale(0.5));
+            Vec3 point = Vec3.atCenterOf(pos).add(Vec3.atLowerCornerOf(face.getUnitVec3i()).scale(0.5));
             if (mc.player.getEyePosition().distanceTo(point) > mc.player.blockInteractionRange()) throw new IllegalArgumentException("not aimed at target block");
             var player = mc.player; var world = mc.level; var stack = held.copy(); int selected = player.getInventory().getSelectedSlot();
             if (mc.getCameraEntity() != player) throw new IllegalArgumentException("not aimed at target block");

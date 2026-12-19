@@ -39,7 +39,7 @@ final class VaultRegistry {
             }
         }
         if (!found.isEmpty()) {
-            byChunk.put(chunk.getPos().toLong(), found);
+            byChunk.put(chunk.getPos().pack(), found);
         }
     }
 

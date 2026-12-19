@@ -13,6 +13,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.inventory.ContainerInput;
+import net.minecraft.world.phys.Vec3;
 import com.hunterbuddy.mcp.game.McpCoords;
 import com.hunterbuddy.mcp.server.McpInputs;
 import com.hunterbuddy.mcp.server.McpPermissions;
@@ -75,7 +76,7 @@ public final class McpInventory {
         if (!positions.loaded(pos)) throw new IllegalArgumentException("not loaded");
         lease();
         var mc = Minecraft.getInstance();
-        var delta = pos.getCenter().subtract(mc.player.getEyePosition());
+        var delta = Vec3.atCenterOf(pos).subtract(mc.player.getEyePosition());
         mc.player.setYRot((float) Math.toDegrees(Math.atan2(-delta.x, delta.z)));
         mc.player.setXRot((float) -Math.toDegrees(Math.atan2(delta.y, Math.hypot(delta.x, delta.z))));
         mc.hitResult = mc.player.pick(mc.player.blockInteractionRange(), 1, false);
