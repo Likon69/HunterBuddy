@@ -17,7 +17,7 @@ import meteordevelopment.orbit.EventHandler;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ArrowItem;
 import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.BlockItem;
@@ -366,7 +366,7 @@ public class HotbarRefill extends Module {
     }
 
     private void quickMove(int source) {
-        mc.gameMode.handleInventoryMouseClick(mc.player.inventoryMenu.containerId, source, 0, ClickType.QUICK_MOVE, mc.player);
+        mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, source, 0, ContainerInput.QUICK_MOVE, mc.player);
     }
 
     private boolean inPlayerMenu() {

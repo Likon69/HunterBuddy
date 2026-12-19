@@ -51,7 +51,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
@@ -2740,8 +2740,8 @@ public class AutoFlyingRegear extends Module {
          this.info("Parking " + inTheWay.getHoverName().getString() + " x" + inTheWay.getCount() + " from shulker slot " + hotbarIndex + " into inventory slot " + emptyMain + " before taking the shulker", new Object[0]);
       }
 
-      this.mc.gameMode.handleInventoryMouseClick(syncId, hotbarId, 0, ClickType.PICKUP, this.mc.player);
-      this.mc.gameMode.handleInventoryMouseClick(syncId, mainId, 0, ClickType.PICKUP, this.mc.player);
+      this.mc.gameMode.handleContainerInput(syncId, hotbarId, 0, ContainerInput.PICKUP, this.mc.player);
+      this.mc.gameMode.handleContainerInput(syncId, mainId, 0, ContainerInput.PICKUP, this.mc.player);
       return true;
    }
 
@@ -2828,7 +2828,7 @@ public class AutoFlyingRegear extends Module {
                return;
             }
 
-            this.mc.gameMode.handleInventoryMouseClick(syncId, this.shulkerEnderSlot, (Integer)this.shulkerHotbarSlot.get(), ClickType.SWAP, this.mc.player);
+            this.mc.gameMode.handleContainerInput(syncId, this.shulkerEnderSlot, (Integer)this.shulkerHotbarSlot.get(), ContainerInput.SWAP, this.mc.player);
             this.timer = (Integer)this.clickDelay.get() * 2;
             this.transferStep = 1;
          } else if (this.transferStep == 1) {
@@ -3187,7 +3187,7 @@ public class AutoFlyingRegear extends Module {
          this.info("Consolidating: smallest stack of " + smallestCount + " " + this.restockLabel() + "s back into the shulker (kept " + (total - smallestCount) + ")", new Object[0]);
       }
 
-      this.mc.gameMode.handleInventoryMouseClick(syncId, containerId, 0, ClickType.QUICK_MOVE, this.mc.player);
+      this.mc.gameMode.handleContainerInput(syncId, containerId, 0, ContainerInput.QUICK_MOVE, this.mc.player);
       return true;
    }
 
@@ -3336,7 +3336,7 @@ public class AutoFlyingRegear extends Module {
                            return;
                         }
 
-                        this.mc.gameMode.handleInventoryMouseClick(var13, this.transferSlotIndex, 0, ClickType.QUICK_MOVE, this.mc.player);
+                        this.mc.gameMode.handleContainerInput(var13, this.transferSlotIndex, 0, ContainerInput.QUICK_MOVE, this.mc.player);
                         if ((Boolean)this.debugMessages.get()) {
                            this.info(
                               "Transferred good elytra from shulker slot "
@@ -3361,7 +3361,7 @@ public class AutoFlyingRegear extends Module {
                      // on the shulker slot — which is empty from the moment the pick-up lands, so
                      // the loop saw an empty slot, moved on and reset the step with the elytra
                      // still on the cursor.
-                     this.mc.gameMode.handleInventoryMouseClick(var13, this.transferSlotIndex, 0, ClickType.PICKUP, this.mc.player);
+                     this.mc.gameMode.handleContainerInput(var13, this.transferSlotIndex, 0, ContainerInput.PICKUP, this.mc.player);
                      if ((Boolean)this.debugMessages.get()) {
                         this.info("Picking up good elytra from shulker slot " + this.transferSlotIndex, new Object[0]);
                      }
@@ -3371,7 +3371,7 @@ public class AutoFlyingRegear extends Module {
                      return;
                   }
                } else if (!this.processingElytras && item == this.restockItem()) {
-                  this.mc.gameMode.handleInventoryMouseClick(var13, this.transferSlotIndex, 0, ClickType.QUICK_MOVE, this.mc.player);
+                  this.mc.gameMode.handleContainerInput(var13, this.transferSlotIndex, 0, ContainerInput.QUICK_MOVE, this.mc.player);
                   if ((Boolean)this.debugMessages.get()) {
                      this.info("Transferred " + itemType + " from shulker slot " + this.transferSlotIndex, new Object[0]);
                   }
@@ -3424,7 +3424,7 @@ public class AutoFlyingRegear extends Module {
       if (this.transferStep == 1) {
          int brokenElytraSlot = this.findBrokenElytraInInventory();
          if (brokenElytraSlot == -1) {
-            this.mc.gameMode.handleInventoryMouseClick(syncId, this.transferSlotIndex, 0, ClickType.PICKUP, this.mc.player);
+            this.mc.gameMode.handleContainerInput(syncId, this.transferSlotIndex, 0, ContainerInput.PICKUP, this.mc.player);
             if ((Boolean)this.debugMessages.get()) {
                this.info("No worn elytra left to exchange, fresh one back into shulker slot " + this.transferSlotIndex, new Object[0]);
             }
@@ -3435,7 +3435,7 @@ public class AutoFlyingRegear extends Module {
             return;
          }
 
-         this.mc.gameMode.handleInventoryMouseClick(syncId, brokenElytraSlot, 0, ClickType.PICKUP, this.mc.player);
+         this.mc.gameMode.handleContainerInput(syncId, brokenElytraSlot, 0, ContainerInput.PICKUP, this.mc.player);
          if ((Boolean)this.debugMessages.get()) {
             this.info("Swapping with broken elytra in slot " + brokenElytraSlot, new Object[0]);
          }
@@ -3445,7 +3445,7 @@ public class AutoFlyingRegear extends Module {
          return;
       }
 
-      this.mc.gameMode.handleInventoryMouseClick(syncId, this.transferSlotIndex, 0, ClickType.PICKUP, this.mc.player);
+      this.mc.gameMode.handleContainerInput(syncId, this.transferSlotIndex, 0, ContainerInput.PICKUP, this.mc.player);
       if ((Boolean)this.debugMessages.get()) {
          this.info("Placed broken elytra back into shulker slot " + this.transferSlotIndex + ", gained 1 valid elytra", new Object[0]);
       }
@@ -3776,7 +3776,7 @@ public class AutoFlyingRegear extends Module {
 
             int playerInvStartSlot = handler.getRowCount() * 9;
             int shulkerSlotInScreen = playerInvStartSlot + (Integer)this.shulkerHotbarSlot.get() + 27;
-            this.mc.gameMode.handleInventoryMouseClick(syncId, shulkerSlotInScreen, 0, ClickType.QUICK_MOVE, this.mc.player);
+            this.mc.gameMode.handleContainerInput(syncId, shulkerSlotInScreen, 0, ContainerInput.QUICK_MOVE, this.mc.player);
             if ((Boolean)this.debugMessages.get()) {
                this.info("Returning shulker to ender chest via shift-click", new Object[0]);
             }
@@ -3912,7 +3912,7 @@ public class AutoFlyingRegear extends Module {
       while (this.transferSlotIndex < 27) {
          ItemStack stack = this.mc.player.containerMenu.getSlot(this.transferSlotIndex).getItem();
          if (!stack.isEmpty() && stack.getItem() == Items.EXPERIENCE_BOTTLE) {
-            this.mc.gameMode.handleInventoryMouseClick(syncId, this.transferSlotIndex, 0, ClickType.QUICK_MOVE, this.mc.player);
+            this.mc.gameMode.handleContainerInput(syncId, this.transferSlotIndex, 0, ContainerInput.QUICK_MOVE, this.mc.player);
             if ((Boolean)this.debugMessages.get()) {
                this.info("Took experience bottles from shulker slot " + this.transferSlotIndex, new Object[0]);
             }

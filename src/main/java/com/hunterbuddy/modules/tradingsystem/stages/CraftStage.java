@@ -4,7 +4,7 @@ import com.hunterbuddy.util.QuietClicks;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import com.hunterbuddy.modules.tradingsystem.ExperienceTraderModule;
@@ -80,18 +80,18 @@ public class CraftStage extends Stage {
         int slot = result.isHotbar() ? result.slot() + 36 : result.slot();
         ItemStack copied = screen.getMenu().getSlot(slot).getItem().copy();
 
-        requireNonNull(client.gameMode).handleInventoryMouseClick(
+        requireNonNull(client.gameMode).handleContainerInput(
             screen.getMenu().containerId,
             slot,
             GLFW.GLFW_MOUSE_BUTTON_LEFT,
-            ClickType.PICKUP,
+            ContainerInput.PICKUP,
             getPlayer()
         );
-        requireNonNull(client.gameMode).handleInventoryMouseClick(
+        requireNonNull(client.gameMode).handleContainerInput(
             screen.getMenu().containerId,
             1,
             GLFW.GLFW_MOUSE_BUTTON_LEFT,
-            ClickType.PICKUP,
+            ContainerInput.PICKUP,
             getPlayer()
         );
 
@@ -102,11 +102,11 @@ public class CraftStage extends Stage {
     }
 
     private void processGettingResult(InventoryScreen screen) {
-        requireNonNull(client.gameMode).handleInventoryMouseClick(
+        requireNonNull(client.gameMode).handleContainerInput(
             screen.getMenu().containerId,
             0,
             GLFW.GLFW_MOUSE_BUTTON_LEFT,
-            ClickType.QUICK_MOVE,
+            ContainerInput.QUICK_MOVE,
             getPlayer()
         );
 

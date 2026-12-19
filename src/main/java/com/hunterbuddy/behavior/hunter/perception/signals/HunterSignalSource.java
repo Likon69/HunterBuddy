@@ -57,7 +57,7 @@ import net.minecraft.world.entity.projectile.arrow.SpectralArrow;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
 import net.minecraft.world.entity.vehicle.minecart.AbstractMinecart;
 import net.minecraft.world.entity.vehicle.minecart.MinecartChest;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.ChestBlock;
@@ -154,7 +154,7 @@ public final class HunterSignalSource {
         } else if (event.packet instanceof ServerboundUseItemPacket) action(current, HunterOwnActions.Action.USE, null);
         else if (event.packet instanceof ServerboundInteractPacket) action(current, HunterOwnActions.Action.ATTACK, null);
         else if (event.packet instanceof ServerboundContainerClosePacket) action(current, HunterOwnActions.Action.CLOSE, null);
-        else if (event.packet instanceof ServerboundContainerClickPacket packet && (packet.clickType() == ClickType.THROW || packet.slotNum() == -999)) {
+        else if (event.packet instanceof ServerboundContainerClickPacket packet && (packet.containerInput() == ContainerInput.THROW || packet.slotNum() == -999)) {
             action(current, HunterOwnActions.Action.DROP, null);
         }
     }

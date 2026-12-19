@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
@@ -118,7 +118,7 @@ final class SorterWithdrawal {
             pendingSource = source;
             pendingHandler = handler;
             inventory.cursorSourceSlot = source;
-            mc.gameMode.handleInventoryMouseClick(handler.containerId, source, 0, ClickType.PICKUP, mc.player);
+            mc.gameMode.handleContainerInput(handler.containerId, source, 0, ContainerInput.PICKUP, mc.player);
             inventory.openingClicks++;
             return true;
         }

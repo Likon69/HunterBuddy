@@ -2,7 +2,7 @@ package com.hunterbuddy.behavior.mc.inventory;
 
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.resource.Lease;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 
 final class InventoryLifecycle {
     private final WorldReader world;
@@ -35,7 +35,7 @@ final class InventoryLifecycle {
 
     void suspend() {
         suspension.mark();
-        boolean pickupInterrupted = tickets.current() != null && !tickets.current().finished() && tickets.current().transaction().action() == ClickType.PICKUP;
+        boolean pickupInterrupted = tickets.current() != null && !tickets.current().finished() && tickets.current().transaction().action() == ContainerInput.PICKUP;
         if (pickupInterrupted) cursor.release(tickets.current().lease());
     }
 

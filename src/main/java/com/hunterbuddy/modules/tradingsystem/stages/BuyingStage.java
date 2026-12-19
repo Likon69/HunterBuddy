@@ -7,7 +7,7 @@ import com.hunterbuddy.modules.tradingsystem.utilites.Stage;
 import java.util.ArrayList;
 import java.util.Optional;
 import net.minecraft.client.gui.screens.inventory.MerchantScreen;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -135,7 +135,7 @@ public class BuyingStage extends Stage {
                 slot,
                 -1,
                 0,
-                ClickType.QUICK_MOVE
+                ContainerInput.QUICK_MOVE
             );
             System.out.println("Successfully executed the purchase.");
         } catch (Exception e) {

@@ -9,7 +9,7 @@ import com.hunterbuddy.behavior.mc.world.WorldReader;
 import java.util.Comparator;
 import java.util.List;
 import java.util.function.Predicate;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -30,7 +30,7 @@ final class InventoryPlanner {
             if (from.container == world.client().player.getInventory() || from.getItem().isEmpty() || !from.mayPickup(world.client().player)) continue;
             for (Slot to : session.handler().slots) {
                 if (to.container != world.client().player.getInventory() || to.getContainerSlot() < 0 || to.getContainerSlot() > 8 || !to.getItem().isEmpty()) continue;
-                return new InventoryTransaction(session.handler().containerId, from.index, to.index, item(from.getItem()), from.getItem().getCount(), ClickType.SWAP);
+                return new InventoryTransaction(session.handler().containerId, from.index, to.index, item(from.getItem()), from.getItem().getCount(), ContainerInput.SWAP);
             }
         }
         throw new IllegalStateException("chest needs an item and an empty player hotbar slot");
@@ -58,7 +58,7 @@ final class InventoryPlanner {
             if (!depositAllowed(from)) throw new IllegalStateException("deposit would enter the reserve of 25 obsidian");
             for (Slot to : session.handler().slots) {
                 if (to.container == world.client().player.getInventory() || !to.mayPlace(from.getItem()) || capacity(to, from.getItem()) == 0) continue;
-                return new InventoryTransaction(session.handler().containerId, from.index, to.index, item(from.getItem()), from.getItem().getCount(), ClickType.QUICK_MOVE);
+                return new InventoryTransaction(session.handler().containerId, from.index, to.index, item(from.getItem()), from.getItem().getCount(), ContainerInput.QUICK_MOVE);
             }
         }
         throw new OperationFailure(fullCode, "chest has no free space for a deposit");
@@ -80,7 +80,7 @@ final class InventoryPlanner {
         if (!session.ready() || session.handler() != world.client().player.inventoryMenu) throw new IllegalStateException("owned player inventory required");
         Slot from = session.playerSlot(fromIndex);
         Slot to = session.playerSlot(hotbar);
-        return new InventoryTransaction(0, from.index, to.index, item(from.getItem()), from.getItem().getCount(), ClickType.SWAP);
+        return new InventoryTransaction(0, from.index, to.index, item(from.getItem()), from.getItem().getCount(), ContainerInput.SWAP);
     }
 
     InventoryTransaction takeStack(int containerSlot, ItemStack expected) {
@@ -89,7 +89,7 @@ final class InventoryPlanner {
         if (!ItemStack.matches(from.getItem(), expected)) throw new IllegalStateException("precise stack changed");
         Slot free = session.handler().slots.stream().filter(slot -> slot.container == world.client().player.getInventory()
             && slot.getContainerSlot() < 36 && slot.getItem().isEmpty()).findFirst().orElseThrow(() -> new IllegalStateException("free player slot required"));
-        return new InventoryTransaction(session.handler().containerId, from.index, free.index, item(expected), expected.getCount(), ClickType.QUICK_MOVE);
+        return new InventoryTransaction(session.handler().containerId, from.index, free.index, item(expected), expected.getCount(), ContainerInput.QUICK_MOVE);
     }
 
     boolean mergesWithoutNewSlot(ItemStack expected, int maximum) {
@@ -120,7 +120,7 @@ final class InventoryPlanner {
             .min(Comparator.comparingInt(slot -> slot.getItem().isEmpty() ? 1 : 0))
             .orElseThrow(() -> new OperationFailure(FailureCode.NO_OPTION, "player has no space for shelter stock"));
         return new InventoryTransaction(session.handler().containerId, from.index, destination.index, item(expected), expected.getCount(),
-            ClickType.PICKUP, maximum);
+            ContainerInput.PICKUP, maximum);
     }
 
     InventoryTransaction takeStackToHotbar(int containerSlot, ItemStack expected, int hotbar) {
@@ -131,7 +131,7 @@ final class InventoryPlanner {
         if (!ItemStack.matches(from.getItem(), expected) || !destination.getItem().isEmpty()) {
             throw new IllegalStateException("precise source changed or destination occupied");
         }
-        return new InventoryTransaction(session.handler().containerId, from.index, destination.index, item(expected), expected.getCount(), ClickType.SWAP);
+        return new InventoryTransaction(session.handler().containerId, from.index, destination.index, item(expected), expected.getCount(), ContainerInput.SWAP);
     }
 
     InventoryTransaction takeShulker(ShulkerSignature signature) {

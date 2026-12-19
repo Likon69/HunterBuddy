@@ -12,7 +12,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import com.hunterbuddy.mcp.game.McpCoords;
 import com.hunterbuddy.mcp.server.McpInputs;
 import com.hunterbuddy.mcp.server.McpPermissions;
@@ -91,13 +91,13 @@ public final class McpInventory {
             : bridge.claimManualScreen(lease))) throw new IllegalArgumentException("inventory authority unavailable");
         int slot = (int) McpInputs.integer(args, "slot", -1, 0, mc.player.containerMenu.slots.size() - 1);
         String mode = McpInputs.text(args, "mode", "pickup");
-        ClickType action = switch (mode) { case "pickup" -> ClickType.PICKUP; case "quick_move" -> ClickType.QUICK_MOVE;
-            case "swap" -> ClickType.SWAP; default -> throw new IllegalArgumentException("slot mode not allowed"); };
-        if (action == ClickType.SWAP && !args.has("hotbar")) throw new IllegalArgumentException("missing hotbar");
-        int button = action == ClickType.SWAP ? (int) McpInputs.integer(args, "hotbar", -1, 0, 8) : (int) McpInputs.integer(args, "button", 0, 0, 1);
+        ContainerInput action = switch (mode) { case "pickup" -> ContainerInput.PICKUP; case "quick_move" -> ContainerInput.QUICK_MOVE;
+            case "swap" -> ContainerInput.SWAP; default -> throw new IllegalArgumentException("slot mode not allowed"); };
+        if (action == ContainerInput.SWAP && !args.has("hotbar")) throw new IllegalArgumentException("missing hotbar");
+        int button = action == ContainerInput.SWAP ? (int) McpInputs.integer(args, "hotbar", -1, 0, 8) : (int) McpInputs.integer(args, "button", 0, 0, 1);
         boolean protectedItem = McpItems.protectedItem(mc.player.containerMenu.slots.get(slot).getItem())
             || McpItems.protectedItem(mc.player.containerMenu.getCarried())
-            || action == ClickType.SWAP && McpItems.protectedItem(mc.player.getInventory().getItem(button));
+            || action == ContainerInput.SWAP && McpItems.protectedItem(mc.player.getInventory().getItem(button));
         McpPermissions.confirm(protectedItem, McpInputs.flag(args, "confirm"));
         ticket = bridge.manualClick(slot, button, action, lease, System.currentTimeMillis());
         deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(3); pending = new CompletableFuture<>(); return pending;

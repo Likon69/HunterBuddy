@@ -41,7 +41,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket.Rot;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.inventory.ChestMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.ShulkerBoxMenu;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -887,7 +887,7 @@ public class ShulkerSorter extends Module {
                 if (candidate != null) {
                     int slot = SorterInventory.handlerSlotOf(containerSlots, inventory.reservedSlot);
                     if (!handler.getCarried().isEmpty() && handler.getSlot(slot).getItem().isEmpty()) {
-                        mc.gameMode.handleInventoryMouseClick(handler.containerId, slot, 0, ClickType.PICKUP, mc.player);
+                        mc.gameMode.handleContainerInput(handler.containerId, slot, 0, ContainerInput.PICKUP, mc.player);
                         inventory.openingClicks++;
                     } else if (handler.getCarried().isEmpty()) {
                         if (!isShulker(handler.getSlot(slot).getItem())) {
@@ -951,7 +951,7 @@ public class ShulkerSorter extends Module {
                     return;
                 }
                 inventory.cursorSourceSlot = source;
-                mc.gameMode.handleInventoryMouseClick(handler.containerId, source, 0, ClickType.PICKUP, mc.player);
+                mc.gameMode.handleContainerInput(handler.containerId, source, 0, ContainerInput.PICKUP, mc.player);
                 inventory.openingClicks++;
             }
         } finally {
@@ -1042,7 +1042,7 @@ public class ShulkerSorter extends Module {
                 if (!hasRoomFor(handler, containerSlots, stack)) {
                     break;
                 }
-                mc.gameMode.handleInventoryMouseClick(handler.containerId, SorterInventory.handlerSlotOf(containerSlots, inv), 0, ClickType.QUICK_MOVE, mc.player);
+                mc.gameMode.handleContainerInput(handler.containerId, SorterInventory.handlerSlotOf(containerSlots, inv), 0, ContainerInput.QUICK_MOVE, mc.player);
                 if (isWithdrawing()) {
                     withdrawal.depositClicked(inv);
                 }

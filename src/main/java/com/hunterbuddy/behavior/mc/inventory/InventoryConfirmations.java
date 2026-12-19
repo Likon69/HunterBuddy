@@ -6,7 +6,7 @@ import com.hunterbuddy.behavior.mc.inventory.InventoryBridge.Stage;
 import com.hunterbuddy.behavior.mc.inventory.InventoryCursor.StackValue;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.util.QuietClicks;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -48,11 +48,11 @@ final class InventoryConfirmations {
         if (source == null) return;
         ItemStack before = tickets.current().beforeAt(tx.fromSlot());
         boolean received = false;
-        if (tx.action() == ClickType.SWAP) {
+        if (tx.action() == ContainerInput.SWAP) {
             ItemStack destination = tickets.current().receivedAt(tx.toSlot());
             received = destination != null && ItemStack.matches(destination, before)
                 && ItemStack.matches(source, tickets.current().beforeAt(tx.toSlot()));
-        } else if (tx.action() == ClickType.QUICK_MOVE) {
+        } else if (tx.action() == ContainerInput.QUICK_MOVE) {
             int remaining = source.isEmpty() ? 0 : ItemStack.isSameItemSameComponents(source, before) ? source.getCount() : before.getCount();
             int moved = before.getCount() - remaining;
             int gained = 0;
@@ -112,6 +112,6 @@ final class InventoryConfirmations {
         tickets.current().clearReceived();
         if (returning) tickets.current().receive(tx.toSlot(), destination == null ? tickets.current().beforeAt(tx.toSlot()) : destination);
         tickets.current().cursor(null);
-        emitter.emit(returning ? tx.fromSlot() : tx.toSlot(), returning ? 0 : 1, ClickType.PICKUP);
+        emitter.emit(returning ? tx.fromSlot() : tx.toSlot(), returning ? 0 : 1, ContainerInput.PICKUP);
     }
 }

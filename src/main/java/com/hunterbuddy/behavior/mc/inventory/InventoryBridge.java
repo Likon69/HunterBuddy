@@ -17,7 +17,7 @@ import meteordevelopment.orbit.EventHandler;
 import meteordevelopment.orbit.EventPriority;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
@@ -84,7 +84,7 @@ public final class InventoryBridge {
         return clicks.click(transaction, lease, nowMs, confirmed);
     }
 
-    public ManualTicket manualClick(int slot, int button, ClickType action, Lease lease, long nowMs) {
+    public ManualTicket manualClick(int slot, int button, ContainerInput action, Lease lease, long nowMs) {
         return manual.click(slot, button, action, lease, nowMs);
     }
 
@@ -293,7 +293,7 @@ public final class InventoryBridge {
         private final int revision;
         private final int slot;
         private final int button;
-        private final ClickType action;
+        private final ContainerInput action;
         private final long started;
         private final List<ItemStack> before;
         private final ItemStack beforeCursor;
@@ -301,7 +301,7 @@ public final class InventoryBridge {
         private ItemStack cursor;
         private boolean confirmed;
         private boolean failed;
-        ManualTicket(AbstractContainerMenu handler, int slot, int button, ClickType action, long now) {
+        ManualTicket(AbstractContainerMenu handler, int slot, int button, ContainerInput action, long now) {
             syncId = handler.containerId; revision = handler.getStateId(); this.slot = slot; this.button = button; this.action = action; started = now;
             before = handler.slots.stream().map(value -> value.getItem().copy()).toList(); beforeCursor = handler.getCarried().copy();
         }
@@ -318,12 +318,12 @@ public final class InventoryBridge {
             ItemStack source = received.get(slot);
             if (source == null) return;
             ItemStack original = before.get(slot);
-            if (action == ClickType.SWAP) {
+            if (action == ContainerInput.SWAP) {
                 var mc = net.minecraft.client.Minecraft.getInstance();
                 Slot destination = handler.slots.stream().filter(value -> value.container == mc.player.getInventory() && value.getContainerSlot() == button).findFirst().orElse(null);
                 confirmed = destination != null && received.containsKey(destination.index) && ItemStack.matches(source,
                     before.get(destination.index)) && ItemStack.matches(received.get(destination.index), original);
-            } else if (action == ClickType.QUICK_MOVE) {
+            } else if (action == ContainerInput.QUICK_MOVE) {
                 int moved = original.getCount() - matchingCount(source, original);
                 int gained = 0;
                 for (Slot target : handler.slots) if (target.index != slot && received.containsKey(target.index)) gained += matchingCount(received.get(target.index),

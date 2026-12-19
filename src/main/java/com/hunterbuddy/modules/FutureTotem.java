@@ -11,7 +11,7 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -203,8 +203,8 @@ public class FutureTotem extends Module {
     }
 
     private void click(int slot) {
-        mc.gameMode.handleInventoryMouseClick(mc.player.inventoryMenu.containerId, slot, 0,
-            ClickType.PICKUP, mc.player);
+        mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, slot, 0,
+            ContainerInput.PICKUP, mc.player);
     }
 
     private int findTotem() {

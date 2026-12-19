@@ -12,7 +12,7 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.function.LongSupplier;
 import net.minecraft.network.protocol.game.ClientboundSetCursorItemPacket;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -64,12 +64,12 @@ final class InventoryCursor {
             if (!session.isOurs()) { quarantine.quarantine("bounded pickup lost its inventory authority"); return true; }
             return false;
         }
-        if (tickets.current().transaction().action() != ClickType.PICKUP && tickets.current().confirmed()) { tickets.current().released(); return true; }
+        if (tickets.current().transaction().action() != ContainerInput.PICKUP && tickets.current().confirmed()) { tickets.current().released(); return true; }
         if (!session.isOurs()) {
             quarantine.quarantine("inventory handler or player authority changed");
             return true;
         }
-        if (tickets.current().transaction().action() != ClickType.PICKUP && session.handler().getCarried().isEmpty()) {
+        if (tickets.current().transaction().action() != ContainerInput.PICKUP && session.handler().getCarried().isEmpty()) {
             if (!tickets.current().confirmed()) return false;
             tickets.current().released();
             return true;
@@ -91,7 +91,7 @@ final class InventoryCursor {
             if (!com.hunterbuddy.util.QuietClicks.readyOrSettle()) return false;
             tickets.current().markReturnEmitted();
             tickets.current().cursor(null);
-            emitter.emit(from.index, 0, ClickType.PICKUP);
+            emitter.emit(from.index, 0, ContainerInput.PICKUP);
         }
         return false;
     }

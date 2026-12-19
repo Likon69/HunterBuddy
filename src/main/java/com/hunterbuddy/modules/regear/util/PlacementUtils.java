@@ -12,7 +12,7 @@ import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -223,9 +223,9 @@ public class PlacementUtils {
         return -1;
     }
 
-    public static void clickSlot(int slot, ClickType type) {
+    public static void clickSlot(int slot, ContainerInput type) {
         Minecraft mc = client();
         if (mc.gameMode == null || mc.player == null) return;
-        mc.gameMode.handleInventoryMouseClick(0, slot, 0, type, mc.player);
+        mc.gameMode.handleContainerInput(0, slot, 0, type, mc.player);
     }
 }

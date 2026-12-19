@@ -4,7 +4,7 @@ import com.hunterbuddy.behavior.mc.world.WorldReader;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.network.HashedStack;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 
 final class InventoryEmitter {
     private enum Emission { NONE, OWN }
@@ -30,7 +30,7 @@ final class InventoryEmitter {
         emission = Emission.NONE;
     }
 
-    void emit(int slot, int button, ClickType action) {
+    void emit(int slot, int button, ContainerInput action) {
         emission = Emission.OWN;
         try {
             world.client().getConnection().send(new ServerboundContainerClickPacket(session.handler().containerId, session.handler().getStateId(),

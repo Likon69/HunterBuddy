@@ -6,7 +6,7 @@ import com.hunterbuddy.behavior.resource.Lease;
 import com.hunterbuddy.behavior.resource.LeaseState;
 import com.hunterbuddy.behavior.resource.Resource;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -52,21 +52,21 @@ final class InventoryManual {
 
     boolean authority(int syncId, int revision) { return manual != null && !manual.failed() && session.isOurs() && manual.syncId() == syncId && revision > manual.revision(); }
 
-    ManualTicket click(int slot, int button, ClickType action, Lease lease, long nowMs) {
+    ManualTicket click(int slot, int button, ContainerInput action, Lease lease, long nowMs) {
         InventoryLeases.require(lease, Resource.INVENTORY); InventoryLeases.require(lease, Resource.SCREEN);
         lease(lease);
         if (!quiet.readyForClick(lease) || !session.ready() || quarantine.cause() != null) throw new IllegalArgumentException("inventory not ready");
         if (transactionPending()) throw new IllegalArgumentException("inventory transaction already pending");
-        boolean invalidSlotAction = (slot < 0 || slot >= session.handler().slots.size() || action != ClickType.PICKUP
-            && action != ClickType.QUICK_MOVE && action != ClickType.SWAP);
+        boolean invalidSlotAction = (slot < 0 || slot >= session.handler().slots.size() || action != ContainerInput.PICKUP
+            && action != ContainerInput.QUICK_MOVE && action != ContainerInput.SWAP);
         if (invalidSlotAction) throw new IllegalArgumentException("invalid slot action");
-        if (action == ClickType.SWAP ? button < 0 || button > 8 : button < 0 || button > 1) throw new IllegalArgumentException("invalid slot button");
+        if (action == ContainerInput.SWAP ? button < 0 || button > 8 : button < 0 || button > 1) throw new IllegalArgumentException("invalid slot button");
         Slot source = session.handler().slots.get(slot);
         ItemStack cursor = session.handler().getCarried();
-        if (action != ClickType.SWAP && source.getItem().isEmpty() && cursor.isEmpty()) throw new IllegalArgumentException("empty slot and cursor");
+        if (action != ContainerInput.SWAP && source.getItem().isEmpty() && cursor.isEmpty()) throw new IllegalArgumentException("empty slot and cursor");
         if (!source.getItem().isEmpty() && !source.mayPickup(world.client().player)) throw new IllegalArgumentException("slot cannot be taken");
-        if (action == ClickType.PICKUP && !cursor.isEmpty() && !source.mayPlace(cursor)) throw new IllegalArgumentException("slot cannot accept cursor");
-        if (action == ClickType.SWAP) {
+        if (action == ContainerInput.PICKUP && !cursor.isEmpty() && !source.mayPlace(cursor)) throw new IllegalArgumentException("slot cannot accept cursor");
+        if (action == ContainerInput.SWAP) {
             Slot destination = session.playerSlot(button);
             if (destination.index == source.index) throw new IllegalArgumentException("same swap slot");
             boolean swapRefused = !destination.mayPlace(source.getItem()) || !destination.getItem().isEmpty() && !source.mayPlace(destination.getItem());
@@ -75,7 +75,7 @@ final class InventoryManual {
                 && destination.getItem().getCount() > source.getMaxStackSize(destination.getItem()));
             if (swapExceedsCapacity) throw new IllegalArgumentException("swap exceeds slot capacity");
         }
-        if (action == ClickType.QUICK_MOVE && !planner.depositAllowed(source)) throw new IllegalArgumentException("deposit would enter the reserve of 25 obsidian");
+        if (action == ContainerInput.QUICK_MOVE && !planner.depositAllowed(source)) throw new IllegalArgumentException("deposit would enter the reserve of 25 obsidian");
         manual = new ManualTicket(session.handler(), slot, button, action, nowMs);
         epoch.advance();
         emitter.emit(slot, button, action);

@@ -22,7 +22,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Shulker;
 import net.minecraft.world.entity.player.Input;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.ShulkerBoxMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
@@ -499,7 +499,7 @@ public final class Purifier {
                     continue;
                 }
                 inventory.cursorSourceSlot = source;
-                mc.gameMode.handleInventoryMouseClick(handler.containerId, source, 0, ClickType.PICKUP, mc.player);
+                mc.gameMode.handleContainerInput(handler.containerId, source, 0, ContainerInput.PICKUP, mc.player);
                 inventory.openingClicks++;
             }
         }
@@ -549,7 +549,7 @@ public final class Purifier {
                 break;
             }
             ItemStack previous = handler.getSlot(source).getItem().copy();
-            mc.gameMode.handleInventoryMouseClick(handler.containerId, source, 0, ClickType.QUICK_MOVE, mc.player);
+            mc.gameMode.handleContainerInput(handler.containerId, source, 0, ContainerInput.QUICK_MOVE, mc.player);
             inventory.openingClicks++;
             ItemStack after = handler.getSlot(source).getItem();
             expectedFillContents = PackingPlan.contents(handler);

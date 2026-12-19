@@ -10,7 +10,7 @@ import net.minecraft.network.protocol.game.ClientboundSetCursorItemPacket;
 import net.minecraft.network.protocol.game.ClientboundSetPlayerInventoryPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
@@ -99,7 +99,7 @@ final class InventoryPackets {
         if (event.packet instanceof ServerboundContainerClickPacket click && emitter.foreign()) {
             manual.foreignClick(click.containerId());
             boolean unconfirmedForeignClick = (tickets.current() != null && click.containerId() == tickets.current().transaction().syncId() && !tickets.current().finished()
-                && (!tickets.current().confirmed() || tickets.current().transaction().action() == ClickType.PICKUP));
+                && (!tickets.current().confirmed() || tickets.current().transaction().action() == ContainerInput.PICKUP));
             if (unconfirmedForeignClick && !unrelatedThrow(click)) quarantine.quarantine("another actor clicked the inventory");
             if (session.handler() != null && click.containerId() == session.handler().containerId) {
                 if (world.available() && session.handler() != world.client().player.inventoryMenu) quarantine.disown(session.handler());
@@ -110,7 +110,7 @@ final class InventoryPackets {
 
     private boolean unrelatedThrow(ServerboundContainerClickPacket click) {
         InventoryTransaction transaction = tickets.current().transaction();
-        return click.clickType() == ClickType.THROW && transaction.action() != ClickType.PICKUP
+        return click.containerInput() == ContainerInput.THROW && transaction.action() != ContainerInput.PICKUP
             && click.slotNum() != transaction.fromSlot() && click.slotNum() != transaction.toSlot();
     }
 }

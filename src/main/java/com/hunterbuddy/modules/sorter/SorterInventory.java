@@ -4,7 +4,7 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
@@ -134,7 +134,7 @@ final class SorterInventory {
             owner.stopWithCursor();
             return false;
         }
-        mc.gameMode.handleInventoryMouseClick(handler.containerId, slot, 0, ClickType.PICKUP, mc.player);
+        mc.gameMode.handleContainerInput(handler.containerId, slot, 0, ContainerInput.PICKUP, mc.player);
         openingClicks++;
         if (closingRequested) {
             recoveryClicks++;

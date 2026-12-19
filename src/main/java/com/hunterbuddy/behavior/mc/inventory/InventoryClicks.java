@@ -9,7 +9,7 @@ import com.hunterbuddy.behavior.resource.Lease;
 import com.hunterbuddy.behavior.resource.Resource;
 import java.util.Objects;
 import java.util.function.Consumer;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.Slot;
 
 final class InventoryClicks {
@@ -51,7 +51,7 @@ final class InventoryClicks {
         if (!matches(from.getItem(), transaction.expectedItemId(), transaction.expectedCount()) || !from.mayPickup(world.client().player)) {
             throw new IllegalStateException("source item changed");
         }
-        if (transaction.action() == ClickType.SWAP && (to.container != world.client().player.getInventory()
+        if (transaction.action() == ContainerInput.SWAP && (to.container != world.client().player.getInventory()
             || to.getContainerSlot() < 0 || to.getContainerSlot() > 8 || !to.mayPlace(from.getItem()) || !from.mayPlace(to.getItem())
             || from.getItem().getCount() > to.getMaxStackSize(from.getItem()) || to.getItem().getCount() > from.getMaxStackSize(to.getItem()))) {
             throw new IllegalStateException("SWAP requires a hotbar destination");
@@ -61,14 +61,14 @@ final class InventoryClicks {
             || !to.mayPlace(from.getItem()) || capacity(to, from.getItem()) < transaction.transferCount())) {
             throw new IllegalStateException("bounded pickup requires a container source and enough player stack capacity");
         }
-        if (transaction.action() == ClickType.QUICK_MOVE && !session.container()) {
+        if (transaction.action() == ContainerInput.QUICK_MOVE && !session.container()) {
             throw new IllegalStateException("QUICK_MOVE requires a container");
         }
-        if (transaction.action() == ClickType.QUICK_MOVE && !planner.depositAllowed(from)) throw new IllegalStateException("deposit would enter the reserve of 25 obsidian");
+        if (transaction.action() == ContainerInput.QUICK_MOVE && !planner.depositAllowed(from)) throw new IllegalStateException("deposit would enter the reserve of 25 obsidian");
         epoch.advance();
         tickets.begin(new Ticket(transaction, lease, nowMs, session.handler().getStateId(), Objects.requireNonNull(confirmed)));
         tickets.current().snapshot(session.handler().slots.stream().map(slot -> slot.getItem().copy()).toList());
-        emitter.emit(transaction.fromSlot(), transaction.action() == ClickType.SWAP ? to.getContainerSlot() : 0, transaction.action());
+        emitter.emit(transaction.fromSlot(), transaction.action() == ContainerInput.SWAP ? to.getContainerSlot() : 0, transaction.action());
         return tickets.current();
     }
 }

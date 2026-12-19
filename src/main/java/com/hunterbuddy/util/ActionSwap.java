@@ -5,7 +5,7 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
 import meteordevelopment.meteorclient.mixininterface.IClientPlayerInteractionManager;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 
 public final class ActionSwap {
     private static boolean active;
@@ -35,7 +35,7 @@ public final class ActionSwap {
 
         if (inventorySwap && canSwapInventory()) {
             int syncId = player.inventoryMenu.containerId;
-            Runnable swap = () -> manager.handleInventoryMouseClick(syncId, 36 + slot, origin, ClickType.SWAP, player);
+            Runnable swap = () -> manager.handleContainerInput(syncId, 36 + slot, origin, ContainerInput.SWAP, player);
             perform(swap, action, swap);
         } else {
             perform(() -> select(player, manager, slot), action, () -> select(player, manager, origin));
