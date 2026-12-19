@@ -308,7 +308,7 @@ public final class HunterPilotOrders {
         noteOrder(id, HunterOrderState.ACCEPTED, "direct flight to the click");
     }
 
-    public void flyDirectToUserPoint() {
+    public void flyDirectToOrderedPoint() {
         String id = forced;
         long cell = exits.byId(id).orElseThrow().attach();
         forced = null;
