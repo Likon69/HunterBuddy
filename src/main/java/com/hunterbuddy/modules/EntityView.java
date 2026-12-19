@@ -726,7 +726,7 @@ public class EntityView extends Module {
         int chunkRadius = (int) Math.ceil(range / 16.0);
         ChunkPos centre = new ChunkPos(BlockPos.containing(camera));
 
-        PortalBlocks.forEach(centre.x, centre.z, chunkRadius, pos -> {
+        PortalBlocks.forEach(centre.x(), centre.z(), chunkRadius, pos -> {
             if (pos.distToCenterSqr(camera) <= maxDistSq) portalBlocks.add(pos);
         });
 

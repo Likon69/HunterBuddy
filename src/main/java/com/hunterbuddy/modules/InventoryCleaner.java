@@ -117,10 +117,10 @@ public class InventoryCleaner extends Module {
     }
 
     private boolean screenAllowed() {
-        if (mc.screen == null) return inventoryScreen.get();
-        if (mc.screen instanceof InventoryScreen) return inventoryScreen.get();
-        if (mc.screen instanceof CraftingScreen) return craftingTableScreen.get();
-        if (mc.screen instanceof AbstractContainerScreen) return containersScreen.get();
+        if (mc.gui.screen() == null) return inventoryScreen.get();
+        if (mc.gui.screen() instanceof InventoryScreen) return inventoryScreen.get();
+        if (mc.gui.screen() instanceof CraftingScreen) return craftingTableScreen.get();
+        if (mc.gui.screen() instanceof AbstractContainerScreen) return containersScreen.get();
         return false;
     }
 

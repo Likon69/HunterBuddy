@@ -96,7 +96,7 @@ public abstract class MixinGuiMapWaypointFollower implements IRightClickableElem
 
     @Unique
     private static boolean hunterBuddy$typingInTextField() {
-        Screen screen = Minecraft.getInstance().screen;
+        Screen screen = Minecraft.getInstance().gui.screen();
         GuiEventListener focused = screen == null ? null : screen.getFocused();
         if (focused == null) return false;
         return focused instanceof EditBox || focused.getClass().getName().contains(TEXT_FIELD_MARKER);

@@ -42,7 +42,7 @@ public final class ChunkMaterialScan {
             patch = null;
             if (found != null) return true;
         }
-        if (world.client().level.getChunkSource().getChunk(chunk.getPos().x, chunk.getPos().z, ChunkStatus.FULL, false) != chunk) {
+        if (world.client().level.getChunkSource().getChunk(chunk.getPos().x(), chunk.getPos().z(), ChunkStatus.FULL, false) != chunk) {
             uncertain = true;
             return true;
         }

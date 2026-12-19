@@ -141,7 +141,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null) return;
         HunterDimension dimension = playersDimension();
-        if (dimension != null) client.setScreen(new HunterMapScreen(HunterWorldSession.serverOf(client), dimension));
+        if (dimension != null) client.gui.setScreen(new HunterMapScreen(HunterWorldSession.serverOf(client), dimension));
     }
 
     @Override
@@ -390,7 +390,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
 
     public static Set<String> selected(HunterDimension dimension) {
         Minecraft client = Minecraft.getInstance();
-        if (!(client.screen instanceof HunterMapScreen screen) || !screen.server.equals(HunterWorldSession.serverOf(client))) return Set.of();
+        if (!(client.gui.screen() instanceof HunterMapScreen screen) || !screen.server.equals(HunterWorldSession.serverOf(client))) return Set.of();
         return screen.selection.selected(screen.dimension, dimension, screen.server);
     }
 
@@ -462,7 +462,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
 
     public static void mcpSelection(String server, HunterDimension dimension, List<String> ids, Map<String, Double> lengths) {
         HunterMapSelection.set(server, dimension, ids, lengths);
-        if (Minecraft.getInstance().screen instanceof HunterMapScreen screen && screen.server.equals(server)) {
+        if (Minecraft.getInstance().gui.screen() instanceof HunterMapScreen screen && screen.server.equals(server)) {
             screen.selection.acceptSelection(screen.dimension, dimension, HunterMapSelection.get(server, dimension),
                 HunterMapSelection.lengths(server, dimension));
         }
@@ -598,7 +598,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
     }
 
     public static String openInXaeroFromMcp() {
-        if (!(Minecraft.getInstance().screen instanceof HunterMapScreen screen)) return HunterXaeroView.instance().active() ? "already-open" : "hunter-map-not-open";
+        if (!(Minecraft.getInstance().gui.screen() instanceof HunterMapScreen screen)) return HunterXaeroView.instance().active() ? "already-open" : "hunter-map-not-open";
         screen.openInXaero();
         return HunterXaeroView.instance().active() ? "open" : "refused";
     }

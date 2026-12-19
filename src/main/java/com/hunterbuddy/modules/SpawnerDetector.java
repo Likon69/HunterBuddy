@@ -1472,7 +1472,7 @@ public class SpawnerDetector extends Module {
             BlockPos pos = it.next();
             if (!mc.level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
                 logSkipOnce(pos, "spawnerless waiting chunk unloaded");
-                long key = net.minecraft.world.level.ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4);
+                long key = net.minecraft.world.level.ChunkPos.pack(pos.getX() >> 4, pos.getZ() >> 4);
                 mossyScanned.remove(key);
                 mossyByChunk.remove(key);
                 it.remove();
@@ -1489,8 +1489,8 @@ public class SpawnerDetector extends Module {
         int startX = chunk.getPos().getMinBlockX();
         int startZ = chunk.getPos().getMinBlockZ();
         long chunkKey = chunk.getPos().toLong();
-        int chunkX = chunk.getPos().x;
-        int chunkZ = chunk.getPos().z;
+        int chunkX = chunk.getPos().x();
+        int chunkZ = chunk.getPos().z();
 
         List<List<BlockPos>> sectionCandidates = new ArrayList<>();
         List<BlockPos> chunkCandidates = new ArrayList<>();
@@ -1543,7 +1543,7 @@ public class SpawnerDetector extends Module {
             for (int dcz = -1; dcz <= 1; dcz++) {
                 if (dcx == 0 && dcz == 0) continue;
 
-                List<BlockPos> neighbour = mossyByChunk.get(net.minecraft.world.level.ChunkPos.asLong(chunkX + dcx, chunkZ + dcz));
+                List<BlockPos> neighbour = mossyByChunk.get(net.minecraft.world.level.ChunkPos.pack(chunkX + dcx, chunkZ + dcz));
                 if (neighbour == null) continue;
 
                 for (BlockPos n : neighbour) {
@@ -2026,7 +2026,7 @@ public class SpawnerDetector extends Module {
             if (!mc.level.getChunkSource().hasChunk(center.getX() >> 4, center.getZ() >> 4)) {
                 for (int cx = room.minX() >> 4; cx <= (room.maxX() >> 4); cx++) {
                     for (int cz = room.minZ() >> 4; cz <= (room.maxZ() >> 4); cz++) {
-                        long key = net.minecraft.world.level.ChunkPos.asLong(cx, cz);
+                        long key = net.minecraft.world.level.ChunkPos.pack(cx, cz);
                         mossyScanned.remove(key);
                         mossyByChunk.remove(key);
                     }
@@ -4613,7 +4613,7 @@ public class SpawnerDetector extends Module {
     }
 
     private void stopShipwreckAction() {
-        if (mc.screen != null && mc.player.containerMenu != mc.player.inventoryMenu) mc.player.closeContainer();
+        if (mc.gui.screen() != null && mc.player.containerMenu != mc.player.inventoryMenu) mc.player.closeContainer();
         releaseAllAutoKeys();
         mc.gameMode.stopDestroyBlock();
         BaritoneHelper.stopAllPathing();
@@ -5921,7 +5921,7 @@ public class SpawnerDetector extends Module {
         BaritoneHelper.stopAllPathing();
         releaseAllAutoKeys();
         mc.gameMode.stopDestroyBlock();
-        if (mc.screen instanceof ContainerScreen || mc.screen instanceof ShulkerBoxScreen) {
+        if (mc.gui.screen() instanceof ContainerScreen || mc.gui.screen() instanceof ShulkerBoxScreen) {
             mc.player.closeContainer();
         }
         if (autoPaused) endAutoPause();
@@ -7993,11 +7993,11 @@ public class SpawnerDetector extends Module {
     }
 
     private boolean readContainer(BlockPos target) {
-        boolean isShulkerScreen = mc.screen instanceof ShulkerBoxScreen;
+        boolean isShulkerScreen = mc.gui.screen() instanceof ShulkerBoxScreen;
         int containerSlots;
         if (isShulkerScreen) {
             containerSlots = 27;
-        } else if (mc.screen instanceof ContainerScreen gcs) {
+        } else if (mc.gui.screen() instanceof ContainerScreen gcs) {
             containerSlots = ((ChestMenu) gcs.getMenu()).getRowCount() * 9;
         } else {
             mc.player.closeContainer();
@@ -8581,7 +8581,7 @@ public class SpawnerDetector extends Module {
                 }
             }
             case 3 -> {
-                if (mc.screen instanceof ContainerScreen || mc.screen instanceof ShulkerBoxScreen) {
+                if (mc.gui.screen() instanceof ContainerScreen || mc.gui.screen() instanceof ShulkerBoxScreen) {
                     autoRoomWaitTicks = 5;
                     autoRoomSubState = 4;
                 } else if (System.currentTimeMillis() - autoRoomSubStateStartMs > 1000L) {
@@ -9517,7 +9517,7 @@ public class SpawnerDetector extends Module {
         }
 
         if ((mc.player.onGround() || mc.player.isUnderWater()) && belowRoomFloor()) {
-            if (mc.screen instanceof ContainerScreen || mc.screen instanceof ShulkerBoxScreen) {
+            if (mc.gui.screen() instanceof ContainerScreen || mc.gui.screen() instanceof ShulkerBoxScreen) {
                 mc.player.closeContainer();
             }
             releaseAllAutoKeys();
@@ -9539,7 +9539,7 @@ public class SpawnerDetector extends Module {
             long now = System.currentTimeMillis();
             if (!autoRoomSpawnerHandled) autoRoomSpawnerStartMs = now;
             if (autoRoomSubState == 5) autoRoomBreakStartMs = now;
-            if (mc.screen instanceof ContainerScreen || mc.screen instanceof ShulkerBoxScreen) {
+            if (mc.gui.screen() instanceof ContainerScreen || mc.gui.screen() instanceof ShulkerBoxScreen) {
                 mc.player.closeContainer();
                 autoRoomSubState = 0;
             }

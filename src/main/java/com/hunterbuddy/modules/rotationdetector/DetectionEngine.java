@@ -33,14 +33,14 @@ public final class DetectionEngine {
         ChunkPos centre = mc.player.chunkPosition();
         for (int dx = -view; dx <= view; dx++) {
             for (int dz = -view; dz <= view; dz++) {
-                queueIfLoaded(centre.x + dx, centre.z + dz);
+                queueIfLoaded(centre.x() + dx, centre.z() + dz);
             }
         }
     }
 
     private void queueIfLoaded(int chunkX, int chunkZ) {
         if (fullChunk(chunkX, chunkZ) != null) {
-            queue.add(ChunkPos.asLong(chunkX, chunkZ));
+            queue.add(ChunkPos.pack(chunkX, chunkZ));
         }
     }
 

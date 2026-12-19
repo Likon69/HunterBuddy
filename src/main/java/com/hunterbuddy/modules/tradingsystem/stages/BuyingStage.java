@@ -25,7 +25,7 @@ public class BuyingStage extends Stage {
     private int ignoredTicks = 0;
     @Override
     public boolean work() {
-        if (!(client.screen instanceof MerchantScreen tradeScreen)) {
+        if (!(client.gui.screen() instanceof MerchantScreen tradeScreen)) {
             super.mainModule.nextRound("trade screen closed");
             return false;
         }

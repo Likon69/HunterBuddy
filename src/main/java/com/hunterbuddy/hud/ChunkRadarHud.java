@@ -545,7 +545,7 @@ public class ChunkRadarHud extends HudElement {
 
     private void plates(HudRenderer renderer, List<ChunkPos> chunks, SettingColor base) {
         for (ChunkPos pos : chunks) {
-            double[] p = project(pos.x + 0.5, pos.z + 0.5);
+            double[] p = project(pos.x() + 0.5, pos.z() + 0.5);
             if (outside(p)) continue;
             plate(renderer, p, faded(base, p));
         }

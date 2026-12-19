@@ -41,7 +41,7 @@ public final class OldChunkGate {
     public List<ChunkPos> drainAccepted() {
         List<ChunkPos> drained = new ArrayList<>(pending);
         pending.clear();
-        drained.removeIf(position -> !isOld(position.x, position.z));
+        drained.removeIf(position -> !isOld(position.x(), position.z()));
         return drained;
     }
 

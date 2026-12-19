@@ -39,6 +39,6 @@ final class ResultCache {
     }
 
     private static double chunkDistance(ChunkResult result, ChunkPos centre) {
-        return Math.hypot(result.chunkX() - centre.x, result.chunkZ() - centre.z);
+        return Math.hypot(result.chunkX() - centre.x(), result.chunkZ() - centre.z());
     }
 }

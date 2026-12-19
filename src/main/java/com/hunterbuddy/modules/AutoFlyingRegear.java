@@ -2746,7 +2746,7 @@ public class AutoFlyingRegear extends Module {
    }
 
    private void handleTakingShulker() {
-      if (this.mc.screen instanceof ContainerScreen screen) {
+      if (this.mc.gui.screen() instanceof ContainerScreen screen) {
          this.echestOpenFailures = 0;
          ChestMenu var16 = (ChestMenu)screen.getMenu();
          String targetType = this.restockLabel();
@@ -2881,7 +2881,7 @@ public class AutoFlyingRegear extends Module {
    }
 
    private void handleWaitShulkerTaken() {
-      if (this.mc.screen != null) {
+      if (this.mc.gui.screen() != null) {
          this.mc.player.closeContainer();
       }
 
@@ -3210,7 +3210,7 @@ public class AutoFlyingRegear extends Module {
    }
 
    private void handleTransferringItems() {
-      if (this.mc.screen instanceof AbstractContainerScreen<?> screen) {
+      if (this.mc.gui.screen() instanceof AbstractContainerScreen<?> screen) {
          int var13 = this.mc.player.containerMenu.containerId;
          String itemType = this.restockLabel() + "s";
 
@@ -3737,7 +3737,7 @@ public class AutoFlyingRegear extends Module {
    }
 
    private void handleReturningShulker() {
-      if (this.mc.screen instanceof ContainerScreen screen) {
+      if (this.mc.gui.screen() instanceof ContainerScreen screen) {
          ChestMenu handler = (ChestMenu)screen.getMenu();
          int syncId = handler.containerId;
          if (this.transferStep == 0) {

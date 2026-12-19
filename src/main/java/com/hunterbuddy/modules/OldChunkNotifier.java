@@ -281,7 +281,7 @@ public class OldChunkNotifier extends Module {
             (dimensionMode.get() == DimensionMode.Overworld && !dimension.equals(Level.OVERWORLD))) return;
 
         ChunkPos chunkPos = event.chunk().getPos();
-        ChunkKey key = new ChunkKey(dimension, chunkPos.x, chunkPos.z);
+        ChunkKey key = new ChunkKey(dimension, chunkPos.x(), chunkPos.z());
         if (!markProcessed(key)) return;
 
         boolean is119NewChunk = ModuleManager.getModule(PaletteNewChunks.class)
@@ -317,9 +317,9 @@ public class OldChunkNotifier extends Module {
             Vec3 direction = yawToDirection(directionOfTravel.get());
             ChunkPos playerChunkPos = mc.player.chunkPosition();
             double distance = distancePointToDirection(
-                new Vec3(chunkPos.x, 0, chunkPos.z),
+                new Vec3(chunkPos.x(), 0, chunkPos.z()),
                 direction,
-                new Vec3(playerChunkPos.x, 0, playerChunkPos.z)
+                new Vec3(playerChunkPos.x(), 0, playerChunkPos.z())
             );
             offHighway = distance > distanceOffAxis.get();
         }

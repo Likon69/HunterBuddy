@@ -16,7 +16,7 @@ public final class HudEditing {
 
     public static boolean active() {
         if (!Utils.canUpdate() || HudEditorScreen.isOpen()) return true;
-        Screen screen = Minecraft.getInstance().screen;
+        Screen screen = Minecraft.getInstance().gui.screen();
         for (int depth = 0; screen != null && depth < 16; depth++) {
             if (isHudEditorScreen(screen)) return true;
             screen = screen instanceof WidgetScreen widget ? widget.parent : null;

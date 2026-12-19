@@ -87,7 +87,7 @@ final class InventoryManual {
     boolean claimScreen(Lease lease) {
         InventoryLeases.require(lease, Resource.INVENTORY); InventoryLeases.require(lease, Resource.SCREEN);
         lease(lease);
-        if (!world.available() || quarantine.cause() != null || transactionPending() || !(world.client().screen instanceof AbstractContainerScreen<?>)) return false;
+        if (!world.available() || quarantine.cause() != null || transactionPending() || !(world.client().gui.screen() instanceof AbstractContainerScreen<?>)) return false;
         session.claimManualScreen();
         return true;
     }

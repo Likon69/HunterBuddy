@@ -64,7 +64,7 @@ final class InventoryScreenSession {
 
     boolean isOurs() {
         return world.available() && identity != null && identity.equals(world.identity()) && handler != null
-            && world.client().player.containerMenu == handler && world.client().screen == screen;
+            && world.client().player.containerMenu == handler && world.client().gui.screen() == screen;
     }
 
     boolean ready() {
@@ -94,10 +94,10 @@ final class InventoryScreenSession {
         AbstractContainerMenu candidate = world.client().player.containerMenu;
         if ((requestedBlock instanceof net.minecraft.world.level.block.ShulkerBoxBlock) != (candidate instanceof ShulkerBoxMenu)) return;
         boolean claimableContainer = ((candidate instanceof ChestMenu || candidate instanceof ShulkerBoxMenu)
-            && candidate.containerId > 0 && world.client().screen instanceof AbstractContainerScreen<?>);
+            && candidate.containerId > 0 && world.client().gui.screen() instanceof AbstractContainerScreen<?>);
         if (claimableContainer) {
             handler = candidate;
-            screen = world.client().screen;
+            screen = world.client().gui.screen();
             opened = requested;
             requested = null;
         }
@@ -112,7 +112,7 @@ final class InventoryScreenSession {
 
     void claimManualScreen() {
         handler = world.client().player.containerMenu;
-        screen = world.client().screen;
+        screen = world.client().gui.screen();
         identity = world.identity(); opened = null;
     }
 

@@ -41,33 +41,33 @@ public final class SurveyRoute {
 
     private void bands() {
         spacing = Math.max(1, LoadedChunks.measuredRadius(survey.world()) - 1);
-        int min = survey.coverage().chunks().stream().mapToInt(pos -> pos.x).min().orElse(0);
+        int min = survey.coverage().chunks().stream().mapToInt(pos -> pos.x()).min().orElse(0);
         Map<Integer, List<ChunkPos>> strips = new LinkedHashMap<>();
         for (ChunkPos chunk : survey.coverage().chunks()) {
-            if (survey.memory().state(ZoneCoverage.key(chunk.x, chunk.z)) == CoverageState.VERIFIED) continue;
-            strips.computeIfAbsent(Math.floorDiv(chunk.x - min, spacing), ignored -> new ArrayList<>()).add(chunk);
+            if (survey.memory().state(ZoneCoverage.key(chunk.x(), chunk.z())) == CoverageState.VERIFIED) continue;
+            strips.computeIfAbsent(Math.floorDiv(chunk.x() - min, spacing), ignored -> new ArrayList<>()).add(chunk);
         }
         BlockPos hint = unverifiedHint();
         BlockPos anchor = hint != null ? hint : survey.knowledge().biomeHints(survey.profile(), survey.world().feet(), 8).stream()
-            .filter(pos -> survey.coverage().intersects(pos.x, pos.z)).findFirst()
-            .map(pos -> point(pos.x, pos.z)).orElse(survey.world().feet());
+            .filter(pos -> survey.coverage().intersects(pos.x(), pos.z())).findFirst()
+            .map(pos -> point(pos.x(), pos.z())).orElse(survey.world().feet());
         if (hint != null) waypoints.add(hint);
         List<List<ChunkPos>> ordered = new ArrayList<>(strips.values());
-        int max = survey.coverage().chunks().stream().mapToInt(pos -> pos.x).max().orElse(min);
+        int max = survey.coverage().chunks().stream().mapToInt(pos -> pos.x()).max().orElse(min);
         if (Math.abs((anchor.getX() >> 4) - max) < Math.abs((anchor.getX() >> 4) - min)) Collections.reverse(ordered);
         boolean reverse = false;
         if (!ordered.isEmpty()) {
-            int low = ordered.getFirst().stream().mapToInt(pos -> pos.z).min().orElse(0);
-            int high = ordered.getFirst().stream().mapToInt(pos -> pos.z).max().orElse(0);
+            int low = ordered.getFirst().stream().mapToInt(pos -> pos.z()).min().orElse(0);
+            int high = ordered.getFirst().stream().mapToInt(pos -> pos.z()).max().orElse(0);
             reverse = Math.abs((anchor.getZ() >> 4) - high) < Math.abs((anchor.getZ() >> 4) - low);
         }
         for (List<ChunkPos> strip : ordered) {
-            strip.sort(Comparator.comparingInt(pos -> pos.z));
+            strip.sort(Comparator.comparingInt(pos -> pos.z()));
             ChunkPos first = strip.get(reverse ? strip.size() - 1 : 0);
             ChunkPos last = strip.get(reverse ? 0 : strip.size() - 1);
-            int x = strip.stream().mapToInt(pos -> pos.x).min().orElseThrow() + spacing / 2;
-            waypoints.add(point(x, first.z));
-            if (last.z != first.z) waypoints.add(point(x, last.z));
+            int x = strip.stream().mapToInt(pos -> pos.x()).min().orElseThrow() + spacing / 2;
+            waypoints.add(point(x, first.z()));
+            if (last.z() != first.z()) waypoints.add(point(x, last.z()));
             reverse = !reverse;
         }
     }
@@ -131,19 +131,19 @@ public final class SurveyRoute {
         waitingAt = -1;
         orbitCentre = null;
         ChunkPos next = survey.coverage().chunks().stream()
-            .filter(pos -> survey.memory().state(ZoneCoverage.key(pos.x, pos.z)) != CoverageState.VERIFIED)
-            .filter(pos -> visits.getOrDefault(ZoneCoverage.key(pos.x, pos.z), 0) < 3)
-            .min(Comparator.comparingDouble(pos -> plan.distance(point(pos.x, pos.z)))).orElse(null);
+            .filter(pos -> survey.memory().state(ZoneCoverage.key(pos.x(), pos.z())) != CoverageState.VERIFIED)
+            .filter(pos -> visits.getOrDefault(ZoneCoverage.key(pos.x(), pos.z()), 0) < 3)
+            .min(Comparator.comparingDouble(pos -> plan.distance(point(pos.x(), pos.z())))).orElse(null);
         if (next == null) {
             survey.outcome().noteResult("Warning: incomplete survey, " + survey.coverageReport()
                 + "; chunks unloaded or continuity unverifiable, absence of material has not been established");
             finish(plan, survey.world().feet(), ctx);
             return survey.home();
         }
-        String key = ZoneCoverage.key(next.x, next.z);
+        String key = ZoneCoverage.key(next.x(), next.z());
         visits.merge(key, 1, Integer::sum);
         survey.scanner().rescan();
-        return point(next.x, next.z);
+        return point(next.x(), next.z());
     }
 
     private void steer(FlightPlan plan, BlockPos target, TickContext ctx) {

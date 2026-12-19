@@ -21,7 +21,7 @@ final class BaritoneCorridor {
                 capability = Capability.AVAILABLE;
             } catch (ReflectiveOperationException | RuntimeException ex) { unavailable(); return; }
         }
-        long[] nativeKeys = Arrays.stream(cells).map(cell -> ChunkPos.asLong((int) (cell >> 32), (int) cell)).distinct().sorted().toArray();
+        long[] nativeKeys = Arrays.stream(cells).map(cell -> ChunkPos.pack((int) (cell >> 32), (int) cell)).distinct().sorted().toArray();
         if (owner == process && Arrays.equals(sent, nativeKeys)) return;
         if (owner == null && nativeKeys.length == 0) return;
         owner = process;

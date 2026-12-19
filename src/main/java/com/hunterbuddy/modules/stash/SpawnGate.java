@@ -12,7 +12,7 @@ public final class SpawnGate {
     }
 
     public boolean isTooCloseToSpawn(ChunkPos chunk) {
-        double distance = Math.hypot(Math.abs(chunk.x * CHUNK_SIZE), Math.abs(chunk.z * CHUNK_SIZE));
+        double distance = Math.hypot(Math.abs(chunk.x() * CHUNK_SIZE), Math.abs(chunk.z() * CHUNK_SIZE));
         return distance < settings.minimumDistance.get();
     }
 }

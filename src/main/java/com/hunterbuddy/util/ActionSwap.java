@@ -17,7 +17,7 @@ public final class ActionSwap {
     }
 
     public static boolean canSwapInventory() {
-        return mc.player != null && mc.screen == null
+        return mc.player != null && mc.gui.screen() == null
             && mc.player.containerMenu == mc.player.inventoryMenu
             && mc.player.inventoryMenu.getCarried().isEmpty();
     }

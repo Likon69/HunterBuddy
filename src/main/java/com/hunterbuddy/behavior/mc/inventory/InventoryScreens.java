@@ -32,7 +32,7 @@ final class InventoryScreens {
         manual.lease(lease);
         if (session.isOurs() && session.container()) return pos.equals(session.opened());
         if (session.isOurs() && !manual.transactionPending()) session.forgetScreen();
-        if (quarantine.cause() != null || !world.available() || world.client().screen != null || !world.loaded(pos)) return false;
+        if (quarantine.cause() != null || !world.available() || world.client().gui.screen() != null || !world.loaded(pos)) return false;
         if (session.requestPending()) return false;
         net.minecraft.world.level.block.Block block = world.state(pos).getBlock();
         if (!(block instanceof net.minecraft.world.level.block.ChestBlock) && !(block instanceof net.minecraft.world.level.block.ShulkerBoxBlock)
@@ -50,7 +50,7 @@ final class InventoryScreens {
     }
 
     boolean screenOpen() {
-        return world.available() && world.client().screen != null;
+        return world.available() && world.client().gui.screen() != null;
     }
 
     boolean close() {
@@ -68,7 +68,7 @@ final class InventoryScreens {
     }
 
     boolean playerClaimable() {
-        return world.available() && quarantine.cause() == null && world.client().screen == null
+        return world.available() && quarantine.cause() == null && world.client().gui.screen() == null
             && world.client().player.containerMenu == world.client().player.inventoryMenu;
     }
 

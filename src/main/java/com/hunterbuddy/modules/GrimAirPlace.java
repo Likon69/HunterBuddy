@@ -109,7 +109,7 @@ public class GrimAirPlace extends Module {
         boolean isPressed = mc.options.keyUse.isDown();
         boolean fresh = isPressed && !wasPressed;
         wasPressed = isPressed;
-        if (mc.screen != null || !fresh || delay < placeDelay.get()) return;
+        if (mc.gui.screen() != null || !fresh || delay < placeDelay.get()) return;
         if (!mc.level.getBlockState(blockHit.getBlockPos()).canBeReplaced()) return;
         PlacementUtils.grimPlace(blockHit);
         mc.player.swing(InteractionHand.MAIN_HAND);

@@ -60,10 +60,10 @@ public final class SurveyScanner {
         List<LevelChunk> loaded = LoadedChunks.read(world);
         for (LevelChunk chunk : loaded) {
             ChunkPos position = chunk.getPos();
-            if (!coverage.intersects(position.x, position.z)) continue;
-            String key = ZoneCoverage.key(position.x, position.z);
+            if (!coverage.intersects(position.x(), position.z())) continue;
+            String key = ZoneCoverage.key(position.x(), position.z());
             if (memory.state(key) == CoverageState.UNKNOWN) {
-                coverage.update(position.x, position.z, CoverageState.OBSERVED);
+                coverage.update(position.x(), position.z(), CoverageState.OBSERVED);
                 dirty = true;
             }
             if (memory.state(key) != CoverageState.VERIFIED && !attempted.contains(key) && queued.add(key)) pending.add(position);
@@ -74,9 +74,9 @@ public final class SurveyScanner {
     private boolean next() {
         while (!pending.isEmpty()) {
             current = pending.removeFirst();
-            String key = ZoneCoverage.key(current.x, current.z);
+            String key = ZoneCoverage.key(current.x(), current.z());
             queued.remove(key);
-            LevelChunk chunk = world.client().level.getChunkSource().getChunk(current.x, current.z, ChunkStatus.FULL, false);
+            LevelChunk chunk = world.client().level.getChunkSource().getChunk(current.x(), current.z(), ChunkStatus.FULL, false);
             if (chunk == null) continue;
             attempted.add(key);
             scan = new ChunkMaterialScan(chunk, world, zone, profile);
@@ -96,9 +96,9 @@ public final class SurveyScanner {
             if (previous == null || !previous.status().equals("inaccessible")) memory.rememberSite(key, site);
         }
         CoverageState state = scan.verified() ? CoverageState.VERIFIED : CoverageState.OBSERVED;
-        coverage.update(current.x, current.z, state);
+        coverage.update(current.x(), current.z(), state);
         dirty = true;
-        if (scan.verified()) ctx.progress("zone chunk verified " + current.x + "," + current.z);
+        if (scan.verified()) ctx.progress("zone chunk verified " + current.x() + "," + current.z());
         scan = null;
         current = null;
         if (site != null) save(ctx);

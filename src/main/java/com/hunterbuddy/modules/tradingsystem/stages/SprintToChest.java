@@ -74,7 +74,7 @@ public class SprintToChest extends Stage {
                 }
 
                 return false;
-            } else if (client.screen == null) {
+            } else if (client.gui.screen() == null) {
                 this.waitTicks++;
 
                 if (waitTicks > super.mainModule.maxServerTimeout.get() * 20) {

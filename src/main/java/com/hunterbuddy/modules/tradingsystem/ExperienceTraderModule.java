@@ -314,8 +314,8 @@ public class ExperienceTraderModule extends Module {
 
             setTimeToClear(false);
 
-            if (Minecraft.getInstance().screen != null)
-                Minecraft.getInstance().screen.onClose();
+            if (Minecraft.getInstance().gui.screen() != null)
+                Minecraft.getInstance().gui.screen().onClose();
         } catch (Throwable ignored) {}
 
         stages.parallelStream().forEach(stage -> {
@@ -334,9 +334,9 @@ public class ExperienceTraderModule extends Module {
                 Color.WHITE
             );
 
-            if (Minecraft.getInstance().screen != null)
+            if (Minecraft.getInstance().gui.screen() != null)
                 TextRenderer.get().render(
-                    Minecraft.getInstance().screen.getClass().getSimpleName(),
+                    Minecraft.getInstance().gui.screen().getClass().getSimpleName(),
                     10, 30,
                     Color.WHITE
                 );

@@ -76,7 +76,7 @@ public final class CoordinateListScreen extends WindowScreen {
 
     private void addActions(WHorizontalList actions, StashChunk chunk) {
         actions.add(theme.button("Info")).widget().action =
-            () -> MeteorClient.mc.setScreen(new ChunkDetailScreen(theme, services, chunk, this));
+            () -> MeteorClient.mc.gui.setScreen(new ChunkDetailScreen(theme, services, chunk, this));
         actions.add(theme.button("Copy")).widget().action = () -> CoordinateFormat.copy(chunk, services.privacy());
         actions.add(theme.label("Trace:"));
         WCheckbox trace = actions.add(theme.checkbox(services.tracers().has(chunk))).widget();

@@ -61,8 +61,8 @@ public final class McSensors {
             client.player.isFallFlying(), client.player.onClimbable(), client.player.horizontalCollision,
             client.player.getHealth(), client.player.getFoodData().getFoodLevel(), client.player.getAirSupply(), client.player.isDeadOrDying(), server.hurtThisTick(),
             server.lastAttackerId(), client.player.getInventory().getSelectedSlot(), ServerSlot.get().slot(),
-            client.screen != null, screenOwner.getAsBoolean() || regear != null && regear.isRunning()
-                && client.screen instanceof AbstractContainerScreen<?>, client.screen == null ? "none" : client.screen.getClass().getSimpleName(),
+            client.gui.screen() != null, screenOwner.getAsBoolean() || regear != null && regear.isRunning()
+                && client.gui.screen() instanceof AbstractContainerScreen<?>, client.gui.screen() == null ? "none" : client.gui.screen().getClass().getSimpleName(),
                     client.player.isUsingItem(),
             client.gameMode.isDestroying(), identity.dimensionKey(), identity.worldId(), identity.playerId(),
             Utils.isIn2b2tQueue(), TickRate.INSTANCE.getTimeSinceLastTick() >= 1.0f, path.available(),

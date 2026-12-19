@@ -63,7 +63,7 @@ public final class HunterEquipmentWatch {
             if (GliderSwap.isChestPiece(player.getInventory().getItem(slot))) counted++;
         }
         return "hand=" + name(player.getMainHandItem()) + " worn=" + name(worn) + " cursor=" + name(player.containerMenu.getCarried())
-            + " screen=" + (client.screen == null ? "none" : client.screen.getClass().getSimpleName())
+            + " screen=" + (client.gui.screen() == null ? "none" : client.gui.screen().getClass().getSimpleName())
             + " handlerOpen=" + (player.containerMenu != player.inventoryMenu)
             + " confirmedChest=" + (inventory == null ? "unreadable" : String.valueOf(inventory.confirmedChest(worn)))
             + " chestplatesClient=" + counted + " chestplatesConfirmed=" + (inventory == null ? "unreadable" : String.valueOf(inventory.confirmedTotal(GliderSwap::isChestPiece)));

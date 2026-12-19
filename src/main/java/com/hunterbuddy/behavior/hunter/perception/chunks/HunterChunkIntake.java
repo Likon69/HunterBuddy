@@ -98,14 +98,14 @@ public final class HunterChunkIntake implements AutoCloseable {
         HunterGrid grid = regions.grid();
         if (!originKnown) {
             originKnown = true;
-            originX = chunk.getPos().x;
-            originZ = chunk.getPos().z;
+            originX = chunk.getPos().x();
+            originZ = chunk.getPos().z();
         }
-        if (grid != null) grid.loaded(HunterCell.key(chunk.getPos().x, chunk.getPos().z));
-        HunterCell known = grid == null ? null : grid.cell(chunk.getPos().x, chunk.getPos().z);
+        if (grid != null) grid.loaded(HunterCell.key(chunk.getPos().x(), chunk.getPos().z()));
+        HunterCell known = grid == null ? null : grid.cell(chunk.getPos().x(), chunk.getPos().z());
         if (!received && known != null && known.has(HunterCell.FIRST_RECEIPT)) return;
         if (perception.full(settings.integer("pending-chunks") - waiting.size())) { noteDrop(chunk); return; }
-        HunterArrivalTracker.Estimate timing = received ? arrivals.estimate(chunk.getPos().x, chunk.getPos().z, monotone(),
+        HunterArrivalTracker.Estimate timing = received ? arrivals.estimate(chunk.getPos().x(), chunk.getPos().z(), monotone(),
             settings.integer("memory-delay-ms"), settings.integer("generation-delay-ms"))
             : new HunterArrivalTracker.Estimate(-1, HunterCell.Arrival.UNKNOWN, HunterArrivalTracker.Origin.UNKNOWN);
         if (received && (known == null || !known.has(HunterCell.FIRST_RECEIPT))) lavaFall.read(chunk, world.dimension(), known == null ? ChunkEra.UNSEEN : known.era(), timing.arrival().name());
@@ -123,8 +123,8 @@ public final class HunterChunkIntake implements AutoCloseable {
         long now = System.nanoTime() / 1_000_000;
         boolean first = lastDropNote == Long.MIN_VALUE;
         if (!first && now - lastDropNote < DROP_NOTE_MILLIS) return;
-        log.accept("DROPPED_CHUNK " + (first ? "first" : "count=" + droppedSinceNote) + " rel=" + (chunk.getPos().x - originX) + ","
-            + (chunk.getPos().z - originZ) + " loaded=yes analysed=no total=" + dropped);
+        log.accept("DROPPED_CHUNK " + (first ? "first" : "count=" + droppedSinceNote) + " rel=" + (chunk.getPos().x() - originX) + ","
+            + (chunk.getPos().z() - originZ) + " loaded=yes analysed=no total=" + dropped);
         lastDropNote = now;
         droppedSinceNote = 0;
     }

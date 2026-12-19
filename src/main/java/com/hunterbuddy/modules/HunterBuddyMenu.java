@@ -70,7 +70,7 @@ public final class HunterBuddyMenu extends Module implements DockPreferences {
     }
 
     private boolean canToggleMenu() {
-        return mc.player != null && (mc.screen == null || mc.screen instanceof HunterBuddyScreen);
+        return mc.player != null && (mc.gui.screen() == null || mc.gui.screen() instanceof HunterBuddyScreen);
     }
 
     @EventHandler

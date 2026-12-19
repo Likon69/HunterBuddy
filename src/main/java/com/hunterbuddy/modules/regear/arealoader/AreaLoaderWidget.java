@@ -18,7 +18,7 @@ final class AreaLoaderWidget {
         clearAll.action = area::clearAllModes;
         list.add(theme.horizontalSeparator()).expandX();
         WButton recovery = list.add(theme.button("Recovery Configuration")).expandX().widget();
-        recovery.action = () -> MeteorClient.mc.setScreen(new AreaRecoveryScreen(theme, area));
+        recovery.action = () -> MeteorClient.mc.gui.setScreen(new AreaRecoveryScreen(theme, area));
         return list;
     }
 }

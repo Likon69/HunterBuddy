@@ -72,7 +72,7 @@ final class VaultScheduler {
         Set<Long> square = new HashSet<>();
         for (int dx = -view; dx <= view; dx++) {
             for (int dz = -view; dz <= view; dz++) {
-                square.add(ChunkPos.asLong(centre.x + dx, centre.z + dz));
+                square.add(ChunkPos.pack(centre.x() + dx, centre.z() + dz));
             }
         }
         return square;

@@ -768,7 +768,7 @@ public class KillAuraPlus extends Module {
     private String runningReason() {
         if (!mc.player.isAlive() || mc.player.isSpectator()) return "dead";
         if (minHealth.get() > 0 && mc.player.getHealth() <= minHealth.get()) return "health";
-        if (mc.player.containerMenu != mc.player.inventoryMenu || mc.screen instanceof InventoryScreen) return "screen";
+        if (mc.player.containerMenu != mc.player.inventoryMenu || mc.gui.screen() instanceof InventoryScreen) return "screen";
         if (pauseGliding.get() && mc.player.isFallFlying()) return "gliding";
         if (onlyOnClick.get() && !mc.options.keyAttack.isDown()) return "onlyOnClick";
         if (pauseMining.get() && mc.gameMode != null && mc.gameMode.isDestroying()) return "mining";
@@ -988,7 +988,7 @@ public class KillAuraPlus extends Module {
      * the cursor, or with an empty weapon list, where anything at all would count as a weapon.
      */
     private void fetchWeapon(Entity target, int selected, long now) {
-        if (mc.screen != null) return;
+        if (mc.gui.screen() != null) return;
         if (now < nextFetchMs || weapons.get().isEmpty()) return;
         if (!mc.player.containerMenu.getCarried().isEmpty()) return;
 

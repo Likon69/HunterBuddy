@@ -77,7 +77,7 @@ public final class HunterLavaFall {
         long started = System.nanoTime();
         Tally tally = tally(chunk);
         String biome = biome(chunk);
-        if (!biome.equals(BASALT_DELTAS)) columns.firstReading(chunk.getPos().x, chunk.getPos().z, tally.reading());
+        if (!biome.equals(BASALT_DELTAS)) columns.firstReading(chunk.getPos().x(), chunk.getPos().z(), tally.reading());
         if (logging.getAsBoolean()) log.accept(line(chunk, tally, new Context(era, arrival, biome), started));
     }
 
@@ -93,13 +93,13 @@ public final class HunterLavaFall {
     }
 
     private static String biome(LevelChunk chunk) {
-        return chunk.getNoiseBiome(chunk.getPos().x * BIOME_CELLS_PER_CHUNK + BIOME_CENTRE, BIOME_SAMPLE_Y >> 2,
-            chunk.getPos().z * BIOME_CELLS_PER_CHUNK + BIOME_CENTRE).unwrapKey().map(key -> key.identifier().getPath()).orElse("unknown");
+        return chunk.getNoiseBiome(chunk.getPos().x() * BIOME_CELLS_PER_CHUNK + BIOME_CENTRE, BIOME_SAMPLE_Y >> 2,
+            chunk.getPos().z() * BIOME_CELLS_PER_CHUNK + BIOME_CENTRE).unwrapKey().map(key -> key.identifier().getPath()).orElse("unknown");
     }
 
     private String line(LevelChunk chunk, Tally tally, Context context, long started) {
         double highway = highways.distance(HunterDimension.NETHER, chunk.getPos().getMinBlockX() + BLOCKS_PER_CHUNK / 2.0, chunk.getPos().getMinBlockZ() + BLOCKS_PER_CHUNK / 2.0);
-        return "LAVA_FALL chunk=" + chunk.getPos().x + "," + chunk.getPos().z + " era=" + context.era() + " arrival=" + context.arrival() + " columns=" + tally.found
+        return "LAVA_FALL chunk=" + chunk.getPos().x() + "," + chunk.getPos().z() + " era=" + context.era() + " arrival=" + context.arrival() + " columns=" + tally.found
             + " suspended=" + tally.suspended + " arrived=" + tally.arrived + " unknown=" + (tally.found - tally.suspended - tally.arrived)
             + " meanFall=" + String.format(Locale.ROOT, "%.1f", tally.mean()) + " maxFall=" + tally.longest
             + " biome=" + context.biome() + " highwayBlocks=" + Math.round(highway) + " ms=" + String.format(Locale.ROOT, "%.2f", (System.nanoTime() - started) / 1e6);

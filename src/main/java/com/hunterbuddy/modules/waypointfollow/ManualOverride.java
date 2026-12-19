@@ -13,12 +13,12 @@ public final class ManualOverride {
     public void noteLook(double dx, double dy) {
         if (dx == 0.0 && dy == 0.0) return;
         if (cameraDetached()) return;
-        if (Minecraft.getInstance().screen != null) return;
+        if (Minecraft.getInstance().gui.screen() != null) return;
         this.lastInputAt = System.currentTimeMillis();
     }
 
     public void poll(Minecraft mc) {
-        if (mc.screen != null || mc.options == null) return;
+        if (mc.gui.screen() != null || mc.options == null) return;
         if (anyHeld(mc, mc.options.keyUp, mc.options.keyDown, mc.options.keyLeft,
             mc.options.keyRight, mc.options.keyJump, mc.options.keyShift)) {
             this.lastInputAt = System.currentTimeMillis();

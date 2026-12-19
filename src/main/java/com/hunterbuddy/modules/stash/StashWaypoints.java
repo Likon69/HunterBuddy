@@ -42,7 +42,7 @@ public final class StashWaypoints {
     }
 
     private static String clusterId(StashChunk chunk, int radius) {
-        return chunk.dimension + ":" + Math.floorDiv(chunk.chunkPos.x, radius) + ":" + Math.floorDiv(chunk.chunkPos.z, radius);
+        return chunk.dimension + ":" + Math.floorDiv(chunk.chunkPos.x(), radius) + ":" + Math.floorDiv(chunk.chunkPos.z(), radius);
     }
 
     private List<StashChunk> clusterMembers(String dimension, String id, int radius) {

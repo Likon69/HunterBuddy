@@ -21,7 +21,7 @@ public class SprintStage extends Stage {
 
     @Override
     public boolean work() {
-        if (client.screen instanceof AbstractContainerScreen<?>) {
+        if (client.gui.screen() instanceof AbstractContainerScreen<?>) {
             client.player.closeContainer();
             return false;
         }

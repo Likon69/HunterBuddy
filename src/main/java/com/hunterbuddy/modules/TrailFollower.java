@@ -734,19 +734,19 @@ public class TrailFollower extends Module {
                 long chunkLong = chunkPos.toLong();
                 if (this.seenChunksCache.getIfPresent(chunkLong) == null) {
                     ChunkPos chunkDelta = new ChunkPos(
-                        chunkPos.x - this.mc.player.chunkPosition().x, chunkPos.z - this.mc.player.chunkPosition().z
+                        chunkPos.x() - this.mc.player.chunkPosition().x(), chunkPos.z() - this.mc.player.chunkPosition().z()
                     );
                     if (this.oppositeDimension.get()) {
                         if (currentDimension.equals(Level.OVERWORLD)) {
                             chunkPos = new ChunkPos(
-                                this.mc.player.chunkPosition().x / 8 + chunkDelta.x,
-                                this.mc.player.chunkPosition().z / 8 + chunkDelta.z
+                                this.mc.player.chunkPosition().x() / 8 + chunkDelta.x(),
+                                this.mc.player.chunkPosition().z() / 8 + chunkDelta.z()
                             );
                             currentDimension = Level.NETHER;
                         } else if (currentDimension.equals(Level.NETHER)) {
                             chunkPos = new ChunkPos(
-                                this.mc.player.chunkPosition().x * 8 + chunkDelta.x,
-                                this.mc.player.chunkPosition().z * 8 + chunkDelta.z
+                                this.mc.player.chunkPosition().x() * 8 + chunkDelta.x(),
+                                this.mc.player.chunkPosition().z() * 8 + chunkDelta.z()
                             );
                             currentDimension = Level.OVERWORLD;
                         }
@@ -850,9 +850,9 @@ public class TrailFollower extends Module {
 
     private boolean isValidChunk(ChunkPos chunkPos, ResourceKey<Level> currentDimension) {
         PaletteNewChunks paletteNewChunks = ModuleManager.getModule(PaletteNewChunks.class);
-        boolean is119NewChunk = paletteNewChunks.isNewChunk(chunkPos.x, chunkPos.z, currentDimension);
-        boolean is112OldChunk = ModuleManager.getModule(OldChunks.class).isOldChunk(chunkPos.x, chunkPos.z, currentDimension);
-        boolean isHighlighted = is119NewChunk || paletteNewChunks.isInverseNewChunk(chunkPos.x, chunkPos.z, currentDimension);
+        boolean is119NewChunk = paletteNewChunks.isNewChunk(chunkPos.x(), chunkPos.z(), currentDimension);
+        boolean is112OldChunk = ModuleManager.getModule(OldChunks.class).isOldChunk(chunkPos.x(), chunkPos.z(), currentDimension);
+        boolean isHighlighted = is119NewChunk || paletteNewChunks.isInverseNewChunk(chunkPos.x(), chunkPos.z(), currentDimension);
         return isHighlighted && (!is119NewChunk && !this.only112.get() || is112OldChunk);
     }
 

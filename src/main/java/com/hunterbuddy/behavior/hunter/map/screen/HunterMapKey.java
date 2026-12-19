@@ -24,6 +24,6 @@ public final class HunterMapKey {
     }
 
     private void open() {
-        if (Minecraft.getInstance().screen == null) HunterMapScreen.open();
+        if (Minecraft.getInstance().gui.screen() == null) HunterMapScreen.open();
     }
 }

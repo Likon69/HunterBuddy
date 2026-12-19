@@ -61,7 +61,7 @@ final class SorterActivation {
 
     @EventHandler(priority = EventPriority.LOWEST)
     private void onInteract(InteractBlockEvent event) {
-        if (event.isCancelled() || !canWatchInput() || mc.screen != null) {
+        if (event.isCancelled() || !canWatchInput() || mc.gui.screen() != null) {
             return;
         }
         forgetInput();
@@ -200,7 +200,7 @@ final class SorterActivation {
     }
 
     private boolean readyScreen() {
-        return mc.screen == null && mc.player.containerMenu == mc.player.inventoryMenu
+        return mc.gui.screen() == null && mc.player.containerMenu == mc.player.inventoryMenu
             && mc.player.containerMenu.getCarried().isEmpty();
     }
 

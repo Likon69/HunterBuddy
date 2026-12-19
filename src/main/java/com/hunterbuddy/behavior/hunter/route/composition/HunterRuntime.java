@@ -121,7 +121,7 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
             analysis.clearWindows();
             chunks.clearWaiting();
             signals.clearWaiting();
-            chunks.move(client.player.chunkPosition().x, client.player.chunkPosition().z);
+            chunks.move(client.player.chunkPosition().x(), client.player.chunkPosition().z());
             chunks.bootstrap();
             signals.bind();
         }
@@ -140,8 +140,8 @@ public final class HunterRuntime implements AutoCloseable, HunterRouteRuntime {
             mapShown = true;
         }
         if (available && regions.memory() != null) {
-            int x = client.player.chunkPosition().x;
-            int z = client.player.chunkPosition().z;
+            int x = client.player.chunkPosition().x();
+            int z = client.player.chunkPosition().z();
             regions.tick(x, z);
             chunks.move(x, z);
             chunks.poll();

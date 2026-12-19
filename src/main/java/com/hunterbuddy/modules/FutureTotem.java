@@ -106,7 +106,7 @@ public class FutureTotem extends Module {
         // the chat box have no slots to fight over, and standing down for them
         // would leave you unarmed for no reason. A swap already under way still
         // finishes, or its item would stay stuck to the pointer.
-        if (mc.screen instanceof AbstractContainerScreen<?> && fromSlot == -1) return;
+        if (mc.gui.screen() instanceof AbstractContainerScreen<?> && fromSlot == -1) return;
 
         AbstractContainerMenu handler = mc.player.inventoryMenu;
         ItemStack cursor = handler.getCarried();

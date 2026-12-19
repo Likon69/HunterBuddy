@@ -44,8 +44,8 @@ final class TreasureFeature implements VanityFeature {
         if (!options.buriedTreasure.get() || mc.level == null || mc.player == null) return;
         int view = mc.options.renderDistance().get();
         ChunkPos centre = mc.player.chunkPosition();
-        for (int x = centre.x - view; x < centre.x + view; x++) {
-            for (int z = centre.z - view; z < centre.z + view; z++) {
+        for (int x = centre.x() - view; x < centre.x() + view; x++) {
+            for (int z = centre.z() - view; z < centre.z() + view; z++) {
                 chunkData(mc.level.getChunkSource().getChunkNow(x, z));
             }
         }

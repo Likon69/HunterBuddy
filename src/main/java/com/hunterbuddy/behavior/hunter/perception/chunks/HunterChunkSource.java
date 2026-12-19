@@ -36,7 +36,7 @@ public final class HunterChunkSource {
         var chunks = client.level.getChunkSource().storage.chunks;
         for (int i = 0; i < chunks.length(); i++) {
             LevelChunk chunk = chunks.get(i);
-            if (chunk != null) keys.add(HunterCell.key(chunk.getPos().x, chunk.getPos().z));
+            if (chunk != null) keys.add(HunterCell.key(chunk.getPos().x(), chunk.getPos().z()));
         }
         keys.sort(Comparator.comparingLong(key -> {
             long dx = HunterCell.x(key) - playerX;

@@ -47,7 +47,7 @@ public class HbModuleSettings extends WVerticalList implements HbWidget {
         favorite = heading.add(theme.favorite(module.favorite)).widget();
         favorite.action = () -> {
             module.favorite = favorite.checked;
-            if (mc.screen instanceof HbModulesScreen screen) screen.refreshFavorites();
+            if (mc.gui.screen() instanceof HbModulesScreen screen) screen.refreshFavorites();
         };
         description = (HbMultiLabel) heading.add(theme.label(module.description, getWindowWidth() / 2.0)).expandX().widget();
 
@@ -73,7 +73,7 @@ public class HbModuleSettings extends WVerticalList implements HbWidget {
         WHorizontalList bind = bindRow.controls();
         keybind = bind.add(theme.keybind(module.keybind)).expandX().widget();
         keybind.actionOnSet = () -> {
-            if (mc.screen instanceof HbModulesScreen screen) screen.cancelBindings();
+            if (mc.gui.screen() instanceof HbModulesScreen screen) screen.cancelBindings();
             binding = true;
             Modules.get().setModuleToBind(module);
         };

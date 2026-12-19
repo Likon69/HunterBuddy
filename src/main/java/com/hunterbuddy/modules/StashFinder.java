@@ -104,8 +104,8 @@ public class StashFinder extends Module {
         }
 
         public void calculatePos() {
-            x = chunkPos.x * CHUNK_SIZE + CHUNK_CENTER;
-            z = chunkPos.z * CHUNK_SIZE + CHUNK_CENTER;
+            x = chunkPos.x() * CHUNK_SIZE + CHUNK_CENTER;
+            z = chunkPos.z() * CHUNK_SIZE + CHUNK_CENTER;
         }
 
         public int getTotal() {
@@ -269,8 +269,8 @@ public class StashFinder extends Module {
 
     private void handleKeybinds() {
         if (render.clearTraces.get().isPressed()) tracers.clear();
-        if (privacy.openCoordinateList.get().isPressed() && mc.screen == null) {
-            mc.setScreen(new CoordinateListScreen(GuiThemes.get(), services));
+        if (privacy.openCoordinateList.get().isPressed() && mc.gui.screen() == null) {
+            mc.gui.setScreen(new CoordinateListScreen(GuiThemes.get(), services));
         }
     }
 
@@ -278,7 +278,7 @@ public class StashFinder extends Module {
         List<ChunkPos> accepted = oldChunks.drainAccepted();
         if (mc.level == null || mc.player == null) return;
         for (ChunkPos position : accepted) {
-            LevelChunk chunk = mc.level.getChunkSource().getChunkNow(position.x, position.z);
+            LevelChunk chunk = mc.level.getChunkSource().getChunkNow(position.x(), position.z());
             if (chunk != null) scan(chunk);
         }
     }

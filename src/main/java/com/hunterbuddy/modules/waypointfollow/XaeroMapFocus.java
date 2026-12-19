@@ -13,7 +13,7 @@ public final class XaeroMapFocus {
     }
 
     public static boolean textFieldFocused() {
-        Screen screen = MeteorClient.mc.screen;
+        Screen screen = MeteorClient.mc.gui.screen();
         if (screen == null || !MAP_SCREEN_CLASS.equals(screen.getClass().getName())) return false;
         GuiEventListener focused = screen.getFocused();
         return focused instanceof EditBox

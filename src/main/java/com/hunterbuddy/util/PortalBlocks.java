@@ -96,6 +96,6 @@ public final class PortalBlocks {
         boolean is = event.newState != null && event.newState.is(Blocks.NETHER_PORTAL);
         if (was == is) return;
         if (current() == null) return;
-        dirty.add(ChunkPos.asLong(event.pos.getX() >> 4, event.pos.getZ() >> 4));
+        dirty.add(ChunkPos.pack(event.pos.getX() >> 4, event.pos.getZ() >> 4));
     }
 }

@@ -1002,10 +1002,10 @@ public class ChunkRadar extends Module {
             ChunkPos pos = arrivals.pollFirst();
             if (pos == null) break;
 
-            long key = ChunkPos.asLong(pos.x, pos.z);
+            long key = ChunkPos.pack(pos.x(), pos.z());
             if (seen.containsKey(key)) continue;
 
-            LevelChunk chunk = mc.level.getChunkSource().getChunkNow(pos.x, pos.z);
+            LevelChunk chunk = mc.level.getChunkSource().getChunkNow(pos.x(), pos.z());
             if (chunk == null) continue;
 
             int[] counts = scan(chunk);
@@ -1040,7 +1040,7 @@ public class ChunkRadar extends Module {
                         // it joins it, otherwise it waits in the pool where it can
                         // grow into a line of its own without disturbing this one.
                         boolean owned = acquired && fitted
-                            && Math.abs(lateral(pos.x, pos.z)) <= forkDistance.get();
+                            && Math.abs(lateral(pos.x(), pos.z())) <= forkDistance.get();
 
                         List<ChunkPos> target = owned ? line : pool;
                         target.add(pos);
@@ -1195,7 +1195,7 @@ public class ChunkRadar extends Module {
         // cannot have it at all, so a chunk that does is modern however clean the
         // rest of it looks.
         if (counts[DEEPSLATE_HIGH] > 0) {
-            return ModuleManager.getModule(PaletteNewChunks.class).isNewChunk(pos.x, pos.z, Level.OVERWORLD)
+            return ModuleManager.getModule(PaletteNewChunks.class).isNewChunk(pos.x(), pos.z(), Level.OVERWORLD)
                 ? Kind.NONE
                 : Kind.STORED;
         }
@@ -1217,7 +1217,7 @@ public class ChunkRadar extends Module {
 
         if (copperEdge || oneOther) return Kind.NEAR;
 
-        return ModuleManager.getModule(PaletteNewChunks.class).isNewChunk(pos.x, pos.z, Level.OVERWORLD)
+        return ModuleManager.getModule(PaletteNewChunks.class).isNewChunk(pos.x(), pos.z(), Level.OVERWORLD)
             ? Kind.NONE
             : Kind.STORED;
     }
@@ -1236,7 +1236,7 @@ public class ChunkRadar extends Module {
         PaletteNewChunks module = ModuleManager.getModule(PaletteNewChunks.class);
         if (module == null) return false;
 
-        return module.isInverseNewChunk(pos.x, pos.z, Level.OVERWORLD);
+        return module.isInverseNewChunk(pos.x(), pos.z(), Level.OVERWORLD);
     }
 
     // Line
@@ -1266,7 +1266,7 @@ public class ChunkRadar extends Module {
 
         List<ChunkPos> kept = new ArrayList<>();
         for (ChunkPos pos : source) {
-            if (Math.abs(lateral(pos.x, pos.z)) <= forkDistance.get()) kept.add(pos);
+            if (Math.abs(lateral(pos.x(), pos.z())) <= forkDistance.get()) kept.add(pos);
         }
 
         if (kept.size() >= 2) fitTo(kept);
@@ -1280,11 +1280,11 @@ public class ChunkRadar extends Module {
         int count = 0;
 
         for (ChunkPos pos : source) {
-            double off = lateral(pos.x, pos.z);
+            double off = lateral(pos.x(), pos.z());
             if (Math.abs(off) > forkDistance.get()) continue;
 
-            inliers.add(ChunkPos.asLong(pos.x, pos.z));
-            double at = along(pos.x, pos.z);
+            inliers.add(ChunkPos.pack(pos.x(), pos.z()));
+            double at = along(pos.x(), pos.z());
             min = Math.min(min, at);
             max = Math.max(max, at);
             squares += off * off;
@@ -1321,7 +1321,7 @@ public class ChunkRadar extends Module {
             // The aligned part of the pool becomes the line. What did not fit
             // stays behind as a candidate for the next one.
             pool.removeIf(pos -> {
-                if (!inliers.contains(ChunkPos.asLong(pos.x, pos.z))) return false;
+                if (!inliers.contains(ChunkPos.pack(pos.x(), pos.z()))) return false;
                 line.add(pos);
                 return true;
             });
@@ -1384,7 +1384,7 @@ public class ChunkRadar extends Module {
 
         List<ChunkPos> kept = new ArrayList<>();
         for (ChunkPos pos : points) {
-            if (Math.abs(fit.lateral(pos.x, pos.z)) <= forkDistance.get()) kept.add(pos);
+            if (Math.abs(fit.lateral(pos.x(), pos.z())) <= forkDistance.get()) kept.add(pos);
         }
 
         if (kept.size() >= 2) principalAxis(kept, fit);
@@ -1394,11 +1394,11 @@ public class ChunkRadar extends Module {
         double squares = 0.0;
 
         for (ChunkPos pos : points) {
-            double off = fit.lateral(pos.x, pos.z);
+            double off = fit.lateral(pos.x(), pos.z());
             if (Math.abs(off) > forkDistance.get()) continue;
 
             fit.inliers.add(pos);
-            double at = fit.along(pos.x, pos.z);
+            double at = fit.along(pos.x(), pos.z());
             min = Math.min(min, at);
             max = Math.max(max, at);
             squares += off * off;
@@ -1415,8 +1415,8 @@ public class ChunkRadar extends Module {
         double sumZ = 0.0;
 
         for (ChunkPos pos : points) {
-            sumX += pos.x;
-            sumZ += pos.z;
+            sumX += pos.x();
+            sumZ += pos.z();
         }
 
         fit.originX = sumX / points.size();
@@ -1427,8 +1427,8 @@ public class ChunkRadar extends Module {
         double sxz = 0.0;
 
         for (ChunkPos pos : points) {
-            double dx = pos.x - fit.originX;
-            double dz = pos.z - fit.originZ;
+            double dx = pos.x() - fit.originX;
+            double dz = pos.z() - fit.originZ;
             sxx += dx * dx;
             szz += dz * dz;
             sxz += dx * dz;
@@ -1497,8 +1497,8 @@ public class ChunkRadar extends Module {
         double sumZ = 0.0;
 
         for (ChunkPos pos : points) {
-            sumX += pos.x;
-            sumZ += pos.z;
+            sumX += pos.x();
+            sumZ += pos.z();
         }
 
         originX = sumX / points.size();
@@ -1509,8 +1509,8 @@ public class ChunkRadar extends Module {
         double sxz = 0.0;
 
         for (ChunkPos pos : points) {
-            double dx = pos.x - originX;
-            double dz = pos.z - originZ;
+            double dx = pos.x() - originX;
+            double dz = pos.z() - originZ;
             sxx += dx * dx;
             szz += dz * dz;
             sxz += dx * dz;
@@ -1536,13 +1536,13 @@ public class ChunkRadar extends Module {
         ChunkPos last = null;
 
         for (ChunkPos pos : source) {
-            if (Math.abs(lateral(pos.x, pos.z)) > forkDistance.get()) continue;
+            if (Math.abs(lateral(pos.x(), pos.z())) > forkDistance.get()) continue;
             if (first == null) first = pos;
             last = pos;
         }
 
         double sign = 0.0;
-        if (first != null && last != null) sign = along(last.x, last.z) - along(first.x, first.z);
+        if (first != null && last != null) sign = along(last.x(), last.z()) - along(first.x(), first.z());
 
         if (Math.abs(sign) < 1.0) {
             double[] forward = forward();
@@ -1651,7 +1651,7 @@ public class ChunkRadar extends Module {
         // The clusters run twenty to two hundred and sixty chunks apart, so every
         // one of them clears the spacing rule and you would collect an alert and a
         // waypoint for each while simply flying the line you came for.
-        if (acquired && fitted && Math.abs(lateral(pos.x, pos.z)) <= forkDistance.get()) return;
+        if (acquired && fitted && Math.abs(lateral(pos.x(), pos.z())) <= forkDistance.get()) return;
 
         // Against every hit already known, not only the ones already said out
         // loud. The hits of a single trail are ten to twenty-six chunks apart, so
@@ -1661,14 +1661,14 @@ public class ChunkRadar extends Module {
 
         for (ChunkPos known : hits()) {
             if (known.equals(pos)) continue;
-            int dx = known.x - pos.x;
-            int dz = known.z - pos.z;
+            int dx = known.x() - pos.x();
+            int dz = known.z() - pos.z();
             if (dx * dx + dz * dz < spacingSq) return;
         }
 
         for (ChunkPos told : hitMarks) {
-            int dx = told.x - pos.x;
-            int dz = told.z - pos.z;
+            int dx = told.x() - pos.x();
+            int dz = told.z() - pos.z();
             if (dx * dx + dz * dz < spacingSq) return;
         }
 
@@ -1676,8 +1676,8 @@ public class ChunkRadar extends Module {
         while (hitMarks.size() > 256) hitMarks.remove(0);
 
         alert("Old chunk", describe(pos));
-        putWaypoint(dim(), "Old " + tag(ChunkPos.asLong(pos.x, pos.z)), "O", 5,
-            (pos.x << 4) + 8, (pos.z << 4) + 8, temporaryWaypoints.get());
+        putWaypoint(dim(), "Old " + tag(ChunkPos.pack(pos.x(), pos.z())), "O", 5,
+            (pos.x() << 4) + 8, (pos.z() << 4) + 8, temporaryWaypoints.get());
     }
 
     /**
@@ -1691,12 +1691,12 @@ public class ChunkRadar extends Module {
         if (!fitted) return;
 
         hitMarks.removeIf(pos -> {
-            if (Math.abs(lateral(pos.x, pos.z)) > forkDistance.get()) return false;
+            if (Math.abs(lateral(pos.x(), pos.z())) > forkDistance.get()) return false;
 
-            double at = along(pos.x, pos.z);
+            double at = along(pos.x(), pos.z());
             if (at < spanEnd - spread || at > spanEnd) return false;
 
-            dropWaypoint(dim(), "Old " + tag(ChunkPos.asLong(pos.x, pos.z)));
+            dropWaypoint(dim(), "Old " + tag(ChunkPos.pack(pos.x(), pos.z())));
             SupportMods.xaeroMinimap.requestWaypointsRefresh();
             return true;
         });
@@ -1708,7 +1708,7 @@ public class ChunkRadar extends Module {
 
         if (!fitted) return;
 
-        double off = Math.abs(lateral(pos.x, pos.z));
+        double off = Math.abs(lateral(pos.x(), pos.z()));
         long now = System.currentTimeMillis();
 
         // Chat only, and throttled: a real fork produces a run of off-line hits,
@@ -1745,8 +1745,8 @@ public class ChunkRadar extends Module {
         // Both lists: a zone is a thing on the ground, and whether a hit happens to
         // belong to the line being followed says nothing about that.
         for (ChunkPos pos : hits()) {
-            int adx = Math.abs(pos.x - centre.x);
-            int adz = Math.abs(pos.z - centre.z);
+            int adx = Math.abs(pos.x() - centre.x());
+            int adz = Math.abs(pos.z() - centre.z());
             if (adx > 4 || adz > 4) continue;
 
             if (adx > 2 || adz > 2) {
@@ -1755,11 +1755,11 @@ public class ChunkRadar extends Module {
             }
 
             count++;
-            minX = Math.min(minX, pos.x);
-            maxX = Math.max(maxX, pos.x);
-            minZ = Math.min(minZ, pos.z);
-            maxZ = Math.max(maxZ, pos.z);
-            if (fitted && Math.abs(lateral(pos.x, pos.z)) >= 1.5) offCorridor++;
+            minX = Math.min(minX, pos.x());
+            maxX = Math.max(maxX, pos.x());
+            minZ = Math.min(minZ, pos.z());
+            maxZ = Math.max(maxZ, pos.z());
+            if (fitted && Math.abs(lateral(pos.x(), pos.z())) >= 1.5) offCorridor++;
         }
 
         if (count < zoneHits.get()) return;
@@ -1778,7 +1778,7 @@ public class ChunkRadar extends Module {
         // the width test on its own -- one permanent blue marker per cluster,
         // the whole way down a road already marked at both ends.
         if (acquired && fitted
-            && Math.abs(lateral(centre.x, centre.z)) <= forkDistance.get() * DRIFT_MULTIPLIER) return;
+            && Math.abs(lateral(centre.x(), centre.z())) <= forkDistance.get() * DRIFT_MULTIPLIER) return;
 
         // Dense is not enough: a thick stretch of trail, two chunks wide, puts nine
         // hits in a five by five square on its own. A zone is wide as well —
@@ -1791,12 +1791,12 @@ public class ChunkRadar extends Module {
         // spans two or three cells, and used to be announced once for each --
         // three blue markers a hundred blocks apart for one spot.
         for (ChunkPos mark : zoneMarks) {
-            int dx = mark.x - centre.x;
-            int dz = mark.z - centre.z;
+            int dx = mark.x() - centre.x();
+            int dz = mark.z() - centre.z();
             if (dx * dx + dz * dz < ZONE_SPACING * ZONE_SPACING) return;
         }
 
-        long zone = ChunkPos.asLong(Math.floorDiv(centre.x, 5), Math.floorDiv(centre.z, 5));
+        long zone = ChunkPos.pack(Math.floorDiv(centre.x(), 5), Math.floorDiv(centre.z(), 5));
         if (!announcedZones.add(zone)) return;
 
         zoneMarks.add(centre);
@@ -1810,7 +1810,7 @@ public class ChunkRadar extends Module {
         // it. The tag is a hash of the cell rather than the cell itself, because a
         // waypoint name is one of the places coordinates must not appear.
         putWaypoint(dim(), "Zone 1.12 " + tag(zone), "Z", 1,
-            (centre.x << 4) + 8, (centre.z << 4) + 8, !zoneWaypointsPermanent.get());
+            (centre.x() << 4) + 8, (centre.z() << 4) + 8, !zoneWaypointsPermanent.get());
     }
 
     /**
@@ -1957,7 +1957,7 @@ public class ChunkRadar extends Module {
     }
 
     private void handleReleaseKey() {
-        if (mc.screen != null || !releaseKey.get().isPressed()) {
+        if (mc.gui.screen() != null || !releaseKey.get().isPressed()) {
             releasePressed = false;
             return;
         }
@@ -1969,7 +1969,7 @@ public class ChunkRadar extends Module {
     }
 
     private void handleClearMarksKey() {
-        if (mc.screen != null || !clearMarksKey.get().isPressed()) {
+        if (mc.gui.screen() != null || !clearMarksKey.get().isPressed()) {
             clearMarksPressed = false;
             return;
         }
@@ -2090,8 +2090,8 @@ public class ChunkRadar extends Module {
 
         for (int dx = -radius; dx <= radius; dx++) {
             for (int dz = -radius; dz <= radius; dz++) {
-                int cx = me.x + dx;
-                int cz = me.z + dz;
+                int cx = me.x() + dx;
+                int cz = me.z() + dz;
 
                 if (!mc.level.getChunkSource().hasChunk(cx, cz)) continue;
 
@@ -2197,7 +2197,7 @@ public class ChunkRadar extends Module {
     }
 
     private void handleAlignKey() {
-        if (mc.screen != null || !alignKey.get().isPressed()) {
+        if (mc.gui.screen() != null || !alignKey.get().isPressed()) {
             alignPressed = false;
             return;
         }
@@ -2319,8 +2319,8 @@ public class ChunkRadar extends Module {
 
         List<ChunkPos> near = new ArrayList<>();
         for (ChunkPos pos : pool) {
-            double dx = pos.x + 0.5 - cx;
-            double dz = pos.z + 0.5 - cz;
+            double dx = pos.x() + 0.5 - cx;
+            double dz = pos.z() + 0.5 - cz;
             if (dx * dx + dz * dz <= reachSq) near.add(pos);
         }
 
@@ -2358,7 +2358,7 @@ public class ChunkRadar extends Module {
 
         Sighting sighting = new Sighting(crossing.originX, crossing.originZ, crossing.dirX, crossing.dirZ,
             name, across ? "Trail crossing" : "Trail sighted", message,
-            (middle.x << 4) + 8, (middle.z << 4) + 8,
+            (middle.x() << 4) + 8, (middle.z() << 4) + 8,
             System.currentTimeMillis() + (across ? 0L : SIGHTING_HOLD_MS));
 
         if (across) fireSighting(sighting);
@@ -2500,13 +2500,13 @@ public class ChunkRadar extends Module {
 
         while (it.hasNext()) {
             ChunkPos pos = it.next();
-            double dx = pos.x + 0.5 - cx;
-            double dz = pos.z + 0.5 - cz;
+            double dx = pos.x() + 0.5 - cx;
+            double dz = pos.z() + 0.5 - cz;
             if (dx * dx + dz * dz <= limitSq) continue;
 
             it.remove();
-            seen.remove(ChunkPos.asLong(pos.x, pos.z));
-            inliers.remove(ChunkPos.asLong(pos.x, pos.z));
+            seen.remove(ChunkPos.pack(pos.x(), pos.z()));
+            inliers.remove(ChunkPos.pack(pos.x(), pos.z()));
             removed = true;
         }
 
@@ -2707,8 +2707,8 @@ public class ChunkRadar extends Module {
         ChunkPos now = mc.player.chunkPosition();
 
         if (lastPlayerChunk != null) {
-            double dx = now.x - lastPlayerChunk.x;
-            double dz = now.z - lastPlayerChunk.z;
+            double dx = now.x() - lastPlayerChunk.x();
+            double dz = now.z() - lastPlayerChunk.z();
 
             if (dx * dx + dz * dz > 100.0 * 100.0) {
                 line.clear();
@@ -2970,12 +2970,12 @@ public class ChunkRadar extends Module {
      * numbers go to the log file.
      */
     private String describe(ChunkPos pos) {
-        if (!hideCoordinates.get()) return (pos.x << 4) + ", " + (pos.z << 4);
+        if (!hideCoordinates.get()) return (pos.x() << 4) + ", " + (pos.z() << 4);
         if (mc.player == null) return "somewhere";
 
         Vec3 at = mc.player.position();
-        double dx = (pos.x << 4) + 8 - at.x;
-        double dz = (pos.z << 4) + 8 - at.z;
+        double dx = (pos.x() << 4) + 8 - at.x;
+        double dz = (pos.z() << 4) + 8 - at.z;
 
         return String.format(Locale.ROOT, "%.0f blocks %s", Math.hypot(dx, dz), compass(dx, dz));
     }
@@ -3209,8 +3209,8 @@ public class ChunkRadar extends Module {
 
         current.chunks.clear();
         for (ChunkPos pos : line) {
-            current.chunks.add(new int[]{pos.x, pos.z});
-            double at = along(pos.x, pos.z);
+            current.chunks.add(new int[]{pos.x(), pos.z()});
+            double at = along(pos.x(), pos.z());
             if (at < min) {
                 min = at;
                 first = pos;
@@ -3230,20 +3230,20 @@ public class ChunkRadar extends Module {
         // an anchor pair barely a window apart, and the chord the Nether guide
         // rides never grew straighter than the last few hundred chunks.
         if (current.startWaypoint == null) {
-            current.startX = (first.x << 4) + 8;
-            current.startZ = (first.z << 4) + 8;
+            current.startX = (first.x() << 4) + 8;
+            current.startZ = (first.z() << 4) + 8;
         }
 
         // The far end only ever advances, and only while the line still runs
         // the trail's own way. Flown backwards, the window's far edge sits
         // behind the recorded end, and moving the anchor there would be a
         // retreat dressed up as growth.
-        double candidateEnd = along(last.x, last.z);
+        double candidateEnd = along(last.x(), last.z());
         double recordedEnd = along((current.endX - 8) / 16.0, (current.endZ - 8) / 16.0);
 
         if (current.endWaypoint == null || (sameWay && candidateEnd > recordedEnd)) {
-            current.endX = (last.x << 4) + 8;
-            current.endZ = (last.z << 4) + 8;
+            current.endX = (last.x() << 4) + 8;
+            current.endZ = (last.z() << 4) + 8;
         }
 
         // The stored geometry is the chord between the two anchors once they
@@ -3505,11 +3505,11 @@ public class ChunkRadar extends Module {
         }
 
         for (ChunkPos zone : zoneMarks) {
-            out.add(new Marker((zone.x << 4) + 8, (zone.z << 4) + 8, Marker.Kind.ZONE));
+            out.add(new Marker((zone.x() << 4) + 8, (zone.z() << 4) + 8, Marker.Kind.ZONE));
         }
 
         for (ChunkPos hit : hitMarks) {
-            out.add(new Marker((hit.x << 4) + 8, (hit.z << 4) + 8, Marker.Kind.HIT));
+            out.add(new Marker((hit.x() << 4) + 8, (hit.z() << 4) + 8, Marker.Kind.HIT));
         }
 
         return out;
@@ -4013,8 +4013,8 @@ public class ChunkRadar extends Module {
     }
 
     private void plate(Render3DEvent event, ChunkPos pos, double y, SettingColor color) {
-        int x = pos.x << 4;
-        int z = pos.z << 4;
+        int x = pos.x() << 4;
+        int z = pos.z() << 4;
         double opacity = plateOpacity.get() / 100.0;
 
         Color side = new Color(color.r, color.g, color.b, (int) Math.max(0, color.a / 4 * opacity));
@@ -4197,16 +4197,16 @@ public class ChunkRadar extends Module {
         write(String.join(",",
             "chunk",
             Long.toString(System.currentTimeMillis()),
-            Integer.toString(pos.x),
-            Integer.toString(pos.z),
+            Integer.toString(pos.x()),
+            Integer.toString(pos.z()),
             kind.name().toLowerCase(Locale.ROOT),
             Integer.toString(counts[COPPER]),
             Integer.toString(counts[TUFF]),
             Integer.toString(counts[DEEPSLATE_HIGH]),
             Integer.toString(others),
             Integer.toString(otherMax),
-            fitted ? String.format(Locale.ROOT, "%.2f", along(pos.x, pos.z)) : "",
-            fitted ? String.format(Locale.ROOT, "%.2f", lateral(pos.x, pos.z)) : "",
+            fitted ? String.format(Locale.ROOT, "%.2f", along(pos.x(), pos.z())) : "",
+            fitted ? String.format(Locale.ROOT, "%.2f", lateral(pos.x(), pos.z())) : "",
             isInlier(pos) ? "1" : "0",
             aligned ? "1" : "0",
             "",
@@ -4229,8 +4229,8 @@ public class ChunkRadar extends Module {
         write(String.join(",",
             "pos",
             Long.toString(System.currentTimeMillis()),
-            Integer.toString(pos.x),
-            Integer.toString(pos.z),
+            Integer.toString(pos.x()),
+            Integer.toString(pos.z()),
             "", "", "", "", "", "", "", "",
             aligned ? "1" : "0",
             String.format(Locale.ROOT, "%.2f", Mth.wrapDegrees(mc.player.getYRot())),
@@ -4252,8 +4252,8 @@ public class ChunkRadar extends Module {
         write(String.join(",",
             "event",
             Long.toString(System.currentTimeMillis()),
-            Integer.toString(pos.x),
-            Integer.toString(pos.z),
+            Integer.toString(pos.x()),
+            Integer.toString(pos.z()),
             title.toLowerCase(Locale.ROOT).replace(' ', '_'),
             "", "", "", "", "", "", "", "",
             aligned ? "1" : "0",

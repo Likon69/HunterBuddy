@@ -91,7 +91,7 @@ public final class ZoneCoverage {
     }
 
     public void update(int x, int z, CoverageState state) {
-        long chunk = ChunkPos.asLong(x, z);
+        long chunk = ChunkPos.pack(x, z);
         String key = key(x, z);
         if (included.contains(chunk)) {
             if (memory.state(key) == CoverageState.VERIFIED) verifiedChunks--;

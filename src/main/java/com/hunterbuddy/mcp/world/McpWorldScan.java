@@ -68,11 +68,11 @@ public final class McpWorldScan {
         var response = result; result = null; hits.clear(); chunks.clear(); world = null; response.complete(done);
     }
     private void scanChunk(net.minecraft.world.level.ChunkPos next) {
-        var chunk = world.getChunkSource().getChunkNow(next.x, next.z);
+        var chunk = world.getChunkSource().getChunkNow(next.x(), next.z());
         if (chunk == null) return;
         int bottom = Math.max(world.getMinY(), center.getY() - radius), top = Math.min(world.getMaxY(), center.getY() + radius);
-        for (int x = Math.max(next.x * 16, center.getX() - radius); x <= Math.min(next.x * 16 + 15, center.getX() + radius);
-            x++) for (int z = Math.max(next.z * 16, center.getZ() - radius); z <= Math.min(next.z * 16 + 15, center.getZ() + radius);
+        for (int x = Math.max(next.x() * 16, center.getX() - radius); x <= Math.min(next.x() * 16 + 15, center.getX() + radius);
+            x++) for (int z = Math.max(next.z() * 16, center.getZ() - radius); z <= Math.min(next.z() * 16 + 15, center.getZ() + radius);
             z++) for (int y = bottom; y <= top; y++) {
             BlockPos pos = new BlockPos(x, y, z); double distance = pos.distSqr(center);
             if (distance > (double) radius * radius) continue;

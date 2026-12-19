@@ -22,7 +22,7 @@ public final class PetInput {
         mouseX = x;
         mouseY = y;
         observed = true;
-        return moved || mc.screen == null && held(mc);
+        return moved || mc.gui.screen() == null && held(mc);
     }
 
     private boolean held(Minecraft mc) {

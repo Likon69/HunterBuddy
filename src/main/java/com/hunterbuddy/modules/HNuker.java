@@ -63,7 +63,7 @@ public final class HNuker extends Module implements MiningSource {
     }
 
     private void handlePickKey() {
-        boolean free = mc.screen == null;
+        boolean free = mc.gui.screen() == null;
         boolean pressed = free && config.pickKey.get().isPressed();
         if (pressed && !pickKeyDown) {
             if (mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK && mc.level != null) {
@@ -82,7 +82,7 @@ public final class HNuker extends Module implements MiningSource {
         return isActive() && mc.player != null && mc.level != null && mc.gameMode != null
             && mc.getConnection() != null && mc.player.isAlive() && !mc.player.isCreative()
             && !mc.player.isSpectator() && mc.player.getAbilities().mayBuild
-            && !(mc.player.containerMenu != mc.player.inventoryMenu || mc.screen instanceof InventoryScreen)
+            && !(mc.player.containerMenu != mc.player.inventoryMenu || mc.gui.screen() instanceof InventoryScreen)
             && !mc.options.keyAttack.isDown();
     }
 

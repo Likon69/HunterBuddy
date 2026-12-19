@@ -39,7 +39,7 @@ final class ChunkScanner {
     private ChunkResult toResult(LevelChunk chunk, Sweep sweep) {
         List<CellBox> portals = clusterFinder.find(sweep.disturbances);
         List<CellBox> boxes = mesher.mesh(sweep.caveAir);
-        return new ChunkResult(chunk.getPos().x, chunk.getPos().z, portals, boxes, sweep.enclosedAir);
+        return new ChunkResult(chunk.getPos().x(), chunk.getPos().z(), portals, boxes, sweep.enclosedAir);
     }
 
     private final class Sweep {

@@ -129,7 +129,7 @@ public final class ShipwreckDetector {
     private void enqueue(BlockPos chest) {
         long key = chest.asLong();
         if (!seen.add(key)) return;
-        long chunk = ChunkPos.asLong(chest.getX() >> 4, chest.getZ() >> 4);
+        long chunk = ChunkPos.pack(chest.getX() >> 4, chest.getZ() >> 4);
         Bucket bucket = buckets.get(chunk);
         if (bucket == null) {
             bucket = new Bucket(chunk, chest.getX() >> 4, chest.getZ() >> 4);

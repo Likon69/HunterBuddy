@@ -549,7 +549,7 @@ public class Pitch40 extends Module {
 
          InteractionHand chestHand = GliderSwap.chestPieceHand(this.mc.player);
          if (chestHand != null && age >= this.chestSwapNextBurst) {
-            if (this.mc.screen instanceof AbstractContainerScreen) {
+            if (this.mc.gui.screen() instanceof AbstractContainerScreen) {
                this.holdBurst("wait-screen");
                return;
             }
@@ -587,7 +587,7 @@ public class Pitch40 extends Module {
 
    private boolean burst(InteractionHand gliderHand, boolean swapBack) {
       long age = this.mc.player.tickCount;
-      if (this.mc.screen instanceof AbstractContainerScreen) {
+      if (this.mc.gui.screen() instanceof AbstractContainerScreen) {
          return this.holdBurst("wait-screen");
       }
 
@@ -693,7 +693,7 @@ public class Pitch40 extends Module {
 
       InteractionHand gliderHand = GliderSwap.gliderHand(this.mc.player);
       if (!this.mc.player.isFallFlying()) {
-         if (this.mc.screen instanceof AbstractContainerScreen) {
+         if (this.mc.gui.screen() instanceof AbstractContainerScreen) {
             return this.holdBurst("wait-screen");
          }
 

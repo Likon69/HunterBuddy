@@ -57,13 +57,13 @@ final class HunterXaeroInstalled implements HunterXaeroLink {
             fields.reset().setBoolean(map, false);
             fields.destination().set(map, null);
             Screen opened = (Screen) (Object) map;
-            client.setScreen(opened);
+            client.gui.setScreen(opened);
             return opened;
         } catch (ReflectiveOperationException ex) { throw new IllegalStateException(ex); }
     }
 
     @Override
-    public Object current() { return Minecraft.getInstance().screen; }
+    public Object current() { return Minecraft.getInstance().gui.screen(); }
 
     @Override
     public boolean childOf(Object screen, Object member) {
@@ -80,7 +80,7 @@ final class HunterXaeroInstalled implements HunterXaeroLink {
     }
 
     @Override
-    public void leave(Object origin) { Minecraft.getInstance().setScreen((Screen) origin); }
+    public void leave(Object origin) { Minecraft.getInstance().gui.setScreen((Screen) origin); }
 
     @Override
     public boolean restore(Saved saved) {

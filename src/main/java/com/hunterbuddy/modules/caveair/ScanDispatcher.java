@@ -80,8 +80,8 @@ final class ScanDispatcher {
     }
 
     private static double squaredDistance(long chunkKey, ChunkPos playerChunk) {
-        double dx = ChunkPos.getX(chunkKey) - playerChunk.x;
-        double dz = ChunkPos.getZ(chunkKey) - playerChunk.z;
+        double dx = ChunkPos.getX(chunkKey) - playerChunk.x();
+        double dz = ChunkPos.getZ(chunkKey) - playerChunk.z();
         return dx * dx + dz * dz;
     }
 }

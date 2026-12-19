@@ -30,12 +30,12 @@ public class CraftStage extends Stage {
             this.timing = System.currentTimeMillis();
         }
 
-        if (client.screen == null) {
-            client.setScreen(new InventoryScreen(getPlayer()));
+        if (client.gui.screen() == null) {
+            client.gui.setScreen(new InventoryScreen(getPlayer()));
             return false;
         }
 
-        if (client.screen instanceof InventoryScreen screen) {
+        if (client.gui.screen() instanceof InventoryScreen screen) {
             if (!this.isFilled) {
                 if (!QuietClicks.readyOrSettle()) return false;
 

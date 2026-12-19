@@ -30,7 +30,7 @@ public final class McpInteractions {
         McpInputs.only(args, "x", "y", "z", "face", "confirm", "expect");
         if (pendingUse.active()) throw new IllegalArgumentException("use already pending");
         var mc = Minecraft.getInstance();
-        if (mc.screen != null) throw new IllegalArgumentException("screen is open");
+        if (mc.gui.screen() != null) throw new IllegalArgumentException("screen is open");
         var held = mc.player.getMainHandItem();
         String expected = McpItemEffects.expected(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(held.getItem()).toString(), held.getItem() instanceof BlockItem,
             held.has(DataComponents.CONSUMABLE));
@@ -50,7 +50,7 @@ public final class McpInteractions {
                 player.setYRot((float) Math.toDegrees(Math.atan2(-delta.x, delta.z)));
                 player.setXRot((float) -Math.toDegrees(Math.atan2(delta.y, Math.hypot(delta.x, delta.z))));
             }, () -> {
-                if (mc.player != player || mc.level != world || !player.isAlive() || mc.screen != null) throw new IllegalArgumentException("use context changed");
+                if (mc.player != player || mc.level != world || !player.isAlive() || mc.gui.screen() != null) throw new IllegalArgumentException("use context changed");
                 if (mc.getCameraEntity() != player) throw new IllegalArgumentException("not aimed at target block");
                 if (selected != player.getInventory().getSelectedSlot() || !net.minecraft.world.item.ItemStack.matches(stack,
                     player.getMainHandItem())) throw new IllegalArgumentException("held item changed");

@@ -252,7 +252,7 @@ public final class Pet extends Module {
         boolean quiet = combatSilence.get() && monitor.combatQuiet || regearSilence.get() && monitor.regearQuiet
             || landingSilence.get() && monitor.landingQuiet;
         boolean visible = inWorld && rig != null && mc.isWindowActive()
-            && (mc.screen == null || mc.screen instanceof ChatScreen);
+            && (mc.gui.screen() == null || mc.gui.screen() instanceof ChatScreen);
         sfx.update(now, soundEffects.get() && visible, quiet, effectsVolume.get().floatValue());
         sfx.shown(visible);
         if (inWorld) {
@@ -308,7 +308,7 @@ public final class Pet extends Module {
                 sfx.play(PetSfxAction.DRINK);
             }
         }
-        boolean muted = quiet || mc.screen != null && !(mc.screen instanceof ChatScreen);
+        boolean muted = quiet || mc.gui.screen() != null && !(mc.gui.screen() instanceof ChatScreen);
         boolean flavourOk = inWorld && !monitor.danger;
         double flavourSeconds = chatter.get() > 0 ? flavourGap.get() / chatter.get() : Double.POSITIVE_INFINITY;
         dialogue.update(now, mc.isWindowActive() && rig != null, stability.ready(now), muted, sounds.get(), gap.get(), flavourSeconds, flavourOk,
@@ -321,11 +321,11 @@ public final class Pet extends Module {
     }
 
     private AbstractContainerScreen<?> storageScreen() {
-        return mc.screen instanceof AbstractContainerScreen<?> screen && PetLootScan.storage(screen.getMenu()) ? screen : null;
+        return mc.gui.screen() instanceof AbstractContainerScreen<?> screen && PetLootScan.storage(screen.getMenu()) ? screen : null;
     }
 
     private boolean storageHoldsValuables() {
-        return mc.screen instanceof AbstractContainerScreen<?> screen && PetLootScan.holdsValuables(screen.getMenu(), mc.player.getInventory());
+        return mc.gui.screen() instanceof AbstractContainerScreen<?> screen && PetLootScan.holdsValuables(screen.getMenu(), mc.player.getInventory());
     }
 
     private void input(long now) {

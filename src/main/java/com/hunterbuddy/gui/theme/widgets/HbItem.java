@@ -37,7 +37,7 @@ public class HbItem extends WItem {
         if (itemStack.isEmpty()) return;
         double extent = side == 0 ? theme.scale(32) : side;
         clip.reset(x, y, extent, extent);
-        if (MeteorClient.mc.screen instanceof HbModulesScreen screen) {
+        if (MeteorClient.mc.gui.screen() instanceof HbModulesScreen screen) {
             WWindow owner = null;
             for (WWidget widget = parent; widget != null; widget = widget.parent) {
                 if (widget instanceof WWindow window) { owner = window; break; }

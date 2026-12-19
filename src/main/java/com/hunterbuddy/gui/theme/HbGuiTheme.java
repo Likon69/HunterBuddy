@@ -166,7 +166,7 @@ public class HbGuiTheme extends MeteorGuiTheme {
     }
 
     public boolean clickGui() {
-        return clickGuiScopes > 0 || mc.screen instanceof HbModulesScreen;
+        return clickGuiScopes > 0 || mc.gui.screen() instanceof HbModulesScreen;
     }
 
     public void inClickGui(Runnable action) {
@@ -210,7 +210,7 @@ public class HbGuiTheme extends MeteorGuiTheme {
     }
 
     private void invalidateScreen() {
-        if (mc.screen instanceof WidgetScreen screen) screen.invalidate();
+        if (mc.gui.screen() instanceof WidgetScreen screen) screen.invalidate();
     }
 
     private void applyPreset(AccentPreset preset) {

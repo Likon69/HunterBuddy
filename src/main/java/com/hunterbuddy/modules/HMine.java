@@ -814,7 +814,7 @@ public class HMine extends Module {
     }
 
     private void handleKeys() {
-        boolean free = this.mc.screen == null;
+        boolean free = this.mc.gui.screen() == null;
 
         boolean autoPressed = free && this.huntKey.get().isPressed();
         if (autoPressed && !this.huntKeyDown) {

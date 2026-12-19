@@ -598,7 +598,7 @@ public class Shader extends Module {
         }
         if (portals.get()) {
             ChunkPos center = mc.player.chunkPosition();
-            PortalBlocks.forEach(center.x, center.z, mc.options.renderDistance().get(), portalPositions::add);
+            PortalBlocks.forEach(center.x(), center.z(), mc.options.renderDistance().get(), portalPositions::add);
         }
     }
 
@@ -758,11 +758,11 @@ public class Shader extends Module {
         int lz = pos.getZ() & 15;
         int availableTick = holesTickCounter + 40;
 
-        queueHolesChunk(ChunkPos.asLong(cx, cz), availableTick);
-        if (lx <= 3) queueHolesChunk(ChunkPos.asLong(cx - 1, cz), availableTick);
-        if (lx >= 12) queueHolesChunk(ChunkPos.asLong(cx + 1, cz), availableTick);
-        if (lz <= 3) queueHolesChunk(ChunkPos.asLong(cx, cz - 1), availableTick);
-        if (lz >= 12) queueHolesChunk(ChunkPos.asLong(cx, cz + 1), availableTick);
+        queueHolesChunk(ChunkPos.pack(cx, cz), availableTick);
+        if (lx <= 3) queueHolesChunk(ChunkPos.pack(cx - 1, cz), availableTick);
+        if (lx >= 12) queueHolesChunk(ChunkPos.pack(cx + 1, cz), availableTick);
+        if (lz <= 3) queueHolesChunk(ChunkPos.pack(cx, cz - 1), availableTick);
+        if (lz >= 12) queueHolesChunk(ChunkPos.pack(cx, cz + 1), availableTick);
     }
 
     @EventHandler
@@ -926,7 +926,7 @@ public class Shader extends Module {
     private void pruneHolesCache() {
         holesCache.keySet().removeIf(key -> {
             ChunkPos cp = new ChunkPos(key);
-            return !mc.level.hasChunk(cp.x, cp.z);
+            return !mc.level.hasChunk(cp.x(), cp.z());
         });
     }
 
@@ -963,7 +963,7 @@ public class Shader extends Module {
         while (it.hasNext()) {
             java.util.Map.Entry<Long, Integer> e = it.next();
             ChunkPos cp = new ChunkPos(e.getKey());
-            if (!world.getChunkSource().hasChunk(cp.x, cp.z)) {
+            if (!world.getChunkSource().hasChunk(cp.x(), cp.z())) {
                 it.remove();
                 continue;
             }
@@ -994,7 +994,7 @@ public class Shader extends Module {
         for (int dx = -1; dx <= 1; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 if (dx == 0 && dz == 0) continue;
-                if (!world.getChunkSource().hasChunk(cp.x + dx, cp.z + dz)) return false;
+                if (!world.getChunkSource().hasChunk(cp.x() + dx, cp.z() + dz)) return false;
             }
         }
         return true;
@@ -1088,7 +1088,7 @@ public class Shader extends Module {
         }
 
         LevelChunk chunkAt(int cx, int cz) {
-            long key = ChunkPos.asLong(cx, cz);
+            long key = ChunkPos.pack(cx, cz);
             if (chunkCache.containsKey(key)) return chunkCache.get(key);
 
             LevelChunk chunk = world.getChunkSource().getChunkNow(cx, cz);

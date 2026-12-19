@@ -75,8 +75,8 @@ public final class HunterEvaluation {
                 route == null ? null : route.ownPortals().userPortals()).refresh(grid);
             Set<String> selected = new LinkedHashSet<>(grid.changedNodes());
             if (entry.getKey() == world.dimension()) {
-                int x = client.player.chunkPosition().x;
-                int z = client.player.chunkPosition().z;
+                int x = client.player.chunkPosition().x();
+                int z = client.player.chunkPosition().z();
                 grid.nodeIndex().query(x - 16, z - 16, x + 16, z + 16).stream()
                     .sorted(java.util.Comparator.comparingLong(node -> node.evaluation().evaluatedAt())).forEach(node -> selected.add(node.id()));
             }

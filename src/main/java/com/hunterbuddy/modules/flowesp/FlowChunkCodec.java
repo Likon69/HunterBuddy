@@ -17,8 +17,8 @@ final class FlowChunkCodec {
     }
 
     static void write(DataOutputStream out, FlowChunk chunk) throws IOException {
-        out.writeInt(chunk.pos().x);
-        out.writeInt(chunk.pos().z);
+        out.writeInt(chunk.pos().x());
+        out.writeInt(chunk.pos().z());
         out.writeShort(chunk.counts().sources());
         out.writeShort(chunk.counts().flows());
         out.writeLong(chunk.firstSeenMs());

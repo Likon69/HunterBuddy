@@ -20,7 +20,7 @@ public class OpenTradeMenu extends Stage {
     @Override
     public boolean work() {
         if (!this.isPacketSent) {
-            if (client.screen instanceof AbstractContainerScreen<?>) {
+            if (client.gui.screen() instanceof AbstractContainerScreen<?>) {
                 client.player.closeContainer();
                 return false;
             }
@@ -51,7 +51,7 @@ public class OpenTradeMenu extends Stage {
             }
         }
 
-        boolean isComplete = client.screen != null && client.screen.getClass().equals(MerchantScreen.class);
+        boolean isComplete = client.gui.screen() != null && client.gui.screen().getClass().equals(MerchantScreen.class);
 
         if (isComplete) {
             reset();

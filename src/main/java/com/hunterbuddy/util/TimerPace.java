@@ -141,8 +141,8 @@ public class TimerPace {
         }
 
         int reach = scanRadius.get();
-        int centerX = mc.player.chunkPosition().x;
-        int centerZ = mc.player.chunkPosition().z;
+        int centerX = mc.player.chunkPosition().x();
+        int centerZ = mc.player.chunkPosition().z();
         int missing = 0;
         for (int dx = -reach; dx <= reach; dx++) {
             for (int dz = -reach; dz <= reach; dz++) {

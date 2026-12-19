@@ -11,7 +11,7 @@ import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 public final class McpScreens {
     private McpScreens() {}
     public static String label(Minecraft client) {
-        return label(client.screen == null ? null : client.screen.getClass(), client.level != null, client.getOverlay() != null);
+        return label(client.gui.screen() == null ? null : client.gui.screen().getClass(), client.level != null, client.getOverlay() != null);
     }
     static String label(Class<?> screen, boolean worldOpen, boolean overlay) {
         if (worldOpen) return "game";
@@ -24,7 +24,7 @@ public final class McpScreens {
     }
     public static void describe(JsonObject result, Minecraft client, McpCoords coords) {
         result.addProperty("screen", label(client));
-        if (client.screen instanceof DisconnectedScreen screen) {
+        if (client.gui.screen() instanceof DisconnectedScreen screen) {
             String reason = ((DisconnectedScreenAccessor) screen).hunterbuddy$getDisconnectionInfo().reason().getString();
             result.addProperty("reason", reason(coords, reason));
         }

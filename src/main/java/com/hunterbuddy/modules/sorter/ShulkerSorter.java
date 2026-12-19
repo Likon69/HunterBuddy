@@ -269,7 +269,7 @@ public class ShulkerSorter extends Module {
             return false;
         }
         pendingWithdrawal = new SorterWithdrawal.Request(category, count, ender, fullOnly);
-        mc.setScreen(null);
+        mc.gui.setScreen(null);
         toggle();
         return isActive();
     }
@@ -969,7 +969,7 @@ public class ShulkerSorter extends Module {
             closedDepositTicks = 0;
             return false;
         }
-        if (mc.screen != null || !mc.player.containerMenu.getCarried().isEmpty()) {
+        if (mc.gui.screen() != null || !mc.player.containerMenu.getCarried().isEmpty()) {
             closedDepositTicks = 0;
             return true;
         }
@@ -1411,7 +1411,7 @@ public class ShulkerSorter extends Module {
     }
 
     private boolean safeToPause() {
-        return mc.screen == null && mc.player.containerMenu == mc.player.inventoryMenu
+        return mc.gui.screen() == null && mc.player.containerMenu == mc.player.inventoryMenu
             && mc.player.containerMenu.getCarried().isEmpty();
     }
 

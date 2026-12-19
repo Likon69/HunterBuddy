@@ -33,7 +33,7 @@ public final class FlightBiomes {
             int y = Math.clamp(chunk.getHeight(Heightmap.Types.WORLD_SURFACE, 8, 8), world.bottomY(), world.topY());
             BlockPos point = new BlockPos(x, y, z);
             String biome = world.client().level.getBiome(point).getRegisteredName();
-            memory.observeBiome(chunk.getPos().x, chunk.getPos().z, biome, now);
+            memory.observeBiome(chunk.getPos().x(), chunk.getPos().z(), biome, now);
             sampled.put(chunk, ctx.tick());
             dirty = true;
         }

@@ -15,7 +15,7 @@ public record HunterChunkSnapshot(String server, HunterDimension dimension, int 
         long[] surface = dimension == HunterDimension.NETHER ? chunk.getHeightmaps().stream()
             .filter(entry -> entry.getKey() == Heightmap.Types.WORLD_SURFACE).findFirst()
             .map(entry -> entry.getValue().getRawData().clone()).orElseGet(() -> new long[0]) : new long[0];
-        return new HunterChunkSnapshot(server, dimension, session, chunk.getPos().x, chunk.getPos().z, chunk.getMinY(), chunk.getHeight(), surface,
+        return new HunterChunkSnapshot(server, dimension, session, chunk.getPos().x(), chunk.getPos().z(), chunk.getMinY(), chunk.getHeight(), surface,
             Arrays.stream(chunk.getSections()).map(LevelChunkSection::copy).toList(), System.currentTimeMillis(), timing, received);
     }
 }

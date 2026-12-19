@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class KeyboardCharMixin {
     @Inject(method = "charTyped", at = @At("HEAD"), cancellable = true)
     private void hunterBuddy$typeIntoMessenger(long window, CharacterEvent input, CallbackInfo ci) {
-        if (!(Minecraft.getInstance().screen instanceof ChatScreen)) return;
+        if (!(Minecraft.getInstance().gui.screen() instanceof ChatScreen)) return;
 
         Messenger messenger = Messenger.get();
         if (messenger == null || !messenger.isActive()) return;

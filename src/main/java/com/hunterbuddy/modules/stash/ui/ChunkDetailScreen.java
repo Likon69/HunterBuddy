@@ -58,7 +58,7 @@ public final class ChunkDetailScreen extends WindowScreen {
         row.add(theme.button("Copy Coordinates")).widget().action =
             () -> CoordinateFormat.copy(chunk, services.privacy());
         if (BaritoneHelper.isAvailable()) row.add(theme.button("Fly Here")).widget().action = this::flyHere;
-        row.add(theme.button("Back")).widget().action = () -> MeteorClient.mc.setScreen(parent);
+        row.add(theme.button("Back")).widget().action = () -> MeteorClient.mc.gui.setScreen(parent);
     }
 
     private void addRow(WTable table, String label, String value) {

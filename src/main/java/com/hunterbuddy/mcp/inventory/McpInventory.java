@@ -60,7 +60,7 @@ public final class McpInventory {
         var mc = Minecraft.getInstance();
         JsonObject result = new JsonObject();
         result.addProperty("screen", screenType(mc));
-        result.addProperty("title", mc.screen == null ? "" : mc.screen.getTitle().getString());
+        result.addProperty("title", mc.gui.screen() == null ? "" : mc.gui.screen().getTitle().getString());
         result.addProperty("syncId", mc.player.containerMenu.containerId);
         result.addProperty("authority", bridge.status());
         JsonArray slots = new JsonArray();
@@ -87,7 +87,7 @@ public final class McpInventory {
         if (pending != null) throw new IllegalArgumentException("inventory operation pending");
         lease();
         var mc = Minecraft.getInstance();
-        if (!bridge.isOurs() && !(mc.screen == null ? bridge.claimPlayer(lease)
+        if (!bridge.isOurs() && !(mc.gui.screen() == null ? bridge.claimPlayer(lease)
             : bridge.claimManualScreen(lease))) throw new IllegalArgumentException("inventory authority unavailable");
         int slot = (int) McpInputs.integer(args, "slot", -1, 0, mc.player.containerMenu.slots.size() - 1);
         String mode = McpInputs.text(args, "mode", "pickup");
@@ -142,13 +142,13 @@ public final class McpInventory {
     public void closeService() { release(Minecraft.getInstance().level == null); }
 
     private String screenType(Minecraft mc) {
-        if (mc.screen == null) {
+        if (mc.gui.screen() == null) {
             return "none";
         }
-        if (mc.screen instanceof InventoryScreen) {
+        if (mc.gui.screen() instanceof InventoryScreen) {
             return "inventory";
         }
-        return mc.screen instanceof AbstractContainerScreen<?> ? "container" : "other";
+        return mc.gui.screen() instanceof AbstractContainerScreen<?> ? "container" : "other";
     }
 
 }

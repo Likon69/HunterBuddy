@@ -166,7 +166,7 @@ public class MessengerBubbleHud extends HudElement {
     public void render(HudRenderer renderer) {
         Messenger messenger = Messenger.get();
         boolean live = messenger != null && messenger.isActive();
-        boolean chatOpen = MeteorClient.mc.screen instanceof ChatScreen;
+        boolean chatOpen = MeteorClient.mc.gui.screen() instanceof ChatScreen;
 
         if (!live && !HudEditing.active()) {
             setSize(0.0, 0.0);

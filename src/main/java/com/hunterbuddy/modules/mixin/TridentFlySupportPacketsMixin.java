@@ -41,6 +41,6 @@ public abstract class TridentFlySupportPacketsMixin {
 
     @Inject(method = "handleForgetLevelChunk", at = @At("RETURN"))
     private void hunterBuddy$supportChunkUnload(ClientboundForgetLevelChunkPacket packet, CallbackInfo info) {
-        TridentClientSupport.get().serverChunk(packet.pos().x, packet.pos().z, true);
+        TridentClientSupport.get().serverChunk(packet.pos().x(), packet.pos().z(), true);
     }
 }

@@ -416,7 +416,7 @@ public final class SessionStats {
             if (containerDirty) scanOpenContainer();
 
             // The screen closing is the signal that nothing more is coming.
-            if (!(MeteorClient.mc.screen instanceof AbstractContainerScreen<?>)) finishContainer();
+            if (!(MeteorClient.mc.gui.screen() instanceof AbstractContainerScreen<?>)) finishContainer();
         }
     }
 
@@ -430,7 +430,7 @@ public final class SessionStats {
     private void scanOpenContainer() {
         containerDirty = false;
 
-        if (!(MeteorClient.mc.screen instanceof AbstractContainerScreen<?> screen)) return;
+        if (!(MeteorClient.mc.gui.screen() instanceof AbstractContainerScreen<?> screen)) return;
 
         int found = 0;
 

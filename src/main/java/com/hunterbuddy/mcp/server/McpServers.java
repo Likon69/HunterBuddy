@@ -22,7 +22,7 @@ public final class McpServers {
         ServerList servers = new ServerList(mc);
         servers.load();
         ServerData info = select(address, servers);
-        ConnectScreen.startConnecting(mc.screen, mc, ServerAddress.parseString(info.ip), info, false, null);
+        ConnectScreen.startConnecting(mc.gui.screen(), mc, ServerAddress.parseString(info.ip), info, false, null);
         JsonObject result = state(mc);
         result.addProperty("serverKey", info.ip);
         return result;
@@ -39,7 +39,7 @@ public final class McpServers {
     public JsonObject disconnect() {
         var mc = Minecraft.getInstance();
         if (mc.level == null) throw new IllegalArgumentException("no world open");
-        var parent = mc.screen == null ? new PauseScreen(true) : mc.screen;
+        var parent = mc.gui.screen() == null ? new PauseScreen(true) : mc.gui.screen();
         mc.getReportingContext().draftReportHandled(mc, parent, () -> mc.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE), true);
         return state(mc);
     }

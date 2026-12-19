@@ -1332,7 +1332,7 @@ public class ElytraBounce extends Module {
             for (int x = 0; x < 16; x++) {
                for (int z = 0; z < 16; z++) {
                   for (int y = this.targetY; y < this.targetY + 3; y++) {
-                     BlockPos position = new BlockPos(pos.x * 16 + x, y, pos.z * 16 + z);
+                     BlockPos position = new BlockPos(pos.x() * 16 + x, y, pos.z() * 16 + z);
                      if (!(
                            Utils.distancePointToDirection(Vec3.atLowerCornerOf(position), moveDir, this.mc.player.position())
                               > ((Integer)this.portalScanWidth.get()).intValue()

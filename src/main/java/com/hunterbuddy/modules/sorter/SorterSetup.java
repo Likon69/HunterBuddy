@@ -277,7 +277,7 @@ public final class SorterSetup {
         if (!editable()) {
             return;
         }
-        if (mc.screen != null || mc.player.containerMenu != mc.player.inventoryMenu
+        if (mc.gui.screen() != null || mc.player.containerMenu != mc.player.inventoryMenu
             || !mc.player.containerMenu.getCarried().isEmpty()) {
             owner.warning("Close the screen and empty the cursor before tagging.");
             return;
@@ -330,7 +330,7 @@ public final class SorterSetup {
 
     @EventHandler
     private void onKey(KeyEvent event) {
-        if (!owner.isActive() && mc.screen == null && event.action == KeyAction.Release
+        if (!owner.isActive() && mc.gui.screen() == null && event.action == KeyAction.Release
             && owner.tagKey().matches(event.input)) {
             tag();
         }
@@ -338,7 +338,7 @@ public final class SorterSetup {
 
     @EventHandler
     private void onMouse(MouseClickEvent event) {
-        if (!owner.isActive() && mc.screen == null && event.action == KeyAction.Release
+        if (!owner.isActive() && mc.gui.screen() == null && event.action == KeyAction.Release
             && owner.tagKey().matches(event.input)) {
             tag();
         }
@@ -382,7 +382,7 @@ public final class SorterSetup {
                 if (mc.player.containerMenu instanceof ChestMenu handler) {
                     tagHandler = handler;
                     enter(TagState.READ);
-                } else if (mc.screen != null) {
+                } else if (mc.gui.screen() != null) {
                     abort("Another screen opened during inspection");
                 } else if (ticks == 1 || (ticks - 1) % owner.openTimeout() == 0) {
                     if (attempts == 3) {
@@ -413,7 +413,7 @@ public final class SorterSetup {
                 }
             }
             case CLOSE -> {
-                if (mc.player.containerMenu == mc.player.inventoryMenu && mc.screen == null) {
+                if (mc.player.containerMenu == mc.player.inventoryMenu && mc.gui.screen() == null) {
                     BlockPos pos = tagPos;
                     RoleChoice choice = inferredRole;
                     clearInspection();

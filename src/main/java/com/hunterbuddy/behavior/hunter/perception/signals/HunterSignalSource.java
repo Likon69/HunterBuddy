@@ -199,7 +199,7 @@ public final class HunterSignalSource {
             if (action.action() == HunterOwnActions.Action.CLOSE) opened = null;
             processor.capture(action, policy);
         }
-        if (opened != null && client.screen instanceof AbstractContainerScreen<?>) {
+        if (opened != null && client.gui.screen() instanceof AbstractContainerScreen<?>) {
             processor.capture(new HunterSignalCapture(current.session(), current.dimension(), System.currentTimeMillis(), null,
                 HunterOwnActions.Action.OPEN, opened.x(), opened.y(), opened.z(), null, false), policy);
         } else if (opened != null && System.currentTimeMillis() - opened.seenAt() > 1000) {

@@ -30,7 +30,7 @@ public final class StashWidget {
     private static void addButtons(GuiTheme theme, WVerticalList list, StashServices services) {
         WHorizontalList row = list.add(theme.horizontalList()).widget();
         row.add(theme.button("Open Coordinate List")).widget().action =
-            () -> MeteorClient.mc.setScreen(new CoordinateListScreen(theme, services));
+            () -> MeteorClient.mc.gui.setScreen(new CoordinateListScreen(theme, services));
         row.add(theme.button("Clear All")).widget().action = () -> clearAll(services);
         row.add(theme.button("Reset Tracers")).widget().action = () -> services.tracers().clear();
         row.add(theme.button("Test Emojis")).widget().action = EmojiWaypointTest::run;

@@ -82,7 +82,7 @@ public final class CaveAirEngine {
 
     public void onBlockUpdated(BlockPos pos) {
         if (!isDimensionEnabled()) return;
-        long key = ChunkPos.asLong(pos.getX() >> CHUNK_SHIFT, pos.getZ() >> CHUNK_SHIFT);
+        long key = ChunkPos.pack(pos.getX() >> CHUNK_SHIFT, pos.getZ() >> CHUNK_SHIFT);
         if (dispatcher.isScanning(key)) return;
         cache.remove(key);
         dispatcher.queue(key);

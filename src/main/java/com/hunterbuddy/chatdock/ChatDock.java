@@ -58,7 +58,7 @@ public final class ChatDock {
     }
 
     private boolean menuVisible() {
-        return enabled && preferences != null && (!(MeteorClient.mc.screen instanceof ChatScreen) || preferences.dockInChat());
+        return enabled && preferences != null && (!(MeteorClient.mc.gui.screen() instanceof ChatScreen) || preferences.dockInChat());
     }
 
     public void enabled(boolean enabled) {
@@ -66,15 +66,15 @@ public final class ChatDock {
         if (enabled) registry.activate();
         else {
             registry.deactivate();
-            if (MeteorClient.mc.screen instanceof HunterBuddyScreen) MeteorClient.mc.setScreen(null);
+            if (MeteorClient.mc.gui.screen() instanceof HunterBuddyScreen) MeteorClient.mc.gui.setScreen(null);
             closed();
         }
     }
 
     public void toggleScreen() {
         if (!enabled || MeteorClient.mc.player == null) return;
-        if (MeteorClient.mc.screen instanceof HunterBuddyScreen) MeteorClient.mc.setScreen(null);
-        else if (MeteorClient.mc.screen == null) MeteorClient.mc.setScreen(new HunterBuddyScreen());
+        if (MeteorClient.mc.gui.screen() instanceof HunterBuddyScreen) MeteorClient.mc.gui.setScreen(null);
+        else if (MeteorClient.mc.gui.screen() == null) MeteorClient.mc.gui.setScreen(new HunterBuddyScreen());
     }
 
     public void fontChanged() { font++; registry.fontChanged(); }
@@ -134,7 +134,7 @@ public final class ChatDock {
 
     public void render(GuiGraphics context) {
         if (!enabled || preferences == null) return;
-        registry.render(context, MeteorClient.mc.screen instanceof ChatScreen);
+        registry.render(context, MeteorClient.mc.gui.screen() instanceof ChatScreen);
         if (!menuVisible()) { cancel(); return; }
         DockEntry[] all = registry.entries();
         int next = 0;

@@ -31,7 +31,7 @@ public final class McpMovement {
             pressed.add(key.getAsString());
         }
         int ticks = (int) McpInputs.integer(args, "ticks", 1, 1, 100);
-        if (Minecraft.getInstance().screen != null) throw new IllegalArgumentException("screen is open");
+        if (Minecraft.getInstance().gui.screen() != null) throw new IllegalArgumentException("screen is open");
         clear();
         return held.start(pressed, ticks);
     }

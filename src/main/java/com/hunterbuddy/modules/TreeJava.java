@@ -151,7 +151,7 @@ public final class TreeJava extends Module {
         engine.persistence(store, new ResumeGate(world, this::resumeRefusal));
         engine.registerSharedOwner(WorldKnowledge.OWNER);
         engine.gates().connect(mining::ownsMining, engine.outputs()::ownBaritone);
-        mcSensors.screenOwner(() -> inventory.isOurs() || net.minecraft.client.Minecraft.getInstance().screen instanceof HunterMapScreen);
+        mcSensors.screenOwner(() -> inventory.isOurs() || net.minecraft.client.Minecraft.getInstance().gui.screen() instanceof HunterMapScreen);
         engine.flightKeeper(new KeepFlying(world, baritone, engine.outputs()));
         engine.registerRoutine(new GateSurvivalRoutine());
         engine.registerRoutine(new GateCombatRoutine(world, baritone, engine.outputs()));
@@ -336,7 +336,7 @@ public final class TreeJava extends Module {
         mc.schedule(() -> {
             if (!world.available()) return;
             mc.disconnectFromWorld(Component.literal(report.detail()));
-            mc.setScreen(new AlertScreen(() -> mc.setScreen(new TitleScreen()), Component.literal("TreeJava stopped"), Component.literal(CoordinateCensor.apply(report.detail()))));
+            mc.gui.setScreen(new AlertScreen(() -> mc.gui.setScreen(new TitleScreen()), Component.literal("TreeJava stopped"), Component.literal(CoordinateCensor.apply(report.detail()))));
         });
     }
 

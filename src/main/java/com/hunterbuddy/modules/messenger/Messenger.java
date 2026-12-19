@@ -166,7 +166,7 @@ public class Messenger extends Module {
         if (!message.incoming()) return true;
 
         conversation.addUnread();
-        boolean chatOpen = mc.screen instanceof ChatScreen;
+        boolean chatOpen = mc.gui.screen() instanceof ChatScreen;
         if (chatOpen && cfg.autoOpen.get()) overlay.openWindow(conversation.peer(), false);
 
         playSound();
@@ -296,12 +296,12 @@ public class Messenger extends Module {
 
     public void openChat(String peer) {
         conversation(peer);
-        mc.setScreen(new ChatScreen("", false));
+        mc.gui.setScreen(new ChatScreen("", false));
         overlay.openWindow(peer, false);
     }
 
     private void openLast() {
-        if (!isActive() || mc.screen != null || lastPeer == null) return;
+        if (!isActive() || mc.gui.screen() != null || lastPeer == null) return;
         openChat(lastPeer);
     }
 

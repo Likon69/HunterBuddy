@@ -27,7 +27,7 @@ public class StealOrDumpStage extends Stage {
     @Override
     public boolean work() {
         if (!super.mainModule.isTimeToClear()) return true;
-        if (!(client.screen instanceof ContainerScreen chestScreen)) return finish();
+        if (!(client.gui.screen() instanceof ContainerScreen chestScreen)) return finish();
         if (type == Type.STEAL && this.stoleCount >= type.stacksCount()) return finish();
         AbstractContainerMenu handler = chestScreen.getMenu();
         int playerInvOffset = SlotUtils.indexToId(SlotUtils.MAIN_START);
@@ -54,7 +54,7 @@ public class StealOrDumpStage extends Stage {
     }
 
     private boolean finish() {
-        if (client.screen != null) client.screen.onClose();
+        if (client.gui.screen() != null) client.gui.screen().onClose();
         return true;
     }
 

@@ -56,6 +56,6 @@ final class DimensionCache {
     }
 
     private static double chunkDistance(FlowChunk chunk, ChunkPos centre) {
-        return Math.hypot(chunk.pos().x - centre.x, chunk.pos().z - centre.z);
+        return Math.hypot(chunk.pos().x() - centre.x(), chunk.pos().z() - centre.z());
     }
 }
