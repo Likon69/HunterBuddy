@@ -7,6 +7,9 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.orbit.EventHandler;
+import net.minecraft.world.clock.ClockNetworkState;
+
+import java.util.Map;
 
 // Replaces the RusherHack "ClientSideTime" / "TimeChanger" feature.
 // Sets the client-side world time of day each tick so the server time is
@@ -33,8 +36,8 @@ public class ClientSideTime extends Module {
     @EventHandler
     private void onTick(TickEvent.Post event) {
         if (mc.level != null) {
-            long t = time.get();
-            mc.level.setTimeFromServer(t, t, false);
+            mc.level.dimensionType().defaultClock().ifPresent(clock -> mc.level.clockManager().handleUpdates(
+                mc.level.getGameTime(), Map.of(clock, new ClockNetworkState(time.get(), 0.0F, 0.0F))));
         }
     }
 }

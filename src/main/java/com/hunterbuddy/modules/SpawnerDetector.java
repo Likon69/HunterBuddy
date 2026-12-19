@@ -123,6 +123,7 @@ import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.BaseRailBlock;
 import net.minecraft.world.level.block.BaseTorchBlock;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LanternBlock;
@@ -131,7 +132,6 @@ import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.BeaconBlockEntity;
-import net.minecraft.world.level.block.entity.BedBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.CrafterBlockEntity;
@@ -2374,7 +2374,6 @@ public class SpawnerDetector extends Module {
     }
 
     private static String playerBlockEntityType(BlockEntity be) {
-        if (be instanceof BedBlockEntity) return "bed";
         if (be instanceof AbstractFurnaceBlockEntity) return "furnace";
         if (be instanceof EnchantingTableBlockEntity) return "enchanting_table";
         if (be instanceof HangingSignBlockEntity) return "hanging_sign";
@@ -2406,6 +2405,7 @@ public class SpawnerDetector extends Module {
     }
 
     private static String playerBlockType(Block block) {
+        if (block instanceof BedBlock) return "bed";
         if (block == Blocks.CRAFTING_TABLE) return "crafting_table";
         if (block == Blocks.ANVIL) return "anvil";
         if (block == Blocks.CHIPPED_ANVIL) return "chipped_anvil";
