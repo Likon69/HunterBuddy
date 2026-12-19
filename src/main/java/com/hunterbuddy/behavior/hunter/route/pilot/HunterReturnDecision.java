@@ -350,8 +350,8 @@ final class HunterReturnDecision {
             return HunterFrontPath.NOWHERE;
         }
         if (!current.active()) {
-            if (orders.forcedActive() && exits.byId(orders.requestedExit()).filter(exits::inArea).filter(HunterExitRegistry::user).isPresent()) {
-                orders.flyDirectToUserPoint();
+            if (orders.forcedActive() && exits.byId(orders.requestedExit()).filter(exits::inArea).isPresent()) {
+                orders.flyDirectToOrderedPoint();
                 return closed;
             }
             if (orders.forcedActive()) orders.finishOrder(orders.requestedExit(), HunterOrderState.REFUSED, "no flown path to this point yet");
