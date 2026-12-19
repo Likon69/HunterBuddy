@@ -7,7 +7,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
@@ -60,7 +59,7 @@ public final class SignStyler {
 
     private Item missingItem(SignText current) {
         DyeColor wanted = target.dye();
-        if (wanted != null && current.getColor() != wanted) return DyeItem.byColor(wanted);
+        if (wanted != null && current.getColor() != wanted) return Items.DYE.pick(wanted);
         if (target.glowing() != current.hasGlowingText()) return target.glowing() ? Items.GLOW_INK_SAC : Items.INK_SAC;
         return null;
     }

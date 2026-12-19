@@ -17,7 +17,7 @@ public final class ShulkerSignature {
 
     private ShulkerSignature(String item, ItemContainerContents contents, WorldReader world) {
         this.item = item;
-        this.contents = ItemContainerContents.fromItems(contents.stream().toList());
+        this.contents = ItemContainerContents.fromItems(contents.allItemsCopyStream().toList());
         com.google.gson.JsonObject data = new com.google.gson.JsonObject();
         data.addProperty("item", item);
         data.add("contents", ItemContainerContents.CODEC.encodeStart(world.client().level.registryAccess().createSerializationContext(JsonOps.INSTANCE), this.contents).getOrThrow());
@@ -52,14 +52,14 @@ public final class ShulkerSignature {
 
     public boolean matches(ItemStack stack) {
         return matchesItem(stack)
-            && contents.equals(ItemContainerContents.fromItems(stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).stream().toList()));
+            && contents.equals(ItemContainerContents.fromItems(stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).allItemsCopyStream().toList()));
     }
 
     boolean matchesItem(ItemStack stack) {
         return isShulker(stack) && BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals(item);
     }
 
-    public boolean empty() { return contents.nonEmptyStream().findAny().isEmpty(); }
+    public boolean empty() { return contents.nonEmptyItemCopyStream().findAny().isEmpty(); }
     public boolean same(ShulkerSignature other) { return item.equals(other.item) && contents.equals(other.contents); }
     public boolean matchesContents(List<ItemStack> stacks) { return stacks.size() == 27 && contents.equals(ItemContainerContents.fromItems(stacks)); }
     public boolean matchesBlock(net.minecraft.world.level.block.state.BlockState state) {

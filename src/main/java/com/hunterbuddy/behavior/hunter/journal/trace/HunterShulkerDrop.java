@@ -23,7 +23,7 @@ public final class HunterShulkerDrop {
         for (ItemEntity entity : nearby) {
             ItemStack stack = entity.getItem();
             route.runtime().log("PICKUP_ITEM item=" + BuiltInRegistries.ITEM.getKey(stack.getItem()) + " count=" + stack.getCount() + " filter=" + shulker.filter().test(stack)
-                + " alive=" + entity.isAlive() + " contents=" + stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyStream().count());
+                + " alive=" + entity.isAlive() + " contents=" + stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyItemCopyStream().count());
         }
     }
 }

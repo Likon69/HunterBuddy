@@ -24,7 +24,7 @@ public final class ShulkerContents {
 
         ItemContainerContents container = shulker.get(DataComponents.CONTAINER);
         if (container != null) {
-            container.stream().forEach(inner -> {
+            container.allItemsCopyStream().forEach(inner -> {
                 if (!inner.isEmpty()) totals.merge(inner.getItem(), inner.getCount(), Integer::sum);
             });
             if (!totals.isEmpty()) return totals;
@@ -66,7 +66,7 @@ public final class ShulkerContents {
 
         ItemContainerContents container = shulker.get(DataComponents.CONTAINER);
         if (container != null) {
-            container.stream().forEach(inner -> {
+            container.allItemsCopyStream().forEach(inner -> {
                 if (!inner.isEmpty()) result.add(inner.copy());
             });
             if (!result.isEmpty()) return result;
