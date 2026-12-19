@@ -2761,7 +2761,8 @@ public class AutoFlyingRegear extends Module {
                   if (container != null) {
                      boolean hasTargetItem = false;
 
-                     for (ItemStack contentStack : container.nonEmptyItems()) {
+                     for (var template : container.nonEmptyItems()) {
+                        ItemStack contentStack = template.create();
                         Item item = contentStack.getItem();
                         if (this.processingElytras && item == Items.ELYTRA) {
                            int maxDurability = contentStack.getMaxDamage();

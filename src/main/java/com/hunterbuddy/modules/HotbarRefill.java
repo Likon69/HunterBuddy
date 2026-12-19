@@ -16,6 +16,7 @@ import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ArrowItem;
@@ -375,7 +376,7 @@ public class HotbarRefill extends Module {
 
     private String displayName(ItemStack stack) {
         Component custom = stack.get(DataComponents.CUSTOM_NAME);
-        return custom != null ? custom.getString() : stack.getItem().getName().getString();
+        return custom != null ? custom.getString() : stack.getItem().components().getOrDefault(DataComponents.ITEM_NAME, CommonComponents.EMPTY).getString();
     }
 
     private int findSource(ItemStack target) {

@@ -13,6 +13,7 @@ import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.player.SlotUtils;
 import meteordevelopment.orbit.EventHandler;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -494,7 +495,7 @@ public class AutoEatSync extends Module {
         if (debug.get()) {
             Vec3 velocity = mc.player.getDeltaMovement();
             double hSpeed = Math.hypot(velocity.x, velocity.z);
-            info("[AutoEatSync] eating " + stackAt(eatSlot).getItem().getName().getString() + " — context " + currentContext()
+            info("[AutoEatSync] eating " + stackAt(eatSlot).getItem().components().getOrDefault(DataComponents.ITEM_NAME, CommonComponents.EMPTY).getString() + " — context " + currentContext()
                 + (emergencyMeal ? (fireworksHeld ? ", emergency, baritone rockets held" : ", emergency") : "")
                 + ", hunger " + mc.player.getFoodData().getFoodLevel() + ", health " + mc.player.getHealth()
                 + ", speed " + String.format("%.2f", hSpeed) + " b/t");

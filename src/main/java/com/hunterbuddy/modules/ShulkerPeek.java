@@ -11,6 +11,8 @@ import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.settings.StringSetting;
 import meteordevelopment.meteorclient.systems.modules.Module;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -92,7 +94,7 @@ public class ShulkerPeek extends Module {
         boolean mixed = totals.size() > 1;
 
         if (debugMode.get()) {
-            String text = "Items: " + totals.size() + ", Most: " + main.getName().getString() + " x" + mainTotal;
+            String text = "Items: " + totals.size() + ", Most: " + main.components().getOrDefault(DataComponents.ITEM_NAME, CommonComponents.EMPTY).getString() + " x" + mainTotal;
             ctx.text(mc.font, text, x, y - 10, 0xFFFFFFFF, true);
         }
 
