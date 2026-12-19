@@ -9,7 +9,7 @@ import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonSurface;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 final class HunterMapBotButton {
@@ -34,7 +34,7 @@ final class HunterMapBotButton {
 
     boolean hit(int left, Font text, double x, double y) { return x >= left && x < left + width(text) && y >= TOP && y < TOP + HEIGHT; }
 
-    void draw(GuiGraphics context, Font text, int left, HunterMapMouse mouse) {
+    void draw(GuiGraphicsExtractor context, Font text, int left, HunterMapMouse mouse) {
         boolean hovered = hit(left, text, mouse.x(), mouse.y());
         HunterMapButtonSurface.draw(context, new HunterMapButtonSurface.Bounds(left, TOP, left + width(text), TOP + HEIGHT), HunterMapButtonStyle.SECONDARY,
             hovered ? HunterMapButtonSurface.Interaction.HOVERED : HunterMapButtonSurface.Interaction.IDLE);

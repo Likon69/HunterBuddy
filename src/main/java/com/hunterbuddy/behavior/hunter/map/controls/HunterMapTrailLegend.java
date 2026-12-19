@@ -7,7 +7,7 @@ import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public final class HunterMapTrailLegend {
     public record Bounds(int width, int top, int bottom) {}
@@ -35,7 +35,7 @@ public final class HunterMapTrailLegend {
         this.overlay = overlay;
     }
 
-    public void draw(GuiGraphics context, Font text, Bounds bounds) {
+    public void draw(GuiGraphicsExtractor context, Font text, Bounds bounds) {
         var view = dimension.get();
         int rows = overlay.getAsBoolean() ? 3 : 2;
         int row = ROW + HunterMapFont.extra(text);
@@ -55,13 +55,13 @@ public final class HunterMapTrailLegend {
         }
     }
 
-    private void band(GuiGraphics context, Font text, int top, int width, String label, HunterAtlasCellKind kind) {
+    private void band(GuiGraphicsExtractor context, Font text, int top, int width, String label, HunterAtlasCellKind kind) {
         int left = footprint.left() + PADDING + 2;
         context.fill(left, top, left + SWATCH, top + HunterMapFont.height(text), kind.color());
         HunterMapFont.draw(context, text, HunterMapFont.trim(text, label, Math.max(0, width - SWATCH - PADDING * 3)), left + SWATCH + PADDING, top, LEGEND_TEXT);
     }
 
-    private void row(GuiGraphics context, Font text, int top, int width, String label, int color, int thickness) {
+    private void row(GuiGraphicsExtractor context, Font text, int top, int width, String label, int color, int thickness) {
         int left = footprint.left() + PADDING + 2, middle = top + HunterMapFont.height(text) / 2;
         for (int dash = 0; dash < SWATCH; dash += DASH * 2) context.fill(left + dash, middle, left + dash + DASH, middle + thickness, color);
         HunterMapFont.draw(context, text, HunterMapFont.trim(text, label, Math.max(0, width - SWATCH - PADDING * 3)), left + SWATCH + PADDING, top, LEGEND_TEXT);

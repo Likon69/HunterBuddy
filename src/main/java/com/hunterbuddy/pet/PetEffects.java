@@ -3,7 +3,7 @@ package com.hunterbuddy.pet;
 import java.util.Arrays;
 import java.util.Random;
 import meteordevelopment.meteorclient.MeteorClient;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
@@ -176,7 +176,7 @@ public final class PetEffects {
         }
     }
 
-    public void render(GuiGraphics context, PetResources.Rig rig, float size) {
+    public void render(GuiGraphicsExtractor context, PetResources.Rig rig, float size) {
         Matrix3x2fStack matrices = context.pose();
         float scale = size / rig.height();
         for (int i = 0; i < BOTTLES; i++) {
@@ -198,7 +198,7 @@ public final class PetEffects {
                 int radius = 1 + (int) ((2.7f - remaining[i]) * 2);
                 context.fill(x - radius, y - radius, x + radius, y + radius, (alpha << 24) | 0x999999);
             } else if (kind[i] == 1) context.fill(x, y, x + 2, y + 3, (alpha << 24) | 0x7aab78);
-            else context.drawString(MeteorClient.mc.font,
+            else context.text(MeteorClient.mc.font,
                 WORDS[kind[i] - 2], x, y, (alpha << 24) | 0xffefbb);
         }
     }

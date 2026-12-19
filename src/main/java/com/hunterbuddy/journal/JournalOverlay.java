@@ -10,7 +10,7 @@ import java.util.function.ToDoubleFunction;
 import meteordevelopment.meteorclient.MeteorClient;
 import com.hunterbuddy.hud.text.HudText;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.hunterbuddy.hud.text.OverlayPass;
 import org.lwjgl.glfw.GLFW;
 
@@ -94,7 +94,7 @@ public final class JournalOverlay {
         font++;
     }
 
-    public void render(GuiGraphics context, boolean chat) {
+    public void render(GuiGraphicsExtractor context, boolean chat) {
         if (chat && !chatSeen) {
             chatSeen = true;
             if (config.autoOpen.get()) { open = true; focused = false; rows.end(); refreshAt = 0; }

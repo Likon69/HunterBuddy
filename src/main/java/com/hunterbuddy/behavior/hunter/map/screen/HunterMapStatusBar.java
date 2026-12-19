@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -67,7 +67,7 @@ final class HunterMapStatusBar {
 
     private int top() { return screen.height - HunterMapFooterBar.HEIGHT; }
 
-    void draw(GuiGraphics context, HunterMapMouse pointer, int dockWidth) {
+    void draw(GuiGraphicsExtractor context, HunterMapMouse pointer, int dockWidth) {
         footer.draw(context, text.get(), screen.width, screen.height, HunterJournal.get().tally().report(),
             sampledAtlas == null ? HunterAtlasPlan.NONE : sampledAtlas.plan(), HunterLavaFlowSwitch.label() + " | " + HunterSeenPortalSwitch.label() + " | " + HunterTrailKindSwitch.label(), pointer, dockWidth);
     }
@@ -76,7 +76,7 @@ final class HunterMapStatusBar {
 
     HunterScreenBox dock(int height) { return footer.dock(screen.height, height); }
 
-    void tooltip(GuiGraphics context, HunterMapMouse pointer) {
+    void tooltip(GuiGraphicsExtractor context, HunterMapMouse pointer) {
         if (pointer.y() >= top() && pointer.y() < screen.height) HunterMapTooltip.show(text.get(), tooltip, pointer.x(), pointer.y());
     }
 }

@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hunter.map.scale;
 
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 public final class HunterMapFont {
@@ -29,17 +29,17 @@ public final class HunterMapFont {
 
     public static String trim(Font font, String text, int width) { return font.plainSubstrByWidth(text, (int) Math.floor(width / factor())); }
 
-    public static void draw(GuiGraphics context, Font font, String text, int x, int y, int color) { draw(context, font, text, x, y, color, 1); }
+    public static void draw(GuiGraphicsExtractor context, Font font, String text, int x, int y, int color) { draw(context, font, text, x, y, color, 1); }
 
-    public static void draw(GuiGraphics context, Font font, String text, int x, int y, int color, double relative) {
-        place(context, x, y, factor(relative), () -> context.drawString(font, text, 0, 0, color, true));
+    public static void draw(GuiGraphicsExtractor context, Font font, String text, int x, int y, int color, double relative) {
+        place(context, x, y, factor(relative), () -> context.text(font, text, 0, 0, color, true));
     }
 
-    public static void draw(GuiGraphics context, Font font, Component text, int x, int y, int color) {
-        place(context, x, y, factor(1), () -> context.drawString(font, text, 0, 0, color, true));
+    public static void draw(GuiGraphicsExtractor context, Font font, Component text, int x, int y, int color) {
+        place(context, x, y, factor(1), () -> context.text(font, text, 0, 0, color, true));
     }
 
-    private static void place(GuiGraphics context, int x, int y, double factor, Runnable drawing) {
+    private static void place(GuiGraphicsExtractor context, int x, int y, double factor, Runnable drawing) {
         double screen = HunterMapUiScale.chosen();
         float scale = (float) factor;
         var matrices = context.pose();

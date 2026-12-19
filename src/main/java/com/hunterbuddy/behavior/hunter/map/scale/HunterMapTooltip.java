@@ -5,7 +5,7 @@ import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 public final class HunterMapTooltip {
@@ -37,7 +37,7 @@ public final class HunterMapTooltip {
         pending = new Pending(text, List.of(Component.literal(label)), x, y, true, swatch);
     }
 
-    public static void flush(GuiGraphics context) {
+    public static void flush(GuiGraphicsExtractor context) {
         Pending shown = pending;
         pending = null;
         if (shown == null) return;
@@ -55,7 +55,7 @@ public final class HunterMapTooltip {
         for (int index = 0; index < shown.lines().size(); index++) HunterMapFont.draw(context, font, shown.lines().get(index), x + PADDING, y + PADDING + index * line, TEXT);
     }
 
-    private static void drawBounded(GuiGraphics context, Pending shown) {
+    private static void drawBounded(GuiGraphicsExtractor context, Pending shown) {
         String label = CoordinateCensor.apply(shown.lines().getFirst().getString());
         var metrics = HunterMapUiScale.Metrics.now();
         Font font = shown.text();

@@ -8,7 +8,7 @@ import meteordevelopment.meteorclient.events.render.Render2DEvent;
 import meteordevelopment.meteorclient.utils.render.NametagUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
 
@@ -32,7 +32,7 @@ public final class WaypointLabel {
         if (target == null) return;
         Vector3d screen = new Vector3d(target.x, target.y + LABEL_LIFT, target.z);
         if (!NametagUtils.to2D(screen, scale)) return;
-        draw(event.drawContext, screen, lines(follower, showFinal), color);
+        draw(event.graphics, screen, lines(follower, showFinal), color);
     }
 
     private static boolean hasMeaningfulTarget(WaypointFollower follower) {
@@ -56,7 +56,7 @@ public final class WaypointLabel {
         return TravelFormat.formatDistance(distance) + " - " + eta;
     }
 
-    private static void draw(GuiGraphics context, Vector3d screen, List<String> lines, SettingColor color) {
+    private static void draw(GuiGraphicsExtractor context, Vector3d screen, List<String> lines, SettingColor color) {
         int packed = new Color(color.r, color.g, color.b, 255).getPacked();
         NametagUtils.begin(screen, context);
         for (int i = 0; i < lines.size(); i++) {
@@ -64,7 +64,7 @@ public final class WaypointLabel {
             int width = MeteorClient.mc.font.width(text);
             int top = i * LINE_HEIGHT;
             context.fill(-width / 2 - PADDING, top - PADDING, width / 2 + PADDING, top + TEXT_HEIGHT + PADDING, BACKGROUND);
-            context.drawString(MeteorClient.mc.font, text, -width / 2, top, packed, true);
+            context.text(MeteorClient.mc.font, text, -width / 2, top, packed, true);
         }
         NametagUtils.end(context);
     }

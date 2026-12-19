@@ -851,7 +851,7 @@ public class EntityView extends Module {
 
             if (!NametagUtils.to2D(pos, scale)) continue;
 
-            NametagUtils.begin(pos, event.drawContext);
+            NametagUtils.begin(pos, event.graphics);
 
             text.begin(1.0, false, true);
             double width = text.getWidth(label);
@@ -869,7 +869,7 @@ public class EntityView extends Module {
             text.render(label, -width / 2.0, -height, itemColor.get(), shadow);
             text.end();
 
-            NametagUtils.end(event.drawContext);
+            NametagUtils.end(event.graphics);
         }
     }
 
@@ -960,7 +960,7 @@ public class EntityView extends Module {
     private void begin(Render2DEvent event, Layout layout) {
         pos.set(layout.screenX, layout.screenY + layout.push, 0.0);
         NametagUtils.scale = layout.scale;
-        NametagUtils.begin(pos, event.drawContext);
+        NametagUtils.begin(pos, event.graphics);
     }
 
     private void drawBackground(Render2DEvent event, Layout layout) {
@@ -976,7 +976,7 @@ public class EntityView extends Module {
             fade(backgroundColor.get(), alphaOf(layout)));
         Renderer2D.COLOR.render();
 
-        NametagUtils.end(event.drawContext);
+        NametagUtils.end(event.graphics);
     }
 
     private void drawIcons(Render2DEvent event, Layout layout) {
@@ -990,7 +990,7 @@ public class EntityView extends Module {
 
             if (!stack.isEmpty()) {
                 double iconX = x + (layout.cellWidths[i] - layout.iconSize) / 2.0;
-                RenderUtils.drawItem(event.drawContext, stack,
+                RenderUtils.drawItem(event.graphics, stack,
                     (int) Math.round(iconX), (int) Math.round(iconTop),
                     layout.iconScale, true, null, false);
             }
@@ -998,7 +998,7 @@ public class EntityView extends Module {
             x += layout.cellWidths[i] + layout.spacing;
         }
 
-        NametagUtils.end(event.drawContext);
+        NametagUtils.end(event.graphics);
     }
 
     /** Everything that has to sit above the icons: text, then the occlusion scrim. */
@@ -1052,7 +1052,7 @@ public class EntityView extends Module {
             }
         }
 
-        NametagUtils.end(event.drawContext);
+        NametagUtils.end(event.graphics);
     }
 
     private void drawDurability(TextRenderer text, ItemStack stack, double x, double y, float alpha, boolean shadow) {

@@ -7,7 +7,7 @@ import com.hunterbuddy.behavior.hunter.map.menus.HunterMapMenu;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import java.util.List;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
@@ -46,7 +46,7 @@ public final class HunterMapLegend implements HunterMapMenu {
     }
 
     @Override public void draw(Display viewport) {
-        GuiGraphics context = viewport.context();
+        GuiGraphicsExtractor context = viewport.context();
         Font text = viewport.text();
         int header = HEADER + HunterMapFont.extra(text);
         var rows = HunterMapLegendContent.rows();
@@ -59,7 +59,7 @@ public final class HunterMapLegend implements HunterMapMenu {
         if (tooltip != null) HunterMapTooltip.show(text, Component.literal(tooltip), viewport.mouse().x(), viewport.mouse().y());
     }
 
-    private String drawRows(GuiGraphics context, Font text, Display viewport, List<HunterMapLegendContent.Entry> rows) {
+    private String drawRows(GuiGraphicsExtractor context, Font text, Display viewport, List<HunterMapLegendContent.Entry> rows) {
         String tooltip = null;
         int header = HEADER + HunterMapFont.extra(text);
         int rowHeight = HunterMapFont.height(text) + ROW_GAP;
@@ -77,7 +77,7 @@ public final class HunterMapLegend implements HunterMapMenu {
         return tooltip;
     }
 
-    private static void drawSymbol(GuiGraphics context, HunterMapLegendContent.Entry row, int x, int y) {
+    private static void drawSymbol(GuiGraphicsExtractor context, HunterMapLegendContent.Entry row, int x, int y) {
         switch (row.symbol()) {
             case SECTION -> {}
             case SWATCH -> context.fill(x, y, x + SWATCH, y + SWATCH, row.color());

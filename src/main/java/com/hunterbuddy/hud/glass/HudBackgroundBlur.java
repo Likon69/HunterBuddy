@@ -27,7 +27,7 @@ import meteordevelopment.meteorclient.renderer.MeteorVertexFormats;
 import meteordevelopment.meteorclient.renderer.Renderer2D;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.Utils;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.DynamicUniformStorage;
 import net.minecraft.resources.Identifier;
 
@@ -59,7 +59,7 @@ public final class HudBackgroundBlur implements AutoCloseable {
     private int loadedStrength;
     private boolean available;
     private boolean prepared;
-    private GuiGraphics frame;
+    private GuiGraphicsExtractor frame;
     private int masks;
 
     private HudBackgroundBlur(long interval) {
@@ -80,7 +80,7 @@ public final class HudBackgroundBlur implements AutoCloseable {
     }
 
     public void begin(int strength) {
-        GuiGraphics current = HudRenderer.INSTANCE.drawContext;
+        GuiGraphicsExtractor current = HudRenderer.INSTANCE.graphics;
         if (bounded || current != frame || strength != this.strength) {
             frame = current;
             prepared = false;

@@ -108,11 +108,11 @@ public class MineRender {
 
             String text = String.valueOf(i + 1);
             int width = this.mc.font.width(text);
-            NametagUtils.begin(screen, e.drawContext);
-            e.drawContext.fill(-width / 2 - 2, -1, width / 2 + 2, 9, new Color(0, 0, 0, 150).getPacked());
-            e.drawContext.drawString(this.mc.font, text, -width / 2, 0,
+            NametagUtils.begin(screen, e.graphics);
+            e.graphics.fill(-width / 2 - 2, -1, width / 2 + 2, 9, new Color(0, 0, 0, 150).getPacked());
+            e.graphics.text(this.mc.font, text, -width / 2, 0,
                 new Color(look.queue().r, look.queue().g, look.queue().b, 255).getPacked(), true);
-            NametagUtils.end(e.drawContext);
+            NametagUtils.end(e.graphics);
         }
     }
 

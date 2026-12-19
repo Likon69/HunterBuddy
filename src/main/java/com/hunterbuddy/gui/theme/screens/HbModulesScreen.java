@@ -15,7 +15,7 @@ import meteordevelopment.meteorclient.gui.widgets.containers.WWindow;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.Utils;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 import java.util.ArrayList;
 import java.util.List;
@@ -136,7 +136,7 @@ public class HbModulesScreen extends ModulesScreen {
     }
 
     @Override
-    public void renderCustom(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    public void renderCustom(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         ((HbGuiTheme) theme).inClickGui(() -> super.renderCustom(context, mouseX, mouseY, delta));
     }
 

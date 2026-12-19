@@ -4085,11 +4085,11 @@ public class ChunkRadar extends Module {
         int width = mc.font.width(text);
         SettingColor color = lineColor.get();
 
-        NametagUtils.begin(screen, event.drawContext);
-        event.drawContext.fill(-width / 2 - 2, -1, width / 2 + 2, 9, new Color(0, 0, 0, 150).getPacked());
-        event.drawContext.drawString(mc.font, text, -width / 2, 0,
+        NametagUtils.begin(screen, event.graphics);
+        event.graphics.fill(-width / 2 - 2, -1, width / 2 + 2, 9, new Color(0, 0, 0, 150).getPacked());
+        event.graphics.text(mc.font, text, -width / 2, 0,
             new Color(color.r, color.g, color.b, 255).getPacked(), true);
-        NametagUtils.end(event.drawContext);
+        NametagUtils.end(event.graphics);
     }
 
     // Read by the HUD

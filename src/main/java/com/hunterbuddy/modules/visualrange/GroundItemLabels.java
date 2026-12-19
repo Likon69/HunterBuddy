@@ -52,12 +52,12 @@ public final class GroundItemLabels {
         String text = describe(item.getItem(), at.distanceTo(player));
         int width = MeteorClient.mc.font.width(text);
         SettingColor color = settings.beamColor.get();
-        NametagUtils.begin(screen, event.drawContext);
-        event.drawContext.fill(
+        NametagUtils.begin(screen, event.graphics);
+        event.graphics.fill(
             -width / 2 - PADDING, -PADDING, width / 2 + PADDING, TEXT_HEIGHT + PADDING, BACKGROUND);
-        event.drawContext.drawString(
+        event.graphics.text(
             MeteorClient.mc.font, text, -width / 2, 0, new Color(color.r, color.g, color.b, 255).getPacked(), true);
-        NametagUtils.end(event.drawContext);
+        NametagUtils.end(event.graphics);
     }
 
     private static String describe(ItemStack stack, double distance) {

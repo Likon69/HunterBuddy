@@ -1,7 +1,7 @@
 package com.hunterbuddy.behavior.hunter.map.menus;
 
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public final class HunterMapCheckBox {
     public static final int SIZE = 10;
@@ -10,7 +10,7 @@ public final class HunterMapCheckBox {
 
     private HunterMapCheckBox() {}
 
-    public static void draw(GuiGraphics context, int x, int y, boolean checked) {
+    public static void draw(GuiGraphicsExtractor context, int x, int y, boolean checked) {
         context.fill(x, y, x + SIZE, y + SIZE, HunterMapTheme.BORDER);
         context.fill(x + 1, y + 1, x + SIZE - 1, y + SIZE - 1, checked ? HunterMapTheme.NAVIGATION : HunterMapTheme.PANEL);
         if (!checked) return;

@@ -7,7 +7,7 @@ import com.hunterbuddy.journal.JournalSettings;
 import meteordevelopment.meteorclient.settings.Settings;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public final class LogDockEntry implements DockEntry {
     private JournalSettings config;
@@ -69,7 +69,7 @@ public final class LogDockEntry implements DockEntry {
     }
 
     @Override
-    public void render(GuiGraphics context, boolean chat) { overlay.render(context, chat); }
+    public void render(GuiGraphicsExtractor context, boolean chat) { overlay.render(context, chat); }
 
     @Override
     public boolean click(double x, double y, int button) { return overlay.click(x, y, button); }

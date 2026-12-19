@@ -12,7 +12,7 @@ import com.hunterbuddy.behavior.hunter.map.theme.HunterMapIcons;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
@@ -52,7 +52,7 @@ final class HunterMapToolbar {
 
     int bottom() { return bottom; }
 
-    void draw(GuiGraphics context, int mouseX, int mouseY) {
+    void draw(GuiGraphicsExtractor context, int mouseX, int mouseY) {
         for (int index = 0; index < buttons.size(); index++) {
             HunterMapButton button = buttons.get(index);
             var bounds = positions.bounds(button.tool());

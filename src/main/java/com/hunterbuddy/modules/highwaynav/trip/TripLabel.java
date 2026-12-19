@@ -7,7 +7,7 @@ import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.events.render.Render2DEvent;
 import meteordevelopment.meteorclient.utils.render.NametagUtils;
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.joml.Vector3d;
 
 final class TripLabel {
@@ -40,7 +40,7 @@ final class TripLabel {
     void render(Render2DEvent event, TempWaypoint waypoint) {
         Vector3d screen = new Vector3d(waypoint.x(), waypoint.y() + LABEL_LIFT, waypoint.z());
         if (!NametagUtils.to2D(screen, SCALE)) return;
-        draw(event.drawContext, screen, text());
+        draw(event.graphics, screen, text());
     }
 
     private String text() {
@@ -57,11 +57,11 @@ final class TripLabel {
         return seconds <= 0 ? 0 : Math.hypot(last.x() - first.x(), last.z() - first.z()) / seconds;
     }
 
-    private static void draw(GuiGraphics context, Vector3d screen, String text) {
+    private static void draw(GuiGraphicsExtractor context, Vector3d screen, String text) {
         int width = MeteorClient.mc.font.width(text);
         NametagUtils.begin(screen, context);
         context.fill(-width / 2 - PADDING, -PADDING, width / 2 + PADDING, TEXT_HEIGHT + PADDING, BACKGROUND);
-        context.drawString(MeteorClient.mc.font, text, -width / 2, 0, TEXT, true);
+        context.text(MeteorClient.mc.font, text, -width / 2, 0, TEXT, true);
         NametagUtils.end(context);
     }
 }

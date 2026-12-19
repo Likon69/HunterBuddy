@@ -10,7 +10,7 @@ import com.hunterbuddy.behavior.hunter.map.theme.HunterMapIcons;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBotPause;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBotStatus;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
@@ -40,7 +40,7 @@ final class HunterMapPauseButton {
         return x >= left && x < left + width(text) && y >= TOP && y < TOP + HEIGHT;
     }
 
-    void draw(GuiGraphics context, Font text, int screenWidth, HunterMapMouse mouse) {
+    void draw(GuiGraphicsExtractor context, Font text, int screenWidth, HunterMapMouse mouse) {
         if (!visible()) return;
         boolean enabled = enabled(HunterBotPause.available(), HunterBotStatus.current());
         boolean hovered = enabled && hit(text, screenWidth, mouse.x(), mouse.y());

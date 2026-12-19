@@ -6,15 +6,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 final class HunterAtlasPixels implements HunterAtlasCanvas.Surface {
-    private final GuiGraphics context;
+    private final GuiGraphicsExtractor context;
     private final Font text;
     private final HunterAtlasData.Bounds screen;
     private final HunterAtlasTerrainTexture terrain;
 
-    HunterAtlasPixels(GuiGraphics context, Font text, HunterAtlasData.Bounds screen, HunterAtlasTerrainTexture terrain) {
+    HunterAtlasPixels(GuiGraphicsExtractor context, Font text, HunterAtlasData.Bounds screen, HunterAtlasTerrainTexture terrain) {
         this.context = context;
         this.text = text;
         this.screen = screen;

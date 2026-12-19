@@ -10,7 +10,7 @@ import meteordevelopment.meteorclient.settings.Setting;
 import meteordevelopment.meteorclient.settings.SettingGroup;
 import meteordevelopment.meteorclient.settings.StringSetting;
 import meteordevelopment.meteorclient.systems.modules.Module;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -74,7 +74,7 @@ public class ShulkerPeek extends Module {
         super(HunterBuddyAddon.LOGISTICS_CATEGORY, "shulker-peek", "Draws the main item of each shulker box over its icon, in inventories and on the hotbar.", "shulker-overview");
     }
 
-    public void drawOverlay(GuiGraphics ctx, int x, int y, ItemStack stack) {
+    public void drawOverlay(GuiGraphicsExtractor ctx, int x, int y, ItemStack stack) {
         if (stack.isEmpty()) return;
         if (!(stack.getItem() instanceof BlockItem blockItem) || !(blockItem.getBlock() instanceof ShulkerBoxBlock)) return;
 
@@ -93,7 +93,7 @@ public class ShulkerPeek extends Module {
 
         if (debugMode.get()) {
             String text = "Items: " + totals.size() + ", Most: " + main.getName().getString() + " x" + mainTotal;
-            ctx.drawString(mc.font, text, x, y - 10, 0xFFFFFFFF, true);
+            ctx.text(mc.font, text, x, y - 10, 0xFFFFFFFF, true);
         }
 
         int s = iconSize.get();
@@ -125,7 +125,7 @@ public class ShulkerPeek extends Module {
         ctx.pose().pushMatrix();
         ctx.pose().translate((float) cornerX, (float) cornerY);
         if (s != 16) ctx.pose().scale(s / 16f, s / 16f);
-        ctx.renderFakeItem(new ItemStack(main), 0, 0);
+        ctx.fakeItem(new ItemStack(main), 0, 0);
         ctx.pose().popMatrix();
 
         String indicator = multipleIndicator.get();
@@ -135,7 +135,7 @@ public class ShulkerPeek extends Module {
             ctx.pose().pushMatrix();
             ctx.pose().translate(x + 16 - 1 - w * k, (float) (y + 1));
             ctx.pose().scale(k, k);
-            ctx.drawString(mc.font, indicator, 0, 0, 0xFFFFFF00, true);
+            ctx.text(mc.font, indicator, 0, 0, 0xFFFFFF00, true);
             ctx.pose().popMatrix();
         }
     }

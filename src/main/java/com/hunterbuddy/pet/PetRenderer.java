@@ -1,7 +1,7 @@
 package com.hunterbuddy.pet;
 
 import meteordevelopment.meteorclient.MeteorClient;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.joml.Matrix3x2fStack;
 
 public final class PetRenderer {
@@ -42,7 +42,7 @@ public final class PetRenderer {
         anchorY = eyeY;
     }
 
-    public void render(GuiGraphics context, PetResources.Rig rig, PetMotion motion, PetPose pose,
+    public void render(GuiGraphicsExtractor context, PetResources.Rig rig, PetMotion motion, PetPose pose,
                        PetEffects effects, PetDialogue dialogue, PetFullPose fullPose, float size, float delta) {
         Matrix3x2fStack matrices = context.pose();
         float x = motion.previousX + (motion.x - motion.previousX) * delta;
@@ -74,11 +74,11 @@ public final class PetRenderer {
         matrices.translate(left, top);
         matrices.scale(textScale, textScale);
         context.fill(0, 0, bubbleWidth, bubbleHeight, 0xe81b1c24);
-        for (int i = 0; i < line.text.length; i++) context.drawString(MeteorClient.mc.font, line.text[i], 6, 5 + i * 10, 0xfff8f4e8, false);
+        for (int i = 0; i < line.text.length; i++) context.text(MeteorClient.mc.font, line.text[i], 6, 5 + i * 10, 0xfff8f4e8, false);
         matrices.popMatrix();
     }
 
-    private void whole(GuiGraphics context, PetResources.Rig rig, PetResources.FullPose pose, float age, int direction,
+    private void whole(GuiGraphicsExtractor context, PetResources.Rig rig, PetResources.FullPose pose, float age, int direction,
                        float size, float breathing, float alpha, float x, float y) {
         Matrix3x2fStack matrices = context.pose();
         image.update(pose, rig.height(), size, age, direction, breathing, x, y);
@@ -96,7 +96,7 @@ public final class PetRenderer {
         matrices.translate(-x, 0);
     }
 
-    private void puppet(GuiGraphics context, PetResources.Rig rig, PetMotion motion, float alpha) {
+    private void puppet(GuiGraphicsExtractor context, PetResources.Rig rig, PetMotion motion, float alpha) {
         if (!motion.hiding) {
             parts(context, rig, motion.direction, alpha);
             return;
@@ -106,11 +106,11 @@ public final class PetRenderer {
         context.disableScissor();
     }
 
-    private void parts(GuiGraphics context, PetResources.Rig rig, int direction, float alpha) {
+    private void parts(GuiGraphicsExtractor context, PetResources.Rig rig, int direction, float alpha) {
         for (PetResources.Part part : rig.parts()) part(context, part, direction, alpha);
     }
 
-    private void part(GuiGraphics context, PetResources.Part part, int direction, float alpha) {
+    private void part(GuiGraphicsExtractor context, PetResources.Part part, int direction, float alpha) {
         Matrix3x2fStack matrices = context.pose();
         matrices.pushMatrix();
         matrices.mul(skeleton.matrices[part.index()]);

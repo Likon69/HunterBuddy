@@ -76,7 +76,7 @@ import meteordevelopment.meteorclient.utils.render.color.Color;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import meteordevelopment.meteorclient.renderer.ShapeMode;
 import meteordevelopment.orbit.EventHandler;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.gui.screens.inventory.ShulkerBoxScreen;
 import net.minecraft.client.multiplayer.ClientChunkCache;
@@ -2880,7 +2880,7 @@ public class SpawnerDetector extends Module {
         event.renderer.line(maxX, minY, minZ, minX, minY, maxZ, color);
     }
 
-    private void drawTwoLineLabel(GuiGraphics ctx, String line1, String line2, Color stripe, float factor) {
+    private void drawTwoLineLabel(GuiGraphicsExtractor ctx, String line1, String line2, Color stripe, float factor) {
         var tr = mc.font;
         int w1 = tr.width(line1);
         int w2raw = line2 != null ? tr.width(line2) : 0;
@@ -2903,13 +2903,13 @@ public class SpawnerDetector extends Module {
 
         int textX = left + LABEL_STRIPE_WIDTH + LABEL_MARGIN;
         int textY = top + LABEL_MARGIN - 1;
-        ctx.drawString(tr, line1, textX, textY, new Color(255, 255, 255, (int) (255 * factor)).getPacked(), true);
+        ctx.text(tr, line1, textX, textY, new Color(255, 255, 255, (int) (255 * factor)).getPacked(), true);
 
         if (line2 != null) {
             ctx.pose().pushMatrix();
             ctx.pose().translate(textX, textY + fh + 1);
             ctx.pose().scale(LABEL_LINE2_SCALE, LABEL_LINE2_SCALE);
-            ctx.drawString(tr, line2, 0, 0, new Color(200, 200, 200, (int) (235 * factor)).getPacked(), true);
+            ctx.text(tr, line2, 0, 0, new Color(200, 200, 200, (int) (235 * factor)).getPacked(), true);
             ctx.pose().popMatrix();
         }
     }
@@ -2932,7 +2932,7 @@ public class SpawnerDetector extends Module {
         };
     }
 
-    private void drawTwoLineLabel(GuiGraphics ctx, MobHeadIcon icon, String line1Suffix, String line2, Color stripe, float factor) {
+    private void drawTwoLineLabel(GuiGraphicsExtractor ctx, MobHeadIcon icon, String line1Suffix, String line2, Color stripe, float factor) {
         var tr = mc.font;
         int fh = tr.lineHeight;
         int iconSize = fh;
@@ -2971,18 +2971,18 @@ public class SpawnerDetector extends Module {
 
         int textX = iconX + iconSize + iconGap;
         int textY = iconY;
-        ctx.drawString(tr, line1Suffix, textX, textY, new Color(255, 255, 255, alpha).getPacked(), true);
+        ctx.text(tr, line1Suffix, textX, textY, new Color(255, 255, 255, alpha).getPacked(), true);
 
         if (line2 != null) {
             ctx.pose().pushMatrix();
             ctx.pose().translate(iconX, textY + fh + 1);
             ctx.pose().scale(LABEL_LINE2_SCALE, LABEL_LINE2_SCALE);
-            ctx.drawString(tr, line2, 0, 0, new Color(200, 200, 200, (int) (235 * factor)).getPacked(), true);
+            ctx.text(tr, line2, 0, 0, new Color(200, 200, 200, (int) (235 * factor)).getPacked(), true);
             ctx.pose().popMatrix();
         }
     }
 
-    private void drawSimpleLabel(GuiGraphics ctx, String text, Color textColor, float factor) {
+    private void drawSimpleLabel(GuiGraphicsExtractor ctx, String text, Color textColor, float factor) {
         var tr = mc.font;
         int width = tr.width(text);
         int left = -width / 2 - LABEL_MARGIN;
@@ -2991,7 +2991,7 @@ public class SpawnerDetector extends Module {
         int bottom = top + tr.lineHeight + LABEL_MARGIN * 2 - 1;
 
         ctx.fill(left, top, right, bottom, new Color(0, 0, 0, (int) (LABEL_BG_ALPHA * factor)).getPacked());
-        ctx.drawString(tr, text, -width / 2, top + LABEL_MARGIN - 1,
+        ctx.text(tr, text, -width / 2, top + LABEL_MARGIN - 1,
             new Color(textColor.r, textColor.g, textColor.b, (int) (255 * factor)).getPacked(), true);
     }
 
@@ -3101,16 +3101,16 @@ public class SpawnerDetector extends Module {
             String line2 = detection.category.label;
             SettingColor base = colorOf(detection.category);
 
-            NametagUtils.begin(screen, event.drawContext);
+            NametagUtils.begin(screen, event.graphics);
             MobHeadIcon icon = headIconFor(detection.mob);
             if (icon != null) {
-                drawTwoLineLabel(event.drawContext, icon, " · " + pluralWord(detection.chests, "chest"), line2,
+                drawTwoLineLabel(event.graphics, icon, " · " + pluralWord(detection.chests, "chest"), line2,
                     new Color(base.r, base.g, base.b), factor);
             } else {
                 String line1 = capitalize(detection.mob) + " · " + pluralWord(detection.chests, "chest");
-                drawTwoLineLabel(event.drawContext, line1, line2, new Color(base.r, base.g, base.b), factor);
+                drawTwoLineLabel(event.graphics, line1, line2, new Color(base.r, base.g, base.b), factor);
             }
-            NametagUtils.end(event.drawContext);
+            NametagUtils.end(event.graphics);
         }
 
         Map<Long, String> outcomes = latestOutcomes();
@@ -3139,13 +3139,13 @@ public class SpawnerDetector extends Module {
             org.joml.Vector3d screen = new org.joml.Vector3d(pos.getX() + 0.5, pos.getY() + 1.4, pos.getZ() + 0.5);
             if (!NametagUtils.to2D(screen, effectiveLabelScale(Math.sqrt(eye.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5))))) continue;
 
-            NametagUtils.begin(screen, event.drawContext);
+            NametagUtils.begin(screen, event.graphics);
 
             if (failed) {
                 String text = "✗ failed · " + shortFailReason(outcome);
-                drawSimpleLabel(event.drawContext, text, AMBER, factor);
+                drawSimpleLabel(event.graphics, text, AMBER, factor);
             } else if (looted) {
-                drawSimpleLabel(event.drawContext, "✓ looted", LOOTED_GREEN, factor);
+                drawSimpleLabel(event.graphics, "✓ looted", LOOTED_GREEN, factor);
             } else {
                 StringBuilder line2b = new StringBuilder();
                 line2b.append(site.category.label).append(" · score ").append(site.score);
@@ -3155,16 +3155,16 @@ public class SpawnerDetector extends Module {
                 SettingColor base = colorOf(site.category);
                 MobHeadIcon icon = site.hasSpawner ? headIconFor(site.mob) : null;
                 if (icon != null) {
-                    drawTwoLineLabel(event.drawContext, icon, " · " + pluralWord(site.containers, "chest"),
+                    drawTwoLineLabel(event.graphics, icon, " · " + pluralWord(site.containers, "chest"),
                         line2b.toString(), new Color(base.r, base.g, base.b), factor);
                 } else {
                     String line1 = (site.hasSpawner ? capitalize(site.mob) : "no spawner")
                         + " · " + pluralWord(site.containers, "chest");
-                    drawTwoLineLabel(event.drawContext, line1, line2b.toString(), new Color(base.r, base.g, base.b), factor);
+                    drawTwoLineLabel(event.graphics, line1, line2b.toString(), new Color(base.r, base.g, base.b), factor);
                 }
             }
 
-            NametagUtils.end(event.drawContext);
+            NametagUtils.end(event.graphics);
         }
         if (detectShipwrecks.get()) renderShipwreckLabels(event, outcomes, eye, maxDistance, maxDistanceSq);
     }
@@ -3257,9 +3257,9 @@ public class SpawnerDetector extends Module {
             org.joml.Vector3d screen = new org.joml.Vector3d(x, bounds.maxY() + 1.4, z);
             if (!NametagUtils.to2D(screen, effectiveLabelScale(Math.sqrt(distanceSq)))) continue;
             SettingColor base = complete ? farmedColor.get() : shipwreckColor.get();
-            NametagUtils.begin(screen, event.drawContext);
-            drawSimpleLabel(event.drawContext, "Shipwreck " + looted + "/" + present + " chests", new Color(base.r, base.g, base.b), factor);
-            NametagUtils.end(event.drawContext);
+            NametagUtils.begin(screen, event.graphics);
+            drawSimpleLabel(event.graphics, "Shipwreck " + looted + "/" + present + " chests", new Color(base.r, base.g, base.b), factor);
+            NametagUtils.end(event.graphics);
         }
     }
 

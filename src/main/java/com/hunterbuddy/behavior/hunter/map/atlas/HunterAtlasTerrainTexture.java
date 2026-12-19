@@ -6,7 +6,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 
 public final class HunterAtlasTerrainTexture implements AutoCloseable {
@@ -26,11 +26,11 @@ public final class HunterAtlasTerrainTexture implements AutoCloseable {
 
     record Layer(Object owner, long revision, HunterTerrainTileBuilder.Source source) {}
 
-    public void draw(GuiGraphics context, HunterAtlasCanvas.View view, HunterAtlasTerrain terrain) {
+    public void draw(GuiGraphicsExtractor context, HunterAtlasCanvas.View view, HunterAtlasTerrain terrain) {
         draw(context, view, new Layer(terrain, terrain.revision(), HunterTerrainTileBuilder.terrain(terrain.tiles())));
     }
 
-    public void drawOverlays(GuiGraphics context, HunterAtlasCanvas.View view, HunterAtlasOverlayLayers layers) {
+    public void drawOverlays(GuiGraphicsExtractor context, HunterAtlasCanvas.View view, HunterAtlasOverlayLayers layers) {
         if (overlays.isEmpty()) {
             overlays = new ArrayList<>();
             for (int index = 0; index < HunterAtlasOverlayLayers.Layer.values().length; index++) overlays.add(new HunterAtlasTerrainTexture(true));
@@ -41,7 +41,7 @@ public final class HunterAtlasTerrainTexture implements AutoCloseable {
         }
     }
 
-    private void draw(GuiGraphics context, HunterAtlasCanvas.View view, Layer layer) {
+    private void draw(GuiGraphicsExtractor context, HunterAtlasCanvas.View view, Layer layer) {
         adopt();
         int level = HunterTerrainTileGrid.levelFor(view.scale());
         double reachX = view.screen().maxX() - view.screen().minX(), reachZ = view.screen().maxZ() - view.screen().minZ();
@@ -91,7 +91,7 @@ public final class HunterAtlasTerrainTexture implements AutoCloseable {
             builder.release(next.key());
         }
     }
-    private void drawNeighbour(GuiGraphics context, HunterAtlasCanvas.View view, HunterTerrainTileGrid.Key key) {
+    private void drawNeighbour(GuiGraphicsExtractor context, HunterAtlasCanvas.View view, HunterTerrainTileGrid.Key key) {
         HunterTerrainTileCache.Tile parent = cache.peek(key.parent());
         if (parent != null && parent.blank()) return;
         if (parent != null) {
@@ -107,7 +107,7 @@ public final class HunterAtlasTerrainTexture implements AutoCloseable {
         }
     }
 
-    private void drawTile(GuiGraphics context, HunterAtlasCanvas.View view, HunterTerrainTileGrid.Key key, HunterTerrainTileCache.Tile tile, int u, int v, int regionWidth, int regionHeight) {
+    private void drawTile(GuiGraphicsExtractor context, HunterAtlasCanvas.View view, HunterTerrainTileGrid.Key key, HunterTerrainTileCache.Tile tile, int u, int v, int regionWidth, int regionHeight) {
         var matrices = context.pose();
         matrices.pushMatrix();
         try {
@@ -117,7 +117,7 @@ public final class HunterAtlasTerrainTexture implements AutoCloseable {
         } finally { matrices.popMatrix(); }
     }
 
-    private void drawChild(GuiGraphics context, HunterAtlasCanvas.View view, HunterTerrainTileGrid.Key key, HunterTerrainTileGrid.Key child, HunterTerrainTileCache.Tile tile, int half) {
+    private void drawChild(GuiGraphicsExtractor context, HunterAtlasCanvas.View view, HunterTerrainTileGrid.Key key, HunterTerrainTileGrid.Key child, HunterTerrainTileCache.Tile tile, int half) {
         var matrices = context.pose();
         matrices.pushMatrix();
         try {

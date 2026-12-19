@@ -29,7 +29,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 
@@ -98,7 +98,7 @@ final class HunterMapRender {
 
     int bottom() { return HunterMapLayout.bottom(HunterMapFont.height(text.get())); }
 
-    void drawStatusTooltip(GuiGraphics context, int mouseX, int mouseY) {
+    void drawStatusTooltip(GuiGraphicsExtractor context, int mouseX, int mouseY) {
         if (docked(mouseX, mouseY)) {
             HunterAtlasBadge chip = badges.badgeAt(mouseX, mouseY);
             shortTooltip(HunterAtlasGroupLabel.of(chip.group()) + sources(chip) + decision(chip).hint(), mouseX, mouseY, TEXT_COLOR);
@@ -107,13 +107,13 @@ final class HunterMapRender {
         statusBar.tooltip(context, new HunterMapMouse(mouseX, mouseY));
     }
 
-    private void drawGrid(GuiGraphics context) {
+    private void drawGrid(GuiGraphicsExtractor context) {
         int bottom = screen.height - bottom();
         for (int x = 0; x < screen.width; x += GRID_STEP) context.fill(x, top(), x + 1, bottom, HunterMapTheme.GRID);
         for (int y = top(); y < bottom; y += GRID_STEP) context.fill(0, y, screen.width, y + 1, HunterMapTheme.GRID);
     }
 
-    HunterAtlasCanvas drawMap(GuiGraphics context, int mouseX, int mouseY, HunterAtlasCanvas.Layer layer) {
+    HunterAtlasCanvas drawMap(GuiGraphicsExtractor context, int mouseX, int mouseY, HunterAtlasCanvas.Layer layer) {
         context.fill(0, 0, screen.width, screen.height, BACKGROUND);
         drawGrid(context);
         HunterAtlas atlas = HunterAtlasMaps.atlas(server, dimension.get());
@@ -143,7 +143,7 @@ final class HunterMapRender {
         badges.place(new HunterAtlasBadges.Frame(groups, groups.stream().map(group -> canvas.toScreen(group.x(), group.z())).toList(), canvas.surface().textHeight(), mapArea, obstacles, statusBar.dock(canvas.surface().textHeight() + DOCK_PADDING)), canvas.surface()::textWidth);
     }
 
-    void drawBadges(GuiGraphics context, HunterAtlasCanvas canvas, int mouseX, int mouseY) {
+    void drawBadges(GuiGraphicsExtractor context, HunterAtlasCanvas canvas, int mouseX, int mouseY) {
         context.enableScissor(0, top(), screen.width, Math.max(top() + 1, screen.height - bottom()));
         boolean hovering = targetShown.getAsBoolean() && mouseY >= top() && mouseY < screen.height - bottom();
         HunterBadgePainter painter = new HunterBadgePainter(canvas.surface());
@@ -182,7 +182,7 @@ final class HunterMapRender {
         return listed.toString();
     }
 
-    private void drawAtlas(GuiGraphics context, HunterAtlasCanvas canvas, HunterGroundPoint mouse, HunterAtlasCanvas.Layer layer) {
+    private void drawAtlas(GuiGraphicsExtractor context, HunterAtlasCanvas canvas, HunterGroundPoint mouse, HunterAtlasCanvas.Layer layer) {
         HunterDimension shown = dimension.get();
         context.enableScissor(0, top(), screen.width, Math.max(top() + 1, screen.height - bottom()));
         HunterAtlas atlas = HunterAtlasMaps.atlas(server, shown);

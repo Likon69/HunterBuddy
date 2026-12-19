@@ -5,7 +5,7 @@ import java.util.List;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.systems.hud.Hud;
 import meteordevelopment.meteorclient.systems.hud.HudElement;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
 
@@ -21,7 +21,7 @@ public final class PetHudCapture {
         capturing = surfaces.enabled && !MeteorClient.mc.options.hideGui;
     }
 
-    public static void texture(GuiGraphics context, Identifier texture, int x, int y, int width, int height) {
+    public static void texture(GuiGraphicsExtractor context, Identifier texture, int x, int y, int width, int height) {
         if (!capturing || !texture.getNamespace().equals("minecraft")) return;
         PetSurfaces surfaces = PetSurfaces.INSTANCE;
         String path = texture.getPath();

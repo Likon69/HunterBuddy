@@ -10,7 +10,7 @@ import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
@@ -49,7 +49,7 @@ public final class HunterMapPopup implements HunterMapMenu {
     private int left(int width) { return Math.clamp(anchor.left(), 0, Math.max(0, anchor.width() - width)); }
 
     @Override public void draw(Display display) {
-        GuiGraphics context = display.context();
+        GuiGraphicsExtractor context = display.context();
         Font text = display.text();
         var pointer = display.mouse();
         List<Item> rows = items.get();
@@ -64,7 +64,7 @@ public final class HunterMapPopup implements HunterMapMenu {
         boolean hovered() { return pointer.x() >= x && pointer.x() < x + width && pointer.y() >= y && pointer.y() < y + height; }
     }
 
-    private void drawItem(GuiGraphics context, Font text, Item item, Row row) {
+    private void drawItem(GuiGraphicsExtractor context, Font text, Item item, Row row) {
         boolean hovered = row.hovered() && item.action() != null;
         HunterMapRound.fill(context, row.x() + PADDING, row.y(), row.x() + row.width() - PADDING, row.y() + row.height(),
             hovered ? item.style().hover() : item.style().background());

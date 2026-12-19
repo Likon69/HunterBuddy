@@ -9,7 +9,7 @@ import meteordevelopment.meteorclient.renderer.Renderer2D;
 import meteordevelopment.meteorclient.settings.Settings;
 import com.hunterbuddy.hud.text.HudText;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.resources.Identifier;
@@ -132,7 +132,7 @@ public final class ChatDock {
         return registry.click(px, py, button);
     }
 
-    public void render(GuiGraphics context) {
+    public void render(GuiGraphicsExtractor context) {
         if (!enabled || preferences == null) return;
         registry.render(context, MeteorClient.mc.gui.screen() instanceof ChatScreen);
         if (!menuVisible()) { cancel(); return; }

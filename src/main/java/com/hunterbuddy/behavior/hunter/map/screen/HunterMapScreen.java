@@ -59,7 +59,7 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -311,7 +311,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
     public void removed() { pointPlacement.cancel(); rendering.close(); }
 
     @Override
-    protected void paint(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    protected void paint(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         prepareLayout();
         if (followBot) followPlayer();
         var mouse = new HunterMapMouse(mouseX, mouseY);
@@ -330,13 +330,13 @@ public final class HunterMapScreen extends HunterScaledScreen {
         drawTooltips(context, canvas, mouse);
     }
 
-    private void drawPanels(GuiGraphics context, HunterMapMouse mouse) {
+    private void drawPanels(GuiGraphicsExtractor context, HunterMapMouse mouse) {
         panels.layoutTop(mapTop());
         trailLegend.draw(context, font, new HunterMapTrailLegend.Bounds(width, mapTop(), height - bottom()));
         panels.draw(new HunterMapPanels.Surface(context, font, width, height - bottom()), mouse);
     }
 
-    private void drawControls(GuiGraphics context, HunterMapMouse mouse) {
+    private void drawControls(GuiGraphicsExtractor context, HunterMapMouse mouse) {
         drawHeader(context);
         toolbar.draw(context, mouse.x(), mouse.y());
         pauseButton.draw(context, font, pauseRight(), mouse);
@@ -345,11 +345,11 @@ public final class HunterMapScreen extends HunterScaledScreen {
         botControls.draw(context, font, powerButton.left(font, powerRight()) - HunterMapEdgeButton.GAP, mouse);
     }
 
-    private void drawMenus(GuiGraphics context, HunterMapMouse mouse) {
+    private void drawMenus(GuiGraphicsExtractor context, HunterMapMouse mouse) {
         menus.draw(new HunterMapMenu.Display(context, font, width, height, mouse));
     }
 
-    private void drawTooltips(GuiGraphics context, HunterAtlasCanvas canvas, HunterMapMouse mouse) {
+    private void drawTooltips(GuiGraphicsExtractor context, HunterAtlasCanvas canvas, HunterMapMouse mouse) {
         if (!menusOpen() && !panels.contains(mouse.x(), mouse.y()) && !trailLegend.contains(mouse.x(), mouse.y()) && mouse.y() >= mapTop() && mouse.y() < height - bottom()) {
             rendering.drawTooltip(canvas, mouse.x(), mouse.y());
         }
@@ -358,7 +358,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
 
     private int barBottom() { return toolbar.bottom() + HunterMapButtonMetrics.TOP; }
 
-    private void drawHeader(GuiGraphics context) {
+    private void drawHeader(GuiGraphicsExtractor context) {
         context.fill(0, 0, width, mapTop(), HunterMapTheme.SCREEN_BACKGROUND);
         context.fill(0, 0, width, barBottom(), HunterMapTheme.BAR);
         int controlsLeft = pauseButton.visible() ? pauseButton.left(font, pauseRight()) : powerButton.left(font, powerRight());
@@ -373,7 +373,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
                 ? HunterMapTheme.DESTRUCTIVE_TEXT : HunterMapTheme.HIGHLIGHT);
     }
 
-    private void drawState(GuiGraphics context, int controlsLeft) {
+    private void drawState(GuiGraphicsExtractor context, int controlsLeft) {
         HunterMapControlState state = controlsState();
         int color = switch (state) {
             case RUNNING -> HunterMapTheme.STATE_RUNNING;

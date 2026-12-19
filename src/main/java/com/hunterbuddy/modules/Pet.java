@@ -345,14 +345,14 @@ public final class Pet extends Module {
         PetResources.Rig rig = PetResources.INSTANCE.rig;
         if (rig == null || mc.player == null || mc.level == null) return;
         float guiScale = mc.getWindow().getGuiScale();
-        event.drawContext.pose().pushMatrix();
-        event.drawContext.pose().scale(1 / guiScale, 1 / guiScale);
-        event.drawContext.enableScissor(0, 0, motion.width, motion.height);
+        event.graphics.pose().pushMatrix();
+        event.graphics.pose().scale(1 / guiScale, 1 / guiScale);
+        event.graphics.enableScissor(0, 0, motion.width, motion.height);
         try {
-            renderer.render(event.drawContext, rig, motion, pose, effects, dialogue, fullPose, size.get(), event.tickDelta);
+            renderer.render(event.graphics, rig, motion, pose, effects, dialogue, fullPose, size.get(), event.tickDelta);
         } finally {
-            event.drawContext.disableScissor();
-            event.drawContext.pose().popMatrix();
+            event.graphics.disableScissor();
+            event.graphics.pose().popMatrix();
         }
     }
 }

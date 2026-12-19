@@ -3,7 +3,7 @@ package com.hunterbuddy.behavior.hunter.map.screen;
 import com.hunterbuddy.behavior.hunter.map.controls.HunterMapMouse;
 import java.util.List;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 
 final class HunterMapBotControls {
@@ -19,7 +19,7 @@ final class HunterMapBotControls {
         return left;
     }
 
-    void draw(GuiGraphics context, Font text, int rightEdge, HunterMapMouse mouse) {
+    void draw(GuiGraphicsExtractor context, Font text, int rightEdge, HunterMapMouse mouse) {
         int at = left(text, rightEdge);
         for (HunterMapBotButton button : buttons) {
             if (!button.visible()) continue;

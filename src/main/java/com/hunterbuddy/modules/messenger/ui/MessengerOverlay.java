@@ -16,7 +16,7 @@ import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.systems.hud.Hud;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.Utils;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.lwjgl.glfw.GLFW;
 
 public final class MessengerOverlay {
@@ -132,7 +132,7 @@ public final class MessengerOverlay {
         forgetPointer();
     }
 
-    public void render(GuiGraphics context) {
+    public void render(GuiGraphicsExtractor context) {
         if (!messenger.isActive()) return;
 
         Window screen = MeteorClient.mc.getWindow();
@@ -426,7 +426,7 @@ public final class MessengerOverlay {
         return null;
     }
 
-    private void layer(GuiGraphics context, MessengerSettings cfg, Consumer<Painter> body) {
+    private void layer(GuiGraphicsExtractor context, MessengerSettings cfg, Consumer<Painter> body) {
         HudRenderer renderer = HudRenderer.INSTANCE;
         renderer.begin(context);
         try {

@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.theme;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 public enum HunterMapIcons {
     NONE(new String[0]),
@@ -160,7 +160,7 @@ public enum HunterMapIcons {
 
     public boolean decoration() { return this == CHEVRON || this == CHEVRON_UP; }
 
-    public void draw(GuiGraphics context, int centerX, int centerY, int color) {
+    public void draw(GuiGraphicsExtractor context, int centerX, int centerY, int color) {
         int left = centerX - SIZE / 2, top = centerY - SIZE / 2;
         for (int row = 0; row < rows.length; row++) {
             int column = 0;

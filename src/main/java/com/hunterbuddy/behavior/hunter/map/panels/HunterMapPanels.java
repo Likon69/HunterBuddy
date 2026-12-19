@@ -10,11 +10,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 
 public final class HunterMapPanels {
-    public record Surface(GuiGraphics context, Font text, int width, int bottom) {}
+    public record Surface(GuiGraphicsExtractor context, Font text, int width, int bottom) {}
     private static final int MIN_WIDTH = 190;
     private static final int PANEL_WIDTH = 284;
     private static final int DESIGN_SCREEN_WIDTH = 960;

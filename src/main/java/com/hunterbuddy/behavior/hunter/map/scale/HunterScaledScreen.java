@@ -1,6 +1,6 @@
 package com.hunterbuddy.behavior.hunter.map.scale;
 
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -14,7 +14,7 @@ public abstract class HunterScaledScreen extends Screen {
 
     protected final void rescale() { init(); }
 
-    protected abstract void paint(GuiGraphics context, int mouseX, int mouseY, float delta);
+    protected abstract void paint(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta);
 
     protected abstract boolean clicked(MouseButtonEvent click, boolean doubled);
 
@@ -33,7 +33,7 @@ public abstract class HunterScaledScreen extends Screen {
     }
 
     @Override
-    public final void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    public final void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
         var matrices = context.pose();
         matrices.pushMatrix();
         try {
@@ -44,7 +44,7 @@ public abstract class HunterScaledScreen extends Screen {
         } finally { matrices.popMatrix(); }
     }
 
-    protected final void renderWidgets(GuiGraphics context, int mouseX, int mouseY, float delta) { super.render(context, mouseX, mouseY, delta); }
+    protected final void renderWidgets(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) { super.extractRenderState(context, mouseX, mouseY, delta); }
 
     protected final boolean widgetsClicked(MouseButtonEvent click, boolean doubled) { return super.mouseClicked(click, doubled); }
 

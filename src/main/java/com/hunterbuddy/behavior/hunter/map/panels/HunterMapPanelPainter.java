@@ -7,7 +7,7 @@ import com.hunterbuddy.behavior.hunter.map.theme.HunterMapRound;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 final class HunterMapPanelPainter {
     static final int PADDING = 8;
@@ -22,7 +22,7 @@ final class HunterMapPanelPainter {
     private static final int STRIPE_WIDTH = 3;
     private static final int SEPARATOR_COLOR = 0xff303e51;
 
-    record Canvas(GuiGraphics context, Font text, int mouseX, int mouseY) {}
+    record Canvas(GuiGraphicsExtractor context, Font text, int mouseX, int mouseY) {}
 
     static int height(HunterMapPanelRow row, Font text, int width) { return layout(row, text, width).height(); }
 
@@ -139,7 +139,7 @@ final class HunterMapPanelPainter {
         };
     }
 
-    private static void drawProgress(GuiGraphics context, HunterMapPanelCard.Row row) {
+    private static void drawProgress(GuiGraphicsExtractor context, HunterMapPanelCard.Row row) {
         var bounds = row.bounds();
         int x = bounds.x(), right = bounds.x() + bounds.width();
         int y = bounds.y() + bounds.height() - PROGRESS_BAR - PROGRESS_GAP;

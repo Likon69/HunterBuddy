@@ -9,7 +9,7 @@ import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonSurface;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapIcons;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
@@ -52,7 +52,7 @@ final class HunterMapEdgeButton {
 
     static boolean covers(int left, int width, double x, double y) { return x >= left && x < left + width && y >= TOP && y < TOP + HEIGHT; }
 
-    void draw(GuiGraphics context, Font text, int rightEdge, HunterMapMouse mouse) {
+    void draw(GuiGraphicsExtractor context, Font text, int rightEdge, HunterMapMouse mouse) {
         int left = left(text, rightEdge), width = width(text);
         boolean hovered = covers(left, width, mouse.x(), mouse.y());
         HunterMapButtonStyle colors = style.get();
