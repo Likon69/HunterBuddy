@@ -6,7 +6,7 @@ import meteordevelopment.meteorclient.addons.AddonManager;
 import meteordevelopment.meteorclient.addons.MeteorAddon;
 import meteordevelopment.meteorclient.utils.player.TitleScreenCredits;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -23,11 +23,11 @@ public abstract class TitleScreenCreditsMixin {
         method = "render",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/gui/GuiGraphics;drawString(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;III)V",
+            target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;text(Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;III)V",
             remap = true
         )
     )
-    private static void hunterBuddy$beeBeforeLine(GuiGraphics context, Font renderer, Component text, int x, int y, int color, Operation<Void> original) {
+    private static void hunterBuddy$beeBeforeLine(GuiGraphicsExtractor context, Font renderer, Component text, int x, int y, int color, Operation<Void> original) {
         if (hunterBuddy$isOwnLine(text)) {
             int size = 2 * renderer.lineHeight + 2;
             context.blit(RenderPipelines.GUI_TEXTURED, HUNTER_BUDDY$BEE, x - size - 2, y, 0.0F, 0.0F, size, size,

@@ -1,16 +1,16 @@
 package com.hunterbuddy.modules.mixin.render;
 
 import com.hunterbuddy.pet.PetHudCapture;
-import net.minecraft.client.gui.Gui;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.Hud;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
-@Mixin(Gui.class)
+@Mixin(Hud.class)
 public abstract class PetHudFrameMixin {
-    @ModifyVariable(method = "render", at = @At("HEAD"), argsOnly = true)
-    private GuiGraphics hunterbuddy$beginPetSurfaces(GuiGraphics context) {
+    @ModifyVariable(method = "extractRenderState", at = @At("HEAD"), argsOnly = true)
+    private GuiGraphicsExtractor hunterbuddy$beginPetSurfaces(GuiGraphicsExtractor context) {
         PetHudCapture.begin();
         return context;
     }
