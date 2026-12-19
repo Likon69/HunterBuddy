@@ -134,7 +134,7 @@ public final class SkyboxRenderer {
     private static float timeOfDay(Skybox module, boolean end) {
         ClientLevel world = mc.level;
         if (end || world == null || !module.followWorldTime()) return NO_TIME_OF_DAY;
-        return (world.getDayTime() % (long) TICKS_PER_DAY) / TICKS_PER_DAY;
+        return (world.getDefaultClockTime() % (long) TICKS_PER_DAY) / TICKS_PER_DAY;
     }
 
     private static float rain(Skybox module, boolean end) {

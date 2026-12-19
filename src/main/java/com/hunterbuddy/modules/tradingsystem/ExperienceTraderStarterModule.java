@@ -50,7 +50,7 @@ public class ExperienceTraderStarterModule extends Module {
         if (mc.level == null) return;
         if (parsedTime == null) updateParsedTime();
 
-        long day = mc.level.getDayTime() / 24000;
+        long day = mc.level.getGameTime() / 24000;
         if (this.parsedTime.equals(Utils.getWorldTime()) && day != this.lastTriggeredDay) {
             if (!this.module.isActive()) {
                 this.lastTriggeredDay = day;
