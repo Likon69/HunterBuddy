@@ -8,7 +8,7 @@ import java.util.Set;
 import net.minecraft.core.BlockPos;
 
 final class GreedyMesher {
-    private static final Comparator<BlockPos> SCAN_ORDER = Comparator.comparingInt(BlockPos::getY)
+    private static final Comparator<BlockPos> SCAN_ORDER = Comparator.<BlockPos>comparingInt(BlockPos::getY)
         .thenComparingInt(BlockPos::getZ).thenComparingInt(BlockPos::getX);
 
     List<CellBox> mesh(List<BlockPos> cells) {

@@ -137,7 +137,7 @@ public final class PlacementBridge {
     String blockedBy(BlockPos pos) {
         BlockState state = world.state(pos);
         StringBuilder text = new StringBuilder(" blockedBy[block=").append(BuiltInRegistries.BLOCK.getKey(state.getBlock())).append(" replaceable=").append(state.canBeReplaced());
-        for (Entity entity : world.client().level.getEntities(null, new AABB(pos), other -> true)) {
+        for (Entity entity : world.client().level.getEntities((Entity) null, new AABB(pos), other -> true)) {
             AABB box = entity.getBoundingBox();
             text.append(String.format(java.util.Locale.ROOT, " entity=%s%s box=%.2f,%.2f,%.2f>%.2f,%.2f,%.2f", BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()),
                 entity == world.client().player ? "(self)" : "", box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ));

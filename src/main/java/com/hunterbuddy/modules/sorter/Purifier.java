@@ -83,7 +83,7 @@ public final class Purifier {
             && mc.level.getBlockState(box).canBeReplaced()
             && mc.level.noCollision(new AABB(box).deflate(1.0E-6))
             && mc.level.noCollision(Shulker.getProgressDeltaAabb(1.0F, Direction.UP, 0.0F, 0.5F,
-                box.getBottomCenter()).deflate(1.0E-6))
+                Vec3.atBottomCenterOf(box)).deflate(1.0E-6))
             && standingPosition(box) != null;
     }
 

@@ -2201,7 +2201,7 @@ public class SpawnerDetector extends Module {
 
         int cx = c.getX(), cy = c.getY(), cz = c.getZ();
         AABB box = new AABB(cx - 5, cy - 1, cz - 5, cx + 6, cy + 3, cz + 6);
-        int count = mc.level.getEntities(null, box, e -> e.getType() == type).size();
+        int count = mc.level.getEntities((Entity) null, box, e -> e.getType() == type).size();
 
         site.mobCount = count;
         return count >= minMobs.get();
@@ -2422,7 +2422,7 @@ public class SpawnerDetector extends Module {
             room.minX() - range, room.minY() - range, room.minZ() - range,
             room.maxX() + range + 1, room.maxY() + range + 1, room.maxZ() + range + 1);
 
-        for (Entity e : mc.level.getEntities(null, box,
+        for (Entity e : mc.level.getEntities((Entity) null, box,
             en -> en instanceof ArmorStand || en instanceof ItemFrame)) {
             if (e instanceof GlowItemFrame) types.add("glow_item_frame");
             else if (e instanceof ItemFrame) types.add("item_frame");
