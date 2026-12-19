@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Coerce;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import xaero.map.gui.GuiMap;
@@ -58,12 +58,12 @@ public abstract class MixinGuiMapWaypointFollower implements IRightClickableElem
     }
 
     @Inject(
-        method = "onInputPress(Lnet/minecraft/class_3675$class_307;I)Z",
+        method = "onInputPress(Lcom/mojang/blaze3d/platform/InputConstants$Type;I)Z",
         at = @At("HEAD"),
         cancellable = true,
         remap = false
     )
-    private void hunterBuddy$handleKey(@Coerce Object type, int code, CallbackInfoReturnable<Boolean> cir) {
+    private void hunterBuddy$handleKey(InputConstants.Type type, int code, CallbackInfoReturnable<Boolean> cir) {
         if (!KEYSYM_TYPE.equals(type.toString()) || hunterBuddy$typingInTextField()) return;
         WaypointFollower follower = Modules.get().get(WaypointFollower.class);
         if (follower == null) return;

@@ -22,7 +22,7 @@ public abstract class ModuleToastCommandMixin {
     }
 
     @ModifyArg(method = "*", at = @At(value = "INVOKE",
-        target = "Ljava/util/ArrayList;forEach(Ljava/util/function/Consumer;)V"), index = 0)
+        target = "Ljava/util/Collection;forEach(Ljava/util/function/Consumer;)V"), index = 0)
     private static Consumer<Module> hunterBuddy$commandAll(Consumer<Module> action) {
         return module -> ModuleToastInput.perform(module, action);
     }

@@ -29,10 +29,10 @@ public abstract class WorldRendererGlowMixin {
     private @Nullable RenderTarget entityOutlineTarget;
 
     @Inject(
-        method = "method_62214",
+        method = "lambda$addMainPass$0",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/OutlineBufferSource;endOutlineBatch()V",
+            target = "Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;executeOutline()V",
             shift = At.Shift.AFTER
         )
     )

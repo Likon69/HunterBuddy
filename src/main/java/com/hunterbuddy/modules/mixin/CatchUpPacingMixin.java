@@ -26,8 +26,8 @@ public abstract class CatchUpPacingMixin {
     @Shadow
     private float deltaTickResidual;
 
-    @Inject(method = "advanceTime(JZ)I", at = @At("RETURN"), cancellable = true)
-    private void hunterBuddy$paceCatchUp(long timeMillis, boolean paused, CallbackInfoReturnable<Integer> cir) {
+    @Inject(method = "advanceGameTime(J)I", at = @At("RETURN"), cancellable = true)
+    private void hunterBuddy$paceCatchUp(long timeMillis, CallbackInfoReturnable<Integer> cir) {
         int ticks = cir.getReturnValue();
         if (ticks > MAX_TICKS_PER_FRAME && hunterBuddy$pacingWanted()) {
             this.deltaTickResidual = this.deltaTickResidual + (float)(ticks - MAX_TICKS_PER_FRAME);
