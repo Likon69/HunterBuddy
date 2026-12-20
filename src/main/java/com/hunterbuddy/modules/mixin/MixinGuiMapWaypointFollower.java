@@ -25,7 +25,7 @@ import java.util.ArrayList;
 @Mixin(value = GuiMap.class, remap = false)
 public abstract class MixinGuiMapWaypointFollower implements IRightClickableElement {
     @Unique
-    private static final String KEYSYM_TYPE = "KEYBOARD";
+    private static final String KEYBOARD_TYPE = "KEYBOARD";
     @Unique
     private static final int NO_KEY = -1;
     @Unique
@@ -64,7 +64,7 @@ public abstract class MixinGuiMapWaypointFollower implements IRightClickableElem
         remap = false
     )
     private void hunterBuddy$handleKey(InputConstants.Type type, int code, CallbackInfoReturnable<Boolean> cir) {
-        if (!KEYSYM_TYPE.equals(type.toString()) || hunterBuddy$typingInTextField()) return;
+        if (!KEYBOARD_TYPE.equals(type.toString()) || hunterBuddy$typingInTextField()) return;
         WaypointFollower follower = Modules.get().get(WaypointFollower.class);
         if (follower == null) return;
         if (code != NO_KEY && code == follower.getSeedRouteKeyCode()) {

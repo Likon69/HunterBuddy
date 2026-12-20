@@ -9,8 +9,7 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.render.color.Color;
 import net.minecraft.client.input.MouseButtonEvent;
 
-import static com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT;
-import static com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT;
+import com.mojang.blaze3d.platform.InputConstants;
 
 public class HbModule extends WPressable implements HbWidget {
     private static final double PRESS_ALPHA = 0.22;
@@ -60,8 +59,8 @@ public class HbModule extends WPressable implements HbWidget {
     @Override
     protected void onPressed(int button) {
         latch.release();
-        if (button == MOUSE_BUTTON_LEFT) module.toggle();
-        else if (button == MOUSE_BUTTON_RIGHT) entry.toggle();
+        if (button == InputConstants.MOUSE_BUTTON_LEFT) module.toggle();
+        else if (button == InputConstants.MOUSE_BUTTON_RIGHT) entry.toggle();
     }
 
     @Override

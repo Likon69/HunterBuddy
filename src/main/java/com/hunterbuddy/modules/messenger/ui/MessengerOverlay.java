@@ -17,6 +17,7 @@ import meteordevelopment.meteorclient.systems.hud.Hud;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.Utils;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.lwjgl.glfw.GLFW;
 
 public final class MessengerOverlay {
@@ -286,22 +287,22 @@ public final class MessengerOverlay {
     public boolean keyPressed(int key, int modifiers) {
         if (!messenger.isActive()) return false;
 
-        boolean ctrl = (modifiers & com.mojang.blaze3d.platform.InputConstants.MOD_CONTROL) != 0;
+        boolean ctrl = (modifiers & InputConstants.MOD_CONTROL) != 0;
         ConversationWindow selected = selectedWindow();
 
         if (selected != null) {
-            if (key == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
+            if (key == InputConstants.KEY_ESCAPE) {
                 clearSelections();
                 return true;
             }
-            if (ctrl && key == com.mojang.blaze3d.platform.InputConstants.KEY_C && (focused == null || !focused.inputHasSelection())) {
+            if (ctrl && key == InputConstants.KEY_C && (focused == null || !focused.inputHasSelection())) {
                 selected.copySelection(messenger);
                 return true;
             }
         }
 
         if (focused == null) {
-            if (ctrl && key == com.mojang.blaze3d.platform.InputConstants.KEY_A && active != null) {
+            if (ctrl && key == InputConstants.KEY_A && active != null) {
                 active.selectAll(messenger);
                 return true;
             }
@@ -309,8 +310,8 @@ public final class MessengerOverlay {
         }
 
         switch (key) {
-            case com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE -> focused = null;
-            case com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER -> focused.submit(messenger);
+            case InputConstants.KEY_ESCAPE -> focused = null;
+            case InputConstants.KEY_RETURN, InputConstants.KEY_NUMPADENTER -> focused.submit(messenger);
             default -> focused.key(key, modifiers);
         }
         return true;

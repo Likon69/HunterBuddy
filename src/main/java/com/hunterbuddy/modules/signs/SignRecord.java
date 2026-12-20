@@ -5,6 +5,7 @@ import java.util.List;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
+import net.minecraft.world.level.block.entity.SignTextSlot;
 
 public record SignRecord(SignKey key, List<String> front, List<String> back, SignStyle frontStyle, SignStyle backStyle) {
     public static final int LINES = 4;
@@ -13,10 +14,10 @@ public record SignRecord(SignKey key, List<String> front, List<String> back, Sig
     public static SignRecord of(String dimension, SignBlockEntity sign) {
         return new SignRecord(
             SignKey.of(dimension, sign.getBlockPos()),
-            lines(sign.getText(net.minecraft.world.level.block.entity.SignTextSlot.FRONT)),
-            lines(sign.getText(net.minecraft.world.level.block.entity.SignTextSlot.BACK)),
-            SignStyle.of(sign.getText(net.minecraft.world.level.block.entity.SignTextSlot.FRONT)),
-            SignStyle.of(sign.getText(net.minecraft.world.level.block.entity.SignTextSlot.BACK))
+            lines(sign.getText(SignTextSlot.FRONT)),
+            lines(sign.getText(SignTextSlot.BACK)),
+            SignStyle.of(sign.getText(SignTextSlot.FRONT)),
+            SignStyle.of(sign.getText(SignTextSlot.BACK))
         );
     }
 

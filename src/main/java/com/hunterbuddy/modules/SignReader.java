@@ -32,6 +32,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
+import net.minecraft.world.level.block.entity.SignTextSlot;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
 
@@ -362,8 +363,8 @@ public class SignReader extends Module {
 
     private List<String> readRows(SignBlockEntity sign) {
         try {
-            List<String> rows = collect(sign.getText(net.minecraft.world.level.block.entity.SignTextSlot.FRONT));
-            if (rows.isEmpty()) rows = collect(sign.getText(net.minecraft.world.level.block.entity.SignTextSlot.BACK));
+            List<String> rows = collect(sign.getText(SignTextSlot.FRONT));
+            if (rows.isEmpty()) rows = collect(sign.getText(SignTextSlot.BACK));
             return rows;
         } catch (Exception e) {
             return null;
