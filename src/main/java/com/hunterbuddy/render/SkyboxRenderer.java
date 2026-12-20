@@ -11,7 +11,9 @@ import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.IndexType;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import meteordevelopment.meteorclient.renderer.FullScreenRenderer;
+import meteordevelopment.meteorclient.renderer.MeshRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -24,6 +26,7 @@ public final class SkyboxRenderer {
 
     private static boolean available;
     private static RenderTarget skyTarget;
+    private static boolean reducedReady;
 
     private SkyboxRenderer() {}
 
@@ -49,11 +52,40 @@ public final class SkyboxRenderer {
         return replacesOverworld() && !module().keepClouds();
     }
 
+    public static void prepareReduced(boolean end) {
+        reducedReady = false;
+        if (!(end ? replacesEnd() : replacesOverworld())) return;
+
+        try {
+            Skybox module = module();
+            RenderTarget target = target(module.style(end));
+            if (target == mc.gameRenderer.mainRenderTarget()) return;
+
+            GpuBufferSlice sky = SkyboxUniforms.sky(data(module, end));
+            MeshRenderer.begin()
+                .attachments(target)
+                .pipeline(HbRenderPipelines.SKYBOX)
+                .fullscreen()
+                .uniform("SkyData", sky)
+                .end();
+            reducedReady = true;
+        } catch (RuntimeException e) {
+            setAvailable(false);
+            HunterBuddyAddon.LOG.error("Reduced skybox draw failed, the vanilla sky is used instead", e);
+        }
+    }
+
     public static boolean draw(RenderPass pass, boolean end) {
         try {
-            GpuBufferSlice sky = SkyboxUniforms.sky(data(module(), end));
-            pass.setPipeline(RenderSystem.getCompiledPipeline(HbRenderPipelines.SKYBOX));
-            pass.setUniform("SkyData", sky);
+            if (reducedReady) {
+                pass.setPipeline(RenderSystem.getCompiledPipeline(HbRenderPipelines.SKYBOX_UPSCALE));
+                pass.setUniform("SkyTexture", skyTarget.getColorTextureView(),
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            } else {
+                GpuBufferSlice sky = SkyboxUniforms.sky(data(module(), end));
+                pass.setPipeline(RenderSystem.getCompiledPipeline(HbRenderPipelines.SKYBOX));
+                pass.setUniform("SkyData", sky);
+            }
             pass.setVertexBuffer(0, FullScreenRenderer.vbo.slice());
             pass.setIndexBuffer(FullScreenRenderer.ibo, IndexType.INT);
             pass.drawIndexed(6, 1, 0, 0, 0);
@@ -84,6 +116,7 @@ public final class SkyboxRenderer {
     }
 
     public static void release() {
+        reducedReady = false;
         if (skyTarget == null) return;
         skyTarget.destroyBuffers();
         skyTarget = null;

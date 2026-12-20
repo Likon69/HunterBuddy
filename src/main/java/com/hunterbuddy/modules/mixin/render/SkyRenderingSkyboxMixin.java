@@ -2,9 +2,12 @@ package com.hunterbuddy.modules.mixin.render;
 
 import com.hunterbuddy.render.SkyboxRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import net.minecraft.client.renderer.SkyRenderer;
+import net.minecraft.client.renderer.state.level.SkyRenderState;
 import net.minecraft.world.level.MoonPhase;
+import net.minecraft.world.level.dimension.DimensionType;
 import org.joml.Vector3fc;
 import org.joml.Vector4fc;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,6 +17,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(SkyRenderer.class)
 public abstract class SkyRenderingSkyboxMixin {
+    @Inject(
+        method = "render(Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Lnet/minecraft/client/renderer/state/level/SkyRenderState;)V",
+        at = @At(value = "INVOKE", target = "Lcom/mojang/renderpearl/api/commands/CommandEncoder;createRenderPass(Ljava/util/function/Supplier;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Ljava/util/Optional;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Ljava/util/OptionalDouble;)Lcom/mojang/renderpearl/api/commands/RenderPass;")
+    )
+    private void hb$prepareReducedSky(GpuBufferSlice fog, SkyRenderState state, CallbackInfo ci) {
+        SkyboxRenderer.prepareReduced(state.skybox == DimensionType.Skybox.END);
+    }
+
     @Inject(method = "renderSkyDisc", at = @At("HEAD"), cancellable = true)
     private void hb$replaceTopSky(RenderPass pass, Vector3fc skyColor, CallbackInfo ci) {
         if (SkyboxRenderer.replacesOverworld() && SkyboxRenderer.draw(pass, false)) ci.cancel();
