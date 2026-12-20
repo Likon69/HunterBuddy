@@ -13,10 +13,10 @@ public record SignRecord(SignKey key, List<String> front, List<String> back, Sig
     public static SignRecord of(String dimension, SignBlockEntity sign) {
         return new SignRecord(
             SignKey.of(dimension, sign.getBlockPos()),
-            lines(sign.getFrontText()),
-            lines(sign.getBackText()),
-            SignStyle.of(sign.getFrontText()),
-            SignStyle.of(sign.getBackText())
+            lines(sign.getText(net.minecraft.world.level.block.entity.SignTextSlot.FRONT)),
+            lines(sign.getText(net.minecraft.world.level.block.entity.SignTextSlot.BACK)),
+            SignStyle.of(sign.getText(net.minecraft.world.level.block.entity.SignTextSlot.FRONT)),
+            SignStyle.of(sign.getText(net.minecraft.world.level.block.entity.SignTextSlot.BACK))
         );
     }
 

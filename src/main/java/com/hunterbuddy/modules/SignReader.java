@@ -362,8 +362,8 @@ public class SignReader extends Module {
 
     private List<String> readRows(SignBlockEntity sign) {
         try {
-            List<String> rows = collect(sign.getFrontText());
-            if (rows.isEmpty()) rows = collect(sign.getBackText());
+            List<String> rows = collect(sign.getText(net.minecraft.world.level.block.entity.SignTextSlot.FRONT));
+            if (rows.isEmpty()) rows = collect(sign.getText(net.minecraft.world.level.block.entity.SignTextSlot.BACK));
             return rows;
         } catch (Exception e) {
             return null;

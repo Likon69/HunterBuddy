@@ -11,7 +11,6 @@ import com.hunterbuddy.modules.signs.SignStyler;
 import com.hunterbuddy.modules.signs.SignWatch;
 import com.hunterbuddy.modules.stash.StashDimensions;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import meteordevelopment.meteorclient.events.game.GameLeftEvent;
@@ -36,6 +35,7 @@ import meteordevelopment.orbit.EventPriority;
 import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundSignUpdatePacket;
+import net.minecraft.world.level.block.entity.SignTextSlot;
 
 public class SignHistory extends Module {
     private static final int SCAN_INTERVAL = 10;
@@ -207,7 +207,7 @@ public class SignHistory extends Module {
         if (event.packet instanceof ServerboundPlayerActionPacket action && breaksSign(action)) {
             watch.forget(SignKey.of(dimension, action.getPos()));
         } else if (event.packet instanceof ServerboundSignUpdatePacket update && !restorer.isOwn(update)) {
-            watch.adopt(SignKey.of(dimension, update.getPos()), update.isFrontText(), new ArrayList<>(Arrays.asList(update.getLines())));
+            watch.adopt(SignKey.of(dimension, update.pos()), update.slot() == SignTextSlot.FRONT, new ArrayList<>(update.lines()));
         }
     }
 
