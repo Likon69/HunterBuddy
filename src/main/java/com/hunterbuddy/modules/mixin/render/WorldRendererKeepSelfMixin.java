@@ -19,7 +19,7 @@ public abstract class WorldRendererKeepSelfMixin {
         require = 0,
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;shouldRender(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/culling/Frustum;DDD)Z"
+            target = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;shouldRender(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/culling/Frustum;DDDF)Z"
         )
     )
     private boolean hb$keepSelfPastCulling(boolean original, @Local(argsOnly = true) Entity entity) {
@@ -31,7 +31,7 @@ public abstract class WorldRendererKeepSelfMixin {
         require = 0,
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/LevelRenderer;isSectionCompiledAndVisible(Lnet/minecraft/core/BlockPos;)Z"
+            target = "Lnet/minecraft/client/renderer/LevelRenderer;isSectionCompiledAndVisible(Lnet/minecraft/core/BlockPos;J)Z"
         )
     )
     private boolean hb$keepSelfInUnbuiltSections(boolean original, @Local(argsOnly = true) Entity entity) {

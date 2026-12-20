@@ -2,8 +2,11 @@ package com.hunterbuddy.modules.mixin.render;
 
 import com.hunterbuddy.render.SkyboxRenderer;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import net.minecraft.client.renderer.SkyRenderer;
 import net.minecraft.world.level.MoonPhase;
+import org.joml.Vector3fc;
+import org.joml.Vector4fc;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -12,12 +15,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(SkyRenderer.class)
 public abstract class SkyRenderingSkyboxMixin {
     @Inject(method = "renderSkyDisc", at = @At("HEAD"), cancellable = true)
-    private void hb$replaceTopSky(int skyColor, CallbackInfo ci) {
+    private void hb$replaceTopSky(RenderPass pass, Vector3fc skyColor, CallbackInfo ci) {
         if (SkyboxRenderer.replacesOverworld() && SkyboxRenderer.draw(false)) ci.cancel();
     }
 
     @Inject(method = "renderSunriseAndSunset", at = @At("HEAD"), cancellable = true)
-    private void hb$hideGlowingSky(PoseStack matrices, float sunAngle, int color, CallbackInfo ci) {
+    private void hb$hideGlowingSky(RenderPass pass, PoseStack matrices, float sunAngle, Vector4fc color, CallbackInfo ci) {
         if (SkyboxRenderer.replacesOverworld()) ci.cancel();
     }
 
@@ -27,7 +30,7 @@ public abstract class SkyRenderingSkyboxMixin {
     }
 
     @Inject(method = "renderSunMoonAndStars", at = @At("HEAD"), cancellable = true)
-    private void hb$hideCelestialBodies(PoseStack matrices, float sunAngle, float moonAngle, float starAngle,
+    private void hb$hideCelestialBodies(RenderPass pass, PoseStack matrices, float sunAngle, float moonAngle, float starAngle,
                                         MoonPhase moonPhase, float rainGradient, float starBrightness, CallbackInfo ci) {
         if (SkyboxRenderer.hidesCelestialBodies()) ci.cancel();
     }

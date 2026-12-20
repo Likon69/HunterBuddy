@@ -195,8 +195,8 @@ public class SignHistory extends Module {
         if (original == null) return;
 
         event.cancel();
-        restorer.queue(original, accessor.isFront(), restoreDelay.get());
-        if (restoreColors.get()) styler.queue(original, accessor.isFront(), restoreDelay.get());
+        restorer.queue(original, accessor.getSlot() == SignTextSlot.FRONT, restoreDelay.get());
+        if (restoreColors.get()) styler.queue(original, accessor.getSlot() == SignTextSlot.FRONT, restoreDelay.get());
     }
 
     @EventHandler(priority = EventPriority.LOWEST)

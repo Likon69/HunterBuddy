@@ -19,9 +19,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * outline instead of the filled silhouettes. We therefore copy it right after
  * the outline vertex consumers are flushed and before the post effect runs.
  *
- * <p>{@code method_62214} is the main frame-graph pass lambda — an unmapped
- * synthetic, which is why it is referenced by its intermediary name (Meteor's
- * own {@code WorldRendererMixin} hooks the same call site the same way).
+ * <p>The first close is the normal exit from the outline pass. Texture copies
+ * must wait until the pass has closed.
  */
 @Mixin(LevelRenderer.class)
 public abstract class WorldRendererGlowMixin {
@@ -29,10 +28,11 @@ public abstract class WorldRendererGlowMixin {
     private @Nullable RenderTarget entityOutlineTarget;
 
     @Inject(
-        method = "lambda$addMainPass$0",
+        method = "executeOutline",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;executeOutline()V",
+            target = "Lcom/mojang/renderpearl/api/commands/RenderPass;close()V",
+            ordinal = 0,
             shift = At.Shift.AFTER
         )
     )

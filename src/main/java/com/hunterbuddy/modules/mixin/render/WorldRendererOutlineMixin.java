@@ -72,7 +72,7 @@ public class WorldRendererOutlineMixin {
      *
      * <p>Cancelled rather than redirected so it holds whoever the caller is.
      */
-    @Inject(method = "doEntityOutline", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "blitEntityOutline", at = @At("HEAD"), cancellable = true)
     private void hb$skipVanillaOutlineBlit(CallbackInfo ci) {
         if (HbGlowShader.enabled()) ci.cancel();
     }
