@@ -26,6 +26,7 @@ import com.hunterbuddy.modules.regear.util.BaritoneHelper;
 import com.hunterbuddy.modules.regear.util.RotationUtils;
 import com.hunterbuddy.modules.regear.util.Utils;
 import com.hunterbuddy.modules.regear.util.XaeroWaypointManager;
+import com.mojang.blaze3d.platform.InputConstants;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.events.render.Render2DEvent;
 import meteordevelopment.meteorclient.events.world.TickEvent;
@@ -145,7 +146,7 @@ public class WaypointFollower extends Module {
     private final Setting<Keybind> addWaypointKey = this.sgControl.add(new KeybindSetting.Builder()
         .name("add-waypoint-key")
         .description("Adds a hunt waypoint at the mouse position on Xaero's map.")
-        .defaultValue(Keybind.fromKey(82))
+        .defaultValue(Keybind.fromKey(InputConstants.KEY_R))
         .build());
 
     public final Setting<Keybind> clearWaypoints = this.sgControl.add(new KeybindSetting.Builder()
