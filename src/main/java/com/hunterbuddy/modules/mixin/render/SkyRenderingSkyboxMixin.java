@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class SkyRenderingSkyboxMixin {
     @Inject(method = "renderSkyDisc", at = @At("HEAD"), cancellable = true)
     private void hb$replaceTopSky(RenderPass pass, Vector3fc skyColor, CallbackInfo ci) {
-        if (SkyboxRenderer.replacesOverworld() && SkyboxRenderer.draw(false)) ci.cancel();
+        if (SkyboxRenderer.replacesOverworld() && SkyboxRenderer.draw(pass, false)) ci.cancel();
     }
 
     @Inject(method = "renderSunriseAndSunset", at = @At("HEAD"), cancellable = true)
@@ -36,7 +36,7 @@ public abstract class SkyRenderingSkyboxMixin {
     }
 
     @Inject(method = "renderEndSky", at = @At("HEAD"), cancellable = true)
-    private void hb$replaceEndSky(CallbackInfo ci) {
-        if (SkyboxRenderer.replacesEnd() && SkyboxRenderer.draw(true)) ci.cancel();
+    private void hb$replaceEndSky(RenderPass pass, CallbackInfo ci) {
+        if (SkyboxRenderer.replacesEnd() && SkyboxRenderer.draw(pass, true)) ci.cancel();
     }
 }
