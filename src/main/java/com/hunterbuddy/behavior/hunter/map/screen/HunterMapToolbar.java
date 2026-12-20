@@ -9,6 +9,7 @@ import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonMetrics;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonStyle;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonSurface;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapIcons;
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.gui.Font;
@@ -72,7 +73,7 @@ final class HunterMapToolbar {
     }
 
     boolean click(MouseButtonEvent click) {
-        if (click.button() != 0) return false;
+        if (click.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
         for (int index = 0; index < buttons.size(); index++) {
             if (positions.bounds(buttons.get(index).tool()).contains(click.x(), click.y())) {
                 activated.accept(buttons.get(index).tool());

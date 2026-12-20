@@ -204,11 +204,11 @@ public final class MessengerOverlay {
             ConversationWindow window = windows.get(i);
             ConversationWindow.Hit hit = window.hit(mx, my);
             if (hit == ConversationWindow.Hit.OUTSIDE) continue;
-            if (button == 1) {
+            if (button == InputConstants.MOUSE_BUTTON_RIGHT) {
                 window.copyAt(mx, my);
                 return true;
             }
-            if (button != 0) return true;
+            if (button != InputConstants.MOUSE_BUTTON_LEFT) return true;
 
             windows.remove(window);
             windows.add(window);
@@ -249,7 +249,7 @@ public final class MessengerOverlay {
 
         MessengerBubbleHud bubble = MessengerBubbleHud.find();
         if (bubble != null && bubble.hits(mx, my)) {
-            if (button == 0) {
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) {
                 bubbleDrag = true;
                 dragOffsetX = mx - bubble.x;
                 dragOffsetY = my - bubble.y;

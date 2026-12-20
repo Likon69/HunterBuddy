@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonMetrics;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonStyle;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonSurface;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapIcons;
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -68,7 +69,7 @@ final class HunterMapEdgeButton {
     }
 
     boolean click(MouseButtonEvent click, Font text, int rightEdge) {
-        if (click.button() != 0 || !covers(left(text, rightEdge), width(text), click.x(), click.y())) return false;
+        if (click.button() != InputConstants.MOUSE_BUTTON_LEFT || !covers(left(text, rightEdge), width(text), click.x(), click.y())) return false;
         action.run();
         return true;
     }

@@ -2,6 +2,7 @@ package com.hunterbuddy.behavior.hunter.map.screen;
 
 import com.hunterbuddy.behavior.hunter.map.panels.HunterMapPanels;
 import com.hunterbuddy.behavior.hunter.spatial.HunterGroundPoint;
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.screens.Screen;
@@ -10,8 +11,6 @@ import net.minecraft.client.input.MouseButtonEvent;
 final class HunterMapPointer {
     record Host(Screen screen, Supplier<HunterMapPanels> panels, IntSupplier bottom, Targets targets) {}
     private static final int SELECT_PIXELS = 4;
-    static final int RIGHT_BUTTON = 1;
-    private static final int MIDDLE_BUTTON = 2;
 
     interface Targets {
         void select(MouseButtonEvent click);
@@ -45,7 +44,7 @@ final class HunterMapPointer {
     boolean begin(MouseButtonEvent click) {
         if (!pressesMap(click)) return false;
         state.begin(click.x(), click.y(), click.button());
-        if (click.button() == RIGHT_BUTTON) area.begin(click.x(), click.y());
+        if (click.button() == InputConstants.MOUSE_BUTTON_RIGHT) area.begin(click.x(), click.y());
         return true;
     }
 
@@ -79,7 +78,7 @@ final class HunterMapPointer {
     }
 
     private boolean pressesMap(MouseButtonEvent click) {
-        return (click.button() == 0 || click.button() == RIGHT_BUTTON || click.button() == MIDDLE_BUTTON) && inMapArea(click);
+        return (click.button() == InputConstants.MOUSE_BUTTON_LEFT || click.button() == InputConstants.MOUSE_BUTTON_RIGHT || click.button() == InputConstants.MOUSE_BUTTON_MIDDLE) && inMapArea(click);
     }
 
 }

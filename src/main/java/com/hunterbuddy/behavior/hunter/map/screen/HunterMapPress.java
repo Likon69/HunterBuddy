@@ -1,5 +1,7 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
+import com.mojang.blaze3d.platform.InputConstants;
+
 final class HunterMapPress {
     private double pressX;
     private double pressZ;
@@ -25,7 +27,7 @@ final class HunterMapPress {
 
     double pressDistance(double x, double z) { return pressed ? Math.hypot(x - pressX, z - pressZ) : 0; }
 
-    boolean clickedWith(int mouseButton) { return pressed && !moved && mouseButton == 0; }
+    boolean clickedWith(int mouseButton) { return pressed && !moved && mouseButton == InputConstants.MOUSE_BUTTON_LEFT; }
 
     void release(Runnable action) {
         try { action.run(); }

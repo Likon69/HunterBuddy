@@ -526,7 +526,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
         if (panels.click(click, width)) return swallowed("panel", click);
         if (trailLegend.contains(click.x(), click.y())) return swallowed("widget", click);
         if (chooseGroupAt(click)) return true;
-        if (click.button() != HunterMapPointer.RIGHT_BUTTON && widgetsClicked(click, doubled)) return swallowed("widget", click);
+        if (click.button() != InputConstants.MOUSE_BUTTON_RIGHT && widgetsClicked(click, doubled)) return swallowed("widget", click);
         return pointer.begin(click);
     }
 
@@ -555,7 +555,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
     }
 
     private boolean chooseGroupAt(MouseButtonEvent click) {
-        if (!(pointer.inMapArea(click) || rendering.docked(click.x(), click.y())) || click.button() != 0 || pointPlacement.active()) return false;
+        if (!(pointer.inMapArea(click) || rendering.docked(click.x(), click.y())) || click.button() != InputConstants.MOUSE_BUTTON_LEFT || pointPlacement.active()) return false;
         HunterAtlasBadge badge = rendering.badges().badgeAt(click.x(), click.y());
         var decision = rendering.decision(badge);
         if (decision == HunterGroupClickDecision.NOTHING) return false;

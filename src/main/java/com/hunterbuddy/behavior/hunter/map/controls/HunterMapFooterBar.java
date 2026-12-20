@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasPlan;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterScreenBox;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapIcons;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
@@ -73,7 +74,7 @@ public final class HunterMapFooterBar {
     private static boolean hovered(HunterMapMouse mouse, HunterFooterLayout.Slot slot, int barTop) { return mouse.x() >= slot.left() && mouse.x() < slot.right() && mouse.y() >= barTop; }
 
     public boolean click(MouseButtonEvent click, int screenHeight) {
-        if (click.button() != 0 || click.y() < screenHeight - HEIGHT) return false;
+        if (click.button() != InputConstants.MOUSE_BUTTON_LEFT || click.y() < screenHeight - HEIGHT) return false;
         for (HunterFooterLayout.Slot slot : slots) {
             if (click.x() < slot.left() || click.x() >= slot.right()) continue;
             switch (slot.kind()) {

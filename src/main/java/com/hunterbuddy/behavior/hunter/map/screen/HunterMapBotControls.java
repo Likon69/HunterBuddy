@@ -1,6 +1,7 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
 import com.hunterbuddy.behavior.hunter.map.controls.HunterMapMouse;
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -29,7 +30,7 @@ final class HunterMapBotControls {
     }
 
     boolean click(MouseButtonEvent click, Font text, int rightEdge) {
-        if (click.button() != 0) return false;
+        if (click.button() != InputConstants.MOUSE_BUTTON_LEFT) return false;
         int at = left(text, rightEdge);
         for (HunterMapBotButton button : buttons) {
             if (!button.visible()) continue;

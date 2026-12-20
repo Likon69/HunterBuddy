@@ -9,6 +9,7 @@ import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonSurface;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapIcons;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBotPause;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBotStatus;
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -59,7 +60,7 @@ final class HunterMapPauseButton {
     }
 
     boolean click(MouseButtonEvent click, Font text, int screenWidth) {
-        if (!visible() || click.button() != 0 || !hit(text, screenWidth, click.x(), click.y())) return false;
+        if (!visible() || click.button() != InputConstants.MOUSE_BUTTON_LEFT || !hit(text, screenWidth, click.x(), click.y())) return false;
         if (enabled(HunterBotPause.available(), HunterBotStatus.current())) toggle.run();
         return true;
     }

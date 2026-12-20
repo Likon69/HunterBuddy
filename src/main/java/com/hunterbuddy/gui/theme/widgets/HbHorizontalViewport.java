@@ -1,5 +1,6 @@
 package com.hunterbuddy.gui.theme.widgets;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import meteordevelopment.meteorclient.gui.renderer.GuiRenderer;
 import meteordevelopment.meteorclient.gui.widgets.WWidget;
 import meteordevelopment.meteorclient.gui.widgets.containers.WContainer;
@@ -58,7 +59,7 @@ public final class HbHorizontalViewport extends WContainer implements HbWidget {
 
     @Override
     public boolean onMouseClicked(MouseButtonEvent click, boolean doubled) {
-        if (click.button() != 0 || !mouseOver || overflow() == 0 || click.y() < y + height - theme().hbScale(8)) return false;
+        if (click.button() != InputConstants.MOUSE_BUTTON_LEFT || !mouseOver || overflow() == 0 || click.y() < y + height - theme().hbScale(8)) return false;
         dragging = true;
         setFocused(true);
         scrollTo(click.x());

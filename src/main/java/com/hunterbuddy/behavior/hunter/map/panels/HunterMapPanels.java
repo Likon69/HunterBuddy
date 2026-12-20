@@ -6,6 +6,7 @@ import com.hunterbuddy.behavior.hunter.map.theme.HunterMapIcons;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.hunter.map.controls.HunterMapMouse;
 import com.hunterbuddy.behavior.hunter.map.screen.HunterMapLayout;
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
@@ -146,7 +147,7 @@ public final class HunterMapPanels {
         if (click.y() < top || click.y() >= visibleBottom) return false;
         for (var card : placed) {
             if (!contains(card, click.x(), click.y())) continue;
-            if (click.button() != 0) return true;
+            if (click.button() != InputConstants.MOUSE_BUTTON_LEFT) return true;
             if (click.y() < card.bounds().y() + HunterMapPanelPainter.HEADER) {
                 if (card.bounds().y() >= clipTop(card)) headerClick(card, click, screenWidth);
             } else activateRow(card, click);

@@ -7,6 +7,7 @@ import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.hunter.map.controls.HunterMapMouse;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonStyle;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.Font;
@@ -82,7 +83,7 @@ public final class HunterMapPopup implements HunterMapMenu {
             && click.y() < anchor.top() + height(text, rows.size());
         if (!inside) return false;
         int index = (int) (click.y() - anchor.top()) / rowHeight(text) - 1;
-        if (click.button() == 0 && index >= 0 && index < rows.size() && rows.get(index).action() != null) rows.get(index).action().run();
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT && index >= 0 && index < rows.size() && rows.get(index).action() != null) rows.get(index).action().run();
         return true;
     }
 
