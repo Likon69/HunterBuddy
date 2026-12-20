@@ -1,5 +1,7 @@
 package com.hunterbuddy.util;
 
+import com.hunterbuddy.modules.mixin.accessors.LivingSwingAccessor;
+import com.hunterbuddy.modules.mixin.accessors.SwingStateAccessor;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
@@ -22,10 +24,11 @@ public final class GliderSwap {
       }
 
       mc.gameMode.useItem(mc.player, hand);
-      mc.player.swinging = false;
-      mc.player.swingTime = 0;
-      mc.player.attackAnim = 0.0F;
-      mc.player.oAttackAnim = 0.0F;
+      SwingStateAccessor state = (SwingStateAccessor) ((LivingSwingAccessor) mc.player).hunterbuddy$getSwingState();
+      state.hunterbuddy$setCurrentSwing(null);
+      state.hunterbuddy$setTicks(0);
+      state.hunterbuddy$setAnimation(0.0F);
+      state.hunterbuddy$setOldAnimation(0.0F);
    }
 
    public static boolean isSwapSound(Identifier id) {

@@ -7,6 +7,8 @@
     "InputMixin",
     "QuietClicksMixin",
     "accessors.InputMovementAccessor",
+    "accessors.LivingSwingAccessor",
+    "accessors.SwingStateAccessor",
     "accessors.DisconnectedScreenAccessor",
     "accessors.SignEditScreenAccessor",
     "AuraMoveFixMixin",
