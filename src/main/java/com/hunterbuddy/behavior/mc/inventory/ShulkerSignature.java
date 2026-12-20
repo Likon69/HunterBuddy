@@ -17,7 +17,7 @@ public final class ShulkerSignature {
 
     private ShulkerSignature(String item, ItemContainerContents contents, WorldReader world) {
         this.item = item;
-        this.contents = ItemContainerContents.fromItems(contents.allItemsCopyStream().toList());
+        this.contents = ItemContainerContents.fromItems(contents.itemCopies().toList());
         com.google.gson.JsonObject data = new com.google.gson.JsonObject();
         data.addProperty("item", item);
         data.add("contents", ItemContainerContents.CODEC.encodeStart(world.client().level.registryAccess().createSerializationContext(JsonOps.INSTANCE), this.contents).getOrThrow());
@@ -52,7 +52,7 @@ public final class ShulkerSignature {
 
     public boolean matches(ItemStack stack) {
         return matchesItem(stack)
-            && contents.equals(ItemContainerContents.fromItems(stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).allItemsCopyStream().toList()));
+            && contents.equals(ItemContainerContents.fromItems(stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).itemCopies().toList()));
     }
 
     boolean matchesItem(ItemStack stack) {

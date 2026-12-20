@@ -3,7 +3,7 @@ package com.hunterbuddy.modules.vanityesp;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.decoration.ItemFrame;
-import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Enderman;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -32,7 +32,7 @@ final class EntityRules {
     }
 
     static EntityRule endermenHoldingBlocks() {
-        return new EntityRule(entity -> entity instanceof EnderMan enderman && enderman.getCarriedBlock() != null,
+        return new EntityRule(entity -> entity instanceof Enderman enderman && enderman.getCarriedBlock() != null,
             Entity::getBoundingBox, entity -> above(entity, ENDERMAN_TRACER_HEIGHT));
     }
 

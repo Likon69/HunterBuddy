@@ -10,7 +10,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.animal.equine.AbstractHorse;
-import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Enderman;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
@@ -45,7 +45,7 @@ public final class HunterMobView {
     }
 
     private HunterCarry carry(LivingEntity entity, long now) {
-        if (!(entity instanceof EnderMan enderman)) return HunterCarry.none();
+        if (!(entity instanceof Enderman enderman)) return HunterCarry.none();
         HunterSighting sighting = new HunterSighting(entity.getUUID(), entity.getX(), entity.getZ(), now);
         BlockState state = enderman.getCarriedBlock();
         if (state == null) {

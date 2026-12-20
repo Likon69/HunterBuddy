@@ -44,7 +44,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.wolf.Wolf;
-import net.minecraft.world.entity.monster.EnderMan;
+import net.minecraft.world.entity.monster.Enderman;
 import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
 import net.minecraft.world.entity.player.Player;
@@ -848,7 +848,7 @@ public class KillAuraPlus extends Module {
             && tameable.getOwner() != null && tameable.getOwner().equals(mc.player)) return false;
 
         if (ignorePassive.get()) {
-            if (entity instanceof EnderMan enderman && !enderman.isCreepy()) return false;
+            if (entity instanceof Enderman enderman && !enderman.isCreepy()) return false;
             if ((entity instanceof Piglin || entity instanceof ZombifiedPiglin
                 || entity instanceof Wolf) && !((Mob) entity).isAggressive()) return false;
         }

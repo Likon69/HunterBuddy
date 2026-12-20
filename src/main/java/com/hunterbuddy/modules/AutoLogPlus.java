@@ -493,7 +493,7 @@ public class AutoLogPlus extends Module
         if (portalPositions == null || !center.equals(portalScanCenter) || radius != portalScanRadius) {
             portalScanCenter = center;
             portalScanRadius = radius;
-            portalPositions = BlockPos.withinManhattan(center, radius, radius, radius).iterator();
+            portalPositions = BlockPos.withinBoxByManhattanDistance(center, radius, radius, radius).iterator();
         }
         double rangeSquared = proxRange.get() * proxRange.get();
         for (int scanned = 0; scanned < 2048 && portalPositions.hasNext(); scanned++) {
