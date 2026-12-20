@@ -1,5 +1,6 @@
 package com.hunterbuddy.modules.scaffold;
 
+import com.hunterbuddy.util.HandSwing;
 import com.hunterbuddy.modules.regear.util.PlacementUtils;
 import meteordevelopment.meteorclient.mixininterface.IMultiPlayerGameMode;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
@@ -104,7 +105,7 @@ final class ScaffoldPlacement {
             if (hit.isInside()) prediction.sent(mc.level, PlacementUtils.grimPlacePredicted(hit, state));
             else mc.gameMode.startPrediction(mc.level, sequence -> new ServerboundUseItemOnPacket(hand, hit, sequence));
             sent = true;
-            player.swing(hand);
+            HandSwing.interact(player, hand);
         } finally {
             if (sneak) player.connection.send(new ServerboundPlayerInputPacket(input));
         }

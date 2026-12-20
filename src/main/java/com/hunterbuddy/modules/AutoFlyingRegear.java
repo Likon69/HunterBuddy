@@ -1,5 +1,6 @@
 package com.hunterbuddy.modules;
 
+import com.hunterbuddy.util.HandSwing;
 import com.hunterbuddy.util.QuietClicks;
 import com.hunterbuddy.util.Rockets;
 import baritone.api.BaritoneAPI;
@@ -1995,7 +1996,7 @@ public class AutoFlyingRegear extends Module {
                BlockPos p = this.platformCenter.offset(dx, dy, dz);
                if (this.mc.level.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock) {
                   this.mc.gameMode.startDestroyBlock(p, Direction.DOWN);
-                  this.mc.player.swing(InteractionHand.MAIN_HAND);
+                  HandSwing.attack(this.mc.player, InteractionHand.MAIN_HAND);
                }
             }
          }
@@ -2357,11 +2358,11 @@ public class AutoFlyingRegear extends Module {
                this.clearingProgress++;
             } else if (this.clearingProgress == 0) {
                this.mc.gameMode.startDestroyBlock(this.currentClearingPos, Direction.UP);
-               this.mc.player.swing(InteractionHand.MAIN_HAND);
+               HandSwing.attack(this.mc.player, InteractionHand.MAIN_HAND);
                this.clearingProgress++;
             } else {
                this.mc.gameMode.continueDestroyBlock(this.currentClearingPos, Direction.UP);
-               this.mc.player.swing(InteractionHand.MAIN_HAND);
+               HandSwing.attack(this.mc.player, InteractionHand.MAIN_HAND);
                this.clearingProgress++;
             }
 
@@ -2624,11 +2625,11 @@ public class AutoFlyingRegear extends Module {
                   .queueMiningData(((HMine)this.hMine).new MiningData(above.immutable(), this.faceFromEye(above)));
             } else {
                this.mc.gameMode.startDestroyBlock(above, this.faceFromEye(above));
-               this.mc.player.swing(InteractionHand.MAIN_HAND);
+               HandSwing.attack(this.mc.player, InteractionHand.MAIN_HAND);
             }
          } else if (this.hMine == null || !this.hMine.isActive()) {
             this.mc.gameMode.continueDestroyBlock(above, this.faceFromEye(above));
-            this.mc.player.swing(InteractionHand.MAIN_HAND);
+            HandSwing.attack(this.mc.player, InteractionHand.MAIN_HAND);
          }
 
          this.echestAboveMineTicks++;
@@ -5568,7 +5569,7 @@ public class AutoFlyingRegear extends Module {
       float pitch = Mth.clamp(rotations[1], -80.0F, 80.0F);
       RotationUtils.getInstance().setRotationFullInstant(rotations[0], pitch);
       PlacementUtils.grimPlace(hit);
-      this.mc.player.swing(InteractionHand.MAIN_HAND);
+      HandSwing.interact(this.mc.player, InteractionHand.MAIN_HAND);
       return true;
    }
 
@@ -5603,7 +5604,7 @@ public class AutoFlyingRegear extends Module {
          this.mc.gameMode.continueDestroyBlock(pos, direction);
       }
 
-      this.mc.player.swing(InteractionHand.MAIN_HAND);
+      HandSwing.attack(this.mc.player, InteractionHand.MAIN_HAND);
       return true;
    }
 
@@ -5659,7 +5660,7 @@ public class AutoFlyingRegear extends Module {
       RotationUtils.getInstance().setRotationFullInstant(rotations[0], pitch);
       InteractionHand hand = block.getHand() != null ? block.getHand() : InteractionHand.MAIN_HAND;
       this.mc.gameMode.useItemOn(this.mc.player, hand, hit);
-      this.mc.player.swing(hand);
+      HandSwing.interact(this.mc.player, hand);
       return true;
    }
 

@@ -1,5 +1,6 @@
 package com.hunterbuddy.modules;
 
+import com.hunterbuddy.util.HandSwing;
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.modules.mixin.accessors.LivingEntityAttackAccessor;
 import com.hunterbuddy.util.ActionSwap;
@@ -1146,7 +1147,7 @@ public class KillAuraPlus extends Module {
         if (reset) sprint(false);
 
         mc.gameMode.attack(mc.player, target);
-        mc.player.swing(InteractionHand.MAIN_HAND);
+        HandSwing.attack(mc.player, InteractionHand.MAIN_HAND);
 
         // Both sides, unconditionally. Hitting a player makes the client drop its
         // own sprint (a mob does not, the client damage path returns false there),

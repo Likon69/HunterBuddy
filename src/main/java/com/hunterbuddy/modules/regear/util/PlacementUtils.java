@@ -1,5 +1,6 @@
 package com.hunterbuddy.modules.regear.util;
 
+import com.hunterbuddy.util.HandSwing;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import net.minecraft.client.Minecraft;
@@ -7,7 +8,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
-import net.minecraft.network.protocol.game.ServerboundSwingPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -82,13 +82,7 @@ public class PlacementUtils {
         } else {
             mc.gameMode.useItemOn(mc.player, hand, hit);
         }
-        if (swing) {
-            if (hand == InteractionHand.MAIN_HAND) {
-                mc.player.swing(hand);
-            } else {
-                mc.player.connection.send(new ServerboundSwingPacket(hand));
-            }
-        }
+        if (swing) HandSwing.interact(mc.player, hand);
         return true;
     }
 

@@ -1,5 +1,6 @@
 package com.hunterbuddy.modules;
 
+import com.hunterbuddy.util.HandSwing;
 import com.hunterbuddy.util.QuietClicks;
 import com.hunterbuddy.util.Rockets;
 import baritone.api.BaritoneAPI;
@@ -1819,7 +1820,7 @@ public class WaypointFollower extends Module {
             mc.gameMode.continueDestroyBlock(breakTarget, face);
         }
 
-        player.swing(InteractionHand.MAIN_HAND);
+        HandSwing.attack(player, InteractionHand.MAIN_HAND);
         Utils.setPressed(mc.options.keyUp, true);
         Utils.setPressed(mc.options.keyJump, player.tickCount % 2L == 0L);
         this.lavaEscapeMineTicks++;

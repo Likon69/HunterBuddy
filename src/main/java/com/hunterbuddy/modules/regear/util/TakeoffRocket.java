@@ -1,5 +1,6 @@
 package com.hunterbuddy.modules.regear.util;
 
+import com.hunterbuddy.util.HandSwing;
 import com.hunterbuddy.modules.mixin.accessors.PlayerInventoryAccessor;
 import com.hunterbuddy.util.Rockets;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
@@ -38,6 +39,6 @@ final class TakeoffRocket {
 
     private static void interact(Minecraft mc, InteractionHand hand) {
         mc.gameMode.useItem(mc.player, hand);
-        mc.player.swing(hand);
+        HandSwing.interact(mc.player, hand);
     }
 }

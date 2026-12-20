@@ -1,5 +1,6 @@
 package com.hunterbuddy.mcp.actions;
 
+import com.hunterbuddy.util.HandSwing;
 import com.google.gson.JsonObject;
 import com.hunterbuddy.mcp.server.McpInputs;
 import com.hunterbuddy.mcp.server.McpPermissions;
@@ -77,7 +78,7 @@ public final class McpInteractions {
                 IllegalArgumentException("out of reach");
             if (!mc.gameMode.startDestroyBlock(hit.getBlockPos(), hit.getDirection())) throw new IllegalArgumentException("attack refused");
         } else throw new IllegalArgumentException("no attack target");
-        mc.player.swing(InteractionHand.MAIN_HAND); return ok();
+        HandSwing.attack(mc.player, InteractionHand.MAIN_HAND); return ok();
     }
     public JsonObject swap(JsonObject args) {
         McpInputs.only(args);

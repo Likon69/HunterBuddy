@@ -1,5 +1,6 @@
 package com.hunterbuddy.modules;
 
+import com.hunterbuddy.util.HandSwing;
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.modules.mixin.accessors.PlayerInventoryAccessor;
 import com.hunterbuddy.modules.mine.BreakMath;
@@ -48,7 +49,6 @@ import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
-import net.minecraft.network.protocol.game.ServerboundSwingPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
@@ -658,7 +658,7 @@ public class HMine extends Module {
         }
 
         this.swungThisTick = true;
-        this.mc.player.swing(InteractionHand.MAIN_HAND);
+        HandSwing.attack(this.mc.player, InteractionHand.MAIN_HAND);
     }
 
     private double costAt(BlockPos pos) {
@@ -1078,25 +1078,25 @@ public class HMine extends Module {
             }
 
             if (this.swing.get() == Swing.NONE || this.swungThisTick) {
-                this.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+                HandSwing.attack(this.mc.player, InteractionHand.MAIN_HAND);
             } else {
                 this.swingOnce();
             }
 
             if (!instantBreak) {
-                this.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
-                this.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+                HandSwing.attack(this.mc.player, InteractionHand.MAIN_HAND);
+                HandSwing.attack(this.mc.player, InteractionHand.MAIN_HAND);
             }
         } else {
             this.sendAction(start, pos, face);
             this.sendAction(abort, pos, face);
             this.sendAction(stop, pos, face);
-            this.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+            HandSwing.attack(this.mc.player, InteractionHand.MAIN_HAND);
             if (!instantBreak) {
                 this.sendAction(start, pos, face);
                 this.sendAction(abort, pos, face);
                 this.sendAction(stop, pos, face);
-                this.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
+                HandSwing.attack(this.mc.player, InteractionHand.MAIN_HAND);
             }
         }
 
@@ -1329,7 +1329,7 @@ public class HMine extends Module {
                         }
                     }
                 }
-            } else if (packet instanceof ServerboundMovePlayerPacket || packet instanceof ServerboundSwingPacket) {
+            } else if (packet instanceof ServerboundMovePlayerPacket) {
                 this.balance.onFlying();
             }
         }
@@ -1786,11 +1786,7 @@ public class HMine extends Module {
 
             this.packet(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, target.pos, target.side, target.slot);
 
-            if (HMine.this.swing.get() == Swing.NONE) {
-                HMine.this.mc.player.connection.send(new ServerboundSwingPacket(InteractionHand.MAIN_HAND));
-            } else {
-                HMine.this.mc.player.swing(InteractionHand.MAIN_HAND);
-            }
+            HandSwing.attack(HMine.this.mc.player, InteractionHand.MAIN_HAND);
 
             if (target.instant) this.finish(target);
         }

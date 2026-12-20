@@ -1,5 +1,6 @@
 package com.hunterbuddy.modules.recast;
 
+import com.hunterbuddy.util.HandSwing;
 import com.hunterbuddy.modules.regear.util.Utils;
 import com.hunterbuddy.util.QuietClicks;
 import com.hunterbuddy.util.Rockets;
@@ -57,7 +58,7 @@ public final class RocketLauncher {
 
     private boolean interact(InteractionHand hand) {
         mc.gameMode.useItem(mc.player, hand);
-        mc.player.swing(hand);
+        HandSwing.interact(mc.player, hand);
         return true;
     }
 }

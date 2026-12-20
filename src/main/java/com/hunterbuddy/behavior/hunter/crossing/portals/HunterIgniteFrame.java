@@ -1,5 +1,6 @@
 package com.hunterbuddy.behavior.hunter.crossing.portals;
 
+import com.hunterbuddy.util.HandSwing;
 import com.hunterbuddy.behavior.mc.world.WorldReader;
 import com.hunterbuddy.behavior.core.runtime.Action;
 import com.hunterbuddy.behavior.core.result.FailureCode;
@@ -62,7 +63,7 @@ public final class HunterIgniteFrame extends Action {
         if (ServerSlot.get().slot() != slot) ServerSlot.get().select(slot);
         BlockPos interior = check.portalState().site().origin().above();
         world.client().gameMode.useItemOn(player, InteractionHand.MAIN_HAND, new BlockHitResult(Vec3.atCenterOf(interior), Direction.UP, interior, false));
-        player.swing(InteractionHand.MAIN_HAND);
+        HandSwing.interact(player, InteractionHand.MAIN_HAND);
         lit = ctx.tick();
         return new Running("fire placed in the frame");
     }

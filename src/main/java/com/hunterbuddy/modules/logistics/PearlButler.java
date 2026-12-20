@@ -1,5 +1,6 @@
 package com.hunterbuddy.modules.logistics;
 
+import com.hunterbuddy.util.HandSwing;
 import com.hunterbuddy.HunterBuddyAddon;
 import java.util.ArrayList;
 import java.util.List;
@@ -607,7 +608,7 @@ public class PearlButler extends Module {
         }
         BlockHitResult hit = new BlockHitResult(center, face, pos, false);
         mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, hit);
-        mc.player.swing(InteractionHand.MAIN_HAND);
+        HandSwing.interact(mc.player, InteractionHand.MAIN_HAND);
     }
 
     @Override

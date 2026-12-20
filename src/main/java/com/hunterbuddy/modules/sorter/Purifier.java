@@ -1,5 +1,6 @@
 package com.hunterbuddy.modules.sorter;
 
+import com.hunterbuddy.util.HandSwing;
 import baritone.api.pathing.goals.GoalBlock;
 import com.hunterbuddy.modules.regear.util.RotationUtils;
 import com.hunterbuddy.modules.sorter.ShulkerSorter.ContainerType;
@@ -372,7 +373,7 @@ public final class Purifier {
                 } else {
                     mc.gameMode.continueDestroyBlock(pos, Direction.UP);
                 }
-                mc.player.swing(InteractionHand.MAIN_HAND);
+                HandSwing.attack(mc.player, InteractionHand.MAIN_HAND);
             }
             case PICKUP -> {
                 if (mc.level.getBlockState(pos).getBlock() instanceof ShulkerBoxBlock) {

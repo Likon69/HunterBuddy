@@ -1,5 +1,6 @@
 package com.hunterbuddy.modules;
 
+import com.hunterbuddy.util.HandSwing;
 import com.hunterbuddy.util.QuietClicks;
 import com.hunterbuddy.HunterBuddyAddon;
 import meteordevelopment.meteorclient.events.world.TickEvent;
@@ -458,7 +459,7 @@ public class ElytraSwap extends Module {
             }
             InvUtils.swap(chestSlot, true);
             mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
-            mc.player.swing(InteractionHand.MAIN_HAND);
+            HandSwing.interact(mc.player, InteractionHand.MAIN_HAND);
             InvUtils.swapBack();
             chestStage = 3;
             chestTimer = 0;

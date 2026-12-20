@@ -1,5 +1,6 @@
 package com.hunterbuddy.modules;
 
+import com.hunterbuddy.util.HandSwing;
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.modules.regear.util.PlacementUtils;
 import meteordevelopment.meteorclient.events.render.Render3DEvent;
@@ -112,7 +113,7 @@ public class GrimAirPlace extends Module {
         if (mc.gui.screen() != null || !fresh || delay < placeDelay.get()) return;
         if (!mc.level.getBlockState(blockHit.getBlockPos()).canBeReplaced()) return;
         PlacementUtils.grimPlace(blockHit);
-        mc.player.swing(InteractionHand.MAIN_HAND);
+        HandSwing.interact(mc.player, InteractionHand.MAIN_HAND);
         delay = 0;
     }
 

@@ -1,5 +1,6 @@
 package com.hunterbuddy.modules;
 
+import com.hunterbuddy.util.HandSwing;
 import com.hunterbuddy.modules.regear.util.ModuleToggles;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -7565,7 +7566,7 @@ public class SpawnerDetector extends Module {
 
         Direction face = feetBelow ? Direction.UP : directionTowardsPlayer(pos);
         mc.gameMode.continueDestroyBlock(pos, face);
-        mc.player.swing(InteractionHand.MAIN_HAND);
+        HandSwing.attack(mc.player, InteractionHand.MAIN_HAND);
         return false;
     }
 
@@ -8766,7 +8767,7 @@ public class SpawnerDetector extends Module {
             mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(
                 new Vec3(autoRoomPillarFeetX + 0.5, autoRoomPillarFeetY - 1 + 1.0, autoRoomPillarFeetZ + 0.5),
                 Direction.UP, supportPos, false));
-            mc.player.swing(InteractionHand.MAIN_HAND);
+            HandSwing.interact(mc.player, InteractionHand.MAIN_HAND);
             autoLog("ROOM", target, "container pillar placed y=" + autoRoomPillarFeetY);
             autoRoomPillarPhase = 2;
         }
@@ -9259,7 +9260,7 @@ public class SpawnerDetector extends Module {
             if (alignedTowards(hitPos) && !placed && stateTicks % 5 == 0 && interactWhenAligned(hitPos, new BlockHitResult(hitPos, side, support, false))) {
                 autoTunnelRescuePlacements++;
                 autoTunnelRescuePlacePos = floor;
-                mc.player.swing(InteractionHand.MAIN_HAND);
+                HandSwing.interact(mc.player, InteractionHand.MAIN_HAND);
                 autoLog("TUNNEL", autoSite.center, "direct placed obsidian=" + floor.toShortString());
             }
             return;
@@ -9810,7 +9811,7 @@ public class SpawnerDetector extends Module {
             mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, new BlockHitResult(
                 new Vec3(autoRoomClimbFeetX + 0.5, autoRoomClimbFeetY - 1 + 1.0, autoRoomClimbFeetZ + 0.5),
                 Direction.UP, supportPos, false));
-            mc.player.swing(InteractionHand.MAIN_HAND);
+            HandSwing.interact(mc.player, InteractionHand.MAIN_HAND);
             autoLog("ROOM_CLIMB", autoSite.center, "climb pillar placed y=" + autoRoomClimbFeetY);
             autoRoomClimbStartMs = System.currentTimeMillis();
             autoRoomClimbPillarPhase = 0;
@@ -10938,7 +10939,7 @@ public class SpawnerDetector extends Module {
         } else if (!interactWhenAligned(lookTarget, hit)) {
             return false;
         }
-        mc.player.swing(InteractionHand.MAIN_HAND);
+        HandSwing.interact(mc.player, InteractionHand.MAIN_HAND);
         if ("under".equals(kind)) {
             autoLog("SHAFT_FLY", autoSite.center, String.format("water at the bottom, placed %s at %d,%d,%d",
                 autoShaftDryBlockLabel, pos.getX(), pos.getY(), pos.getZ()));
@@ -11371,7 +11372,7 @@ public class SpawnerDetector extends Module {
         if (slot < 0) return false;
         ((PlayerInventoryAccessor) mc.player.getInventory()).setSelectedSlot(slot);
         mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
-        mc.player.swing(InteractionHand.MAIN_HAND);
+        HandSwing.interact(mc.player, InteractionHand.MAIN_HAND);
         autoOwnRocketFiredAtMs = System.currentTimeMillis();
         autoOwnRocketSeenAlive = false;
         return true;
@@ -12567,7 +12568,7 @@ public class SpawnerDetector extends Module {
             Vec3 center = Vec3.atCenterOf(autoObsidianTarget);
             if (alignedTowards(center)) {
                 PlacementUtils.grimPlace(new BlockHitResult(center, Direction.UP, autoObsidianTarget, false));
-                mc.player.swing(InteractionHand.MAIN_HAND);
+                HandSwing.interact(mc.player, InteractionHand.MAIN_HAND);
                 autoObsidianWaitTicks = 0;
                 autoObsidianPhase = 2;
             }
@@ -13218,7 +13219,7 @@ public class SpawnerDetector extends Module {
         BlockHitResult hit = new BlockHitResult(lookTarget, side, supportPos, false);
         releaseAllAutoKeys();
         if (!interactWhenAligned(lookTarget, hit)) return true;
-        mc.player.swing(InteractionHand.MAIN_HAND);
+        HandSwing.interact(mc.player, InteractionHand.MAIN_HAND);
         autoSelfAscendPlaceAttempts++;
         autoSelfAscendPlaceTick = stateTicks;
         autoLog("SELF_ASCEND", autoSite.center, String.format("self ascend placed %s at %d,%d,%d",
