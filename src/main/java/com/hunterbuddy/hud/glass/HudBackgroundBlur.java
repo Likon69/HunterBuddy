@@ -2,9 +2,13 @@ package com.hunterbuddy.hud.glass;
 
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.hud.glass.BlurCadence;
+import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
+import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.IndexType;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -35,10 +39,10 @@ public final class HudBackgroundBlur implements AutoCloseable {
         .withVertexBinding(0, MeteorVertexFormats.POS2).withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
         .withVertexShader(Identifier.fromNamespaceAndPath("hunterbuddy", "shaders/toast/blur.vsh"))
         .withFragmentShader(Identifier.fromNamespaceAndPath("hunterbuddy", "shaders/toast/blur.fsh"))
-        .withBindGroupLayout(com.mojang.renderpearl.api.pipeline.BindGroupLayout.builder().withUniform("u_Texture", UniformType.COMBINED_IMAGE_SAMPLER)
+        .withBindGroupLayout(BindGroupLayout.builder().withUniform("u_Texture", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("MaskData", UniformType.UNIFORM_BUFFER).build())
         .withCull(false)
-        .withColorTargetState(new com.mojang.renderpearl.api.pipeline.ColorTargetState(BlendFunction.TRANSLUCENT))
+        .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
         .build();
     public static final HudBackgroundBlur INSTANCE = new HudBackgroundBlur(0);
     private final RenderTarget[] targets = new RenderTarget[3];
@@ -118,7 +122,7 @@ public final class HudBackgroundBlur implements AutoCloseable {
                 pass.setUniform("MaskData", maskSlice);
                 pass.setUniform("u_Texture", targets[0].getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
                 pass.setVertexBuffer(0, FullScreenRenderer.vbo.slice());
-                pass.setIndexBuffer(FullScreenRenderer.ibo, com.mojang.renderpearl.api.pipeline.IndexType.INT);
+                pass.setIndexBuffer(FullScreenRenderer.ibo, IndexType.INT);
                 pass.drawIndexed(6, 1, 0, 0, 0);
             }
             return;
@@ -142,7 +146,7 @@ public final class HudBackgroundBlur implements AutoCloseable {
             close();
             for (int i = 0; i < targets.length; i++) {
                 targets[i] = new TextureTarget("HunterBuddy ModuleToast Blur", Math.max(1, main.width >> i),
-                    Math.max(1, main.height >> i), com.mojang.renderpearl.api.GpuFormat.RGBA8_UNORM, null);
+                    Math.max(1, main.height >> i), GpuFormat.RGBA8_UNORM, null);
             }
             downUniforms = new FixedUniformStorage<>("HunterBuddy ModuleToast BlurData", 16, 3);
             maskUniforms = new FixedUniformStorage<>("HunterBuddy ModuleToast MaskData", 32, MASK_SLOTS);

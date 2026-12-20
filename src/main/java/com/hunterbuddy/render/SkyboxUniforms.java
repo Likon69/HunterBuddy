@@ -1,10 +1,12 @@
 package com.hunterbuddy.render;
 
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
 import java.nio.ByteBuffer;
 import net.minecraft.client.renderer.DynamicGpuDataStorage;
+import net.minecraft.client.renderer.DynamicGpuDataStorageMapped;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
@@ -20,7 +22,7 @@ public final class SkyboxUniforms {
         .get();
 
     private static final DynamicGpuDataStorage<SkyData> SKY =
-        new net.minecraft.client.renderer.DynamicGpuDataStorageMapped<>("HunterBuddy - Skybox UBO", SKY_SIZE, com.mojang.renderpearl.api.buffers.GpuBuffer.USAGE_UNIFORM, 2);
+        new DynamicGpuDataStorageMapped<>("HunterBuddy - Skybox UBO", SKY_SIZE, GpuBuffer.USAGE_UNIFORM, 2);
 
     private SkyboxUniforms() {}
 

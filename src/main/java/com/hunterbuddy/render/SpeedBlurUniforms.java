@@ -1,10 +1,12 @@
 package com.hunterbuddy.render;
 
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
 import java.nio.ByteBuffer;
 import net.minecraft.client.renderer.DynamicGpuDataStorage;
+import net.minecraft.client.renderer.DynamicGpuDataStorageMapped;
 
 public final class SpeedBlurUniforms {
     private static final int POST_SIZE = new Std140SizeCalculator()
@@ -19,10 +21,10 @@ public final class SpeedBlurUniforms {
         .get();
 
     private static final DynamicGpuDataStorage<PostData> POST =
-        new net.minecraft.client.renderer.DynamicGpuDataStorageMapped<>("HunterBuddy - Speed Blur Post UBO", POST_SIZE, com.mojang.renderpearl.api.buffers.GpuBuffer.USAGE_UNIFORM, 2);
+        new DynamicGpuDataStorageMapped<>("HunterBuddy - Speed Blur Post UBO", POST_SIZE, GpuBuffer.USAGE_UNIFORM, 2);
 
     private static final DynamicGpuDataStorage<BlurData> BLUR =
-        new net.minecraft.client.renderer.DynamicGpuDataStorageMapped<>("HunterBuddy - Speed Blur UBO", BLUR_SIZE, com.mojang.renderpearl.api.buffers.GpuBuffer.USAGE_UNIFORM, 2);
+        new DynamicGpuDataStorageMapped<>("HunterBuddy - Speed Blur UBO", BLUR_SIZE, GpuBuffer.USAGE_UNIFORM, 2);
 
     private SpeedBlurUniforms() {}
 

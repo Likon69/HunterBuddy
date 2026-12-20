@@ -5,6 +5,7 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.modules.Skybox;
 import com.mojang.blaze3d.Blaze3D;
+import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -109,7 +110,7 @@ public final class SkyboxRenderer {
         int width = Math.max(1, (main.width + divisor - 1) / divisor);
         int height = Math.max(1, (main.height + divisor - 1) / divisor);
         if (skyTarget == null) {
-            skyTarget = new TextureTarget("HunterBuddy - Space Sky", width, height, com.mojang.renderpearl.api.GpuFormat.RGBA8_UNORM, null);
+            skyTarget = new TextureTarget("HunterBuddy - Space Sky", width, height, GpuFormat.RGBA8_UNORM, null);
         } else if (skyTarget.width != width || skyTarget.height != height) {
             skyTarget.resize(width, height);
         }

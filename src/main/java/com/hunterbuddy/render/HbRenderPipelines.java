@@ -103,8 +103,8 @@ public final class HbRenderPipelines {
         RenderPipeline.Builder builder = RenderPipeline.builder()
             .withLocation(id("pipeline/world_silhouette"))
             .withVertexBinding(0, base.getVertexFormatBinding(0)).withPrimitiveTopology(base.getPrimitiveTopology())
-            .withVertexShader(base.getShaders().get(com.mojang.renderpearl.api.pipeline.ShaderType.VERTEX))
-            .withFragmentShader(base.getShaders().get(com.mojang.renderpearl.api.pipeline.ShaderType.FRAGMENT))
+            .withVertexShader(base.getShaders().get(ShaderType.VERTEX))
+            .withFragmentShader(base.getShaders().get(ShaderType.FRAGMENT))
             .withColorTargetState(ColorTargetState.DEFAULT)
             .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
             .withCull(false);

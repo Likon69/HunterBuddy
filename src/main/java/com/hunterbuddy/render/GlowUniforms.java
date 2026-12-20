@@ -1,10 +1,12 @@
 package com.hunterbuddy.render;
 
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
 import java.nio.ByteBuffer;
 import net.minecraft.client.renderer.DynamicGpuDataStorage;
+import net.minecraft.client.renderer.DynamicGpuDataStorageMapped;
 
 /**
  * Uniform buffers for the glow post-process passes.
@@ -23,7 +25,7 @@ public final class GlowUniforms {
         .get();
 
     private static final DynamicGpuDataStorage<PostData> POST =
-        new net.minecraft.client.renderer.DynamicGpuDataStorageMapped<>("HunterBuddy - Glow Post UBO", POST_SIZE, com.mojang.renderpearl.api.buffers.GpuBuffer.USAGE_UNIFORM, 8);
+        new DynamicGpuDataStorageMapped<>("HunterBuddy - Glow Post UBO", POST_SIZE, GpuBuffer.USAGE_UNIFORM, 8);
 
     // MaskData — horizontal dilation pass.
 
@@ -32,7 +34,7 @@ public final class GlowUniforms {
         .get();
 
     private static final DynamicGpuDataStorage<MaskData> MASK =
-        new net.minecraft.client.renderer.DynamicGpuDataStorageMapped<>("HunterBuddy - Glow Mask UBO", MASK_SIZE, com.mojang.renderpearl.api.buffers.GpuBuffer.USAGE_UNIFORM, 8);
+        new DynamicGpuDataStorageMapped<>("HunterBuddy - Glow Mask UBO", MASK_SIZE, GpuBuffer.USAGE_UNIFORM, 8);
 
     // GlowData — distance-field outline, glow and fill.
 
@@ -46,7 +48,7 @@ public final class GlowUniforms {
         .get();
 
     private static final DynamicGpuDataStorage<GlowData> GLOW =
-        new net.minecraft.client.renderer.DynamicGpuDataStorageMapped<>("HunterBuddy - Glow Composite UBO", GLOW_SIZE, com.mojang.renderpearl.api.buffers.GpuBuffer.USAGE_UNIFORM, 8);
+        new DynamicGpuDataStorageMapped<>("HunterBuddy - Glow Composite UBO", GLOW_SIZE, GpuBuffer.USAGE_UNIFORM, 8);
 
     public static void flipFrame() {
         POST.endFrame();

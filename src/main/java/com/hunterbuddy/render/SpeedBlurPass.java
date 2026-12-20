@@ -6,6 +6,7 @@ import com.hunterbuddy.modules.SpeedBlur;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import meteordevelopment.meteorclient.renderer.MeshRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
@@ -198,7 +199,7 @@ public final class SpeedBlurPass {
 
     private static void ensureScene(int width, int height) {
         if (scene == null) {
-            scene = new TextureTarget("HunterBuddy Speed Blur Scene", width, height, com.mojang.renderpearl.api.GpuFormat.RGBA8_UNORM, null);
+            scene = new TextureTarget("HunterBuddy Speed Blur Scene", width, height, GpuFormat.RGBA8_UNORM, null);
         } else if (scene.width != width || scene.height != height) {
             scene.resize(width, height);
         }
