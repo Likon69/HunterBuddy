@@ -4,7 +4,9 @@ import com.hunterbuddy.render.HandGlowState;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.SubmitNodeStorage;
+import com.llamalad7.mixinextras.sugar.Local;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -21,7 +23,7 @@ public abstract class GameRendererHandGlowMixin {
         method = "renderItemInHand",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;submitHandsWithItems(FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/player/LocalPlayer;I)V"
+            target = "Lnet/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer;submitHandsWithItems(FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/PlayerRenderState;Lnet/minecraft/client/renderer/state/level/FirstPersonHandsAndItemsRenderState;)V"
         )
     )
     private void hb$beginHandOutline(CallbackInfo ci) {
@@ -32,11 +34,12 @@ public abstract class GameRendererHandGlowMixin {
         method = "renderItemInHand",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher;renderAllFeatures(Lnet/minecraft/client/renderer/SubmitNodeStorage;)V"
+            target = "Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher;renderAllFeatures(Lcom/mojang/renderpearl/api/commands/RenderPass;Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;)V"
         )
     )
-    private void hb$endHandOutline(FeatureRenderDispatcher dispatcher, SubmitNodeStorage storage, Operation<Void> original) {
+    private void hb$endHandOutline(RenderPass pass, FeatureRenderDispatcher.PreparedFrame frame,
+                                   Operation<Void> original, @Local(argsOnly = true) GpuTextureView depth) {
         HandGlowState.end();
-        HandGlowState.flush(dispatcher, storage, original);
+        HandGlowState.flush(pass, frame, original, depth);
     }
 }

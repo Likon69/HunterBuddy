@@ -5,7 +5,11 @@ import static meteordevelopment.meteorclient.MeteorClient.mc;
 import com.hunterbuddy.modules.Shader;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import net.minecraft.client.renderer.SubmitNodeStorage;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import java.util.Optional;
+import java.util.OptionalDouble;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import meteordevelopment.meteorclient.mixininterface.ILevelRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
@@ -92,18 +96,32 @@ public final class HandGlowState {
      * <p>Keep the vanilla hand passes in order. Preparing the frame drains
      * the submissions, so the outline must use that same frame.
      */
-    public static void flush(FeatureRenderDispatcher dispatcher, SubmitNodeStorage storage, Operation<Void> original) {
+    public static void flush(RenderPass pass, FeatureRenderDispatcher.PreparedFrame frame,
+                             Operation<Void> original, GpuTextureView depth) {
         if (pushedRenderer == null) {
-            original.call(dispatcher, storage);
+            original.call(pass, frame);
             return;
         }
 
-        try (var frame = dispatcher.prepareFrame(storage)) {
-            frame.executeSolid();
-            frame.executeTranslucent();
-            frame.executeOutline();
-            frame.executeTranslucentAfterTerrain();
-            frame.executeAlwaysOnTop();
+        try {
+            frame.executeSolid(pass);
+            frame.executeTranslucent(pass);
+            pass.close();
+
+            var encoder = RenderSystem.getDevice().createCommandEncoder();
+            try (var outline = encoder.createRenderPass(() -> "HunterBuddy hand outline",
+                    HbGlowShader.captureTarget().getColorTextureView(), Optional.empty())) {
+                RenderSystem.bindDefaultUniforms(outline);
+                frame.executeOutline(outline);
+            }
+
+            try (var remaining = encoder.createRenderPass(() -> "HunterBuddy hand translucency",
+                    mc.gameRenderer.mainRenderTarget().getColorTextureView(), Optional.empty(), depth, OptionalDouble.empty())) {
+                RenderSystem.bindDefaultUniforms(remaining);
+                frame.executeTranslucentAfterTerrain(remaining);
+                frame.executeSeeThrough(remaining);
+                frame.executeAlwaysOnTop(remaining);
+            }
         } finally {
             // Closed here rather than around the drain alone, so the redirect
             // spans every draw renderItem triggers on its own. Guarded by the

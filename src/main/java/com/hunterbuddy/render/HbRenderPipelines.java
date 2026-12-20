@@ -9,11 +9,15 @@ import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.UniformType;
-import com.mojang.renderpearl.api.device.GpuDevice;
+import com.hunterbuddy.hud.glass.HudBackgroundBlur;
+import com.mojang.blaze3d.pipeline.PipelineCache;
+import com.mojang.renderpearl.api.pipeline.ShaderSource;
+import com.mojang.renderpearl.api.pipeline.ShaderType;
+import net.minecraft.client.renderer.ShaderManager;
+import net.minecraft.util.Util;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import meteordevelopment.meteorclient.renderer.MeteorRenderPipelines;
@@ -21,7 +25,6 @@ import meteordevelopment.meteorclient.renderer.MeteorVertexFormats;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
-import org.apache.commons.io.IOUtils;
 
 /**
  * Render pipelines owned by HunterBuddy. Mirrors the structure of Meteor's
@@ -122,19 +125,40 @@ public final class HbRenderPipelines {
         return pipeline;
     }
 
-    public static void precompile() {
-        for (RenderPipeline pipeline : PIPELINES) {
-            compile(pipeline);
-        }
+    public static void precompile(PipelineCache cache) {
+        ResourceManager resources = Minecraft.getInstance().getResourceManager();
+        var includes = ShaderManager.listAllIncludes(resources);
+        try (ShaderSource source = new ShaderSource() {
+            @Override
+            public String getShader(Identifier id, ShaderType type) {
+                try {
+                    return resources.getResourceOrThrow(id).readAllAsString();
+                } catch (IOException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
 
-        precompileSkybox();
+            @Override
+            public CachedIncludeSource getInclude(Identifier id) {
+                return includes.get(id);
+            }
+
+            @Override
+            public void close() {
+                includes.values().forEach(CachedIncludeSource::close);
+            }
+        }) {
+            for (RenderPipeline pipeline : PIPELINES) compile(cache, source, pipeline);
+            precompileSkybox(cache, source);
+            HudBackgroundBlur.precompile(cache, source);
+        }
     }
 
-    private static void precompileSkybox() {
+    private static void precompileSkybox(PipelineCache cache, ShaderSource source) {
         boolean valid = false;
 
         try {
-            valid = compile(SKYBOX).isValid();
+            valid = compile(cache, source, SKYBOX) != null;
         } catch (RuntimeException e) {
             HunterBuddyAddon.LOG.error("Skybox shader failed to load", e);
         }
@@ -143,18 +167,9 @@ public final class HbRenderPipelines {
         SkyboxRenderer.setAvailable(valid);
     }
 
-    private static CompiledRenderPipeline compile(RenderPipeline pipeline) {
-        GpuDevice device = RenderSystem.getDevice();
-        ResourceManager resources = Minecraft.getInstance().getResourceManager();
-
-        return device.precompilePipeline(pipeline, (identifier, shaderType) -> {
-            var resource = resources.getResource(identifier).orElseThrow();
-
-            try (var in = resource.open()) {
-                return IOUtils.toString(in, StandardCharsets.UTF_8);
-            } catch (IOException e) {
-                throw new RuntimeException(e);
-            }
-        });
+    public static CompiledRenderPipeline compile(PipelineCache cache, ShaderSource source, RenderPipeline pipeline) {
+        var compiled = RenderSystem.getDevice().compilePipeline(pipeline, source, Util.backgroundExecutor()).join().finishCompile();
+        if (compiled != null) cache.insert(pipeline, compiled);
+        return compiled;
     }
 }

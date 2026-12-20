@@ -16,9 +16,10 @@ import java.util.Optional;
 import meteordevelopment.meteorclient.renderer.FullScreenRenderer;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import java.io.IOException;
+import com.hunterbuddy.render.HbRenderPipelines;
+import com.mojang.blaze3d.pipeline.PipelineCache;
+import com.mojang.renderpearl.api.pipeline.ShaderSource;
 import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.renderer.FixedUniformStorage;
 import meteordevelopment.meteorclient.renderer.MeshRenderer;
@@ -53,7 +54,7 @@ public final class HudBackgroundBlur implements AutoCloseable {
     private static int revision;
     private final BlurCadence cadence;
     private final boolean bounded;
-    private int compiled = -1;
+    private static boolean maskAvailable;
     private int strength;
     private int loadedStrength;
     private boolean available;
@@ -134,12 +135,11 @@ public final class HudBackgroundBlur implements AutoCloseable {
 
     private void prepare() {
         prepared = true;
-        compile();
+        available = maskAvailable;
         if (!available) return;
         RenderTarget main = MeteorClient.mc.gameRenderer.mainRenderTarget();
         if (main.width < 4 || main.height < 4) {
             available = false;
-            compiled = -1;
             return;
         }
         if (targets[0] == null || targets[0].width != main.width || targets[0].height != main.height) {
@@ -175,22 +175,15 @@ public final class HudBackgroundBlur implements AutoCloseable {
             .end();
     }
 
-    private void compile() {
-        if (compiled == revision) return;
-        compiled = revision;
+    public static void precompile(PipelineCache cache, ShaderSource source) {
+        revision++;
         try {
-            available = RenderSystem.getDevice().precompilePipeline(MASK, (id, type) -> {
-                try (var in = MeteorClient.mc.getResourceManager().getResourceOrThrow(id).open()) {
-                    return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-                } catch (IOException exception) {
-                    throw new IllegalStateException(exception);
-                }
-            }).isValid();
+            maskAvailable = HbRenderPipelines.compile(cache, source, MASK) != null;
         } catch (RuntimeException exception) {
-            available = false;
+            maskAvailable = false;
             HunterBuddyAddon.LOG.error("ModuleToast blur shader failed to load", exception);
         }
-        if (!available) HunterBuddyAddon.LOG.warn("ModuleToast background blur is unavailable.");
+        if (!maskAvailable) HunterBuddyAddon.LOG.warn("ModuleToast background blur is unavailable.");
     }
 
     private static void flush() {
