@@ -4,9 +4,7 @@ import com.hunterbuddy.render.HandGlowState;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import net.minecraft.client.renderer.GameRenderer;
-import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -38,8 +36,7 @@ public abstract class GameRendererHandGlowMixin {
         )
     )
     private void hb$endHandOutline(RenderPass pass, FeatureRenderDispatcher.PreparedFrame frame,
-                                   Operation<Void> original, @Local(argsOnly = true) GpuTextureView depth) {
-        HandGlowState.end();
-        HandGlowState.flush(pass, frame, original, depth);
+                                   Operation<Void> original) {
+        HandGlowState.flush(pass, frame, original);
     }
 }
