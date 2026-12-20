@@ -1,4 +1,5 @@
-#version 330 core
+#version 330
+#extension GL_ARB_separate_shader_objects : require
 
 uniform sampler2D u_Texture;
 layout(std140) uniform MaskData {
@@ -6,8 +7,8 @@ layout(std140) uniform MaskData {
     vec4 u_Screen;
 };
 
-in vec2 v_TexCoord;
-out vec4 fragColor;
+layout(location = 0) in vec2 v_TexCoord;
+layout(location = 0) out vec4 fragColor;
 
 void main() {
     vec2 point = vec2(gl_FragCoord.x, u_Screen.y - gl_FragCoord.y);

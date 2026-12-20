@@ -1,4 +1,5 @@
-#version 330 core
+#version 330
+#extension GL_ARB_separate_shader_objects : require
 
 // Horizontal half of a separable dilation over the silhouette buffer.
 //
@@ -18,8 +19,8 @@
 // Only alpha carries information; the colour is resolved from the silhouette
 // itself once the nearest texel is known.
 
-in vec2 v_TexCoord;
-in vec2 v_OneTexel;
+layout(location = 0) in vec2 v_TexCoord;
+layout(location = 1) in vec2 v_OneTexel;
 
 uniform sampler2D u_Texture;
 
@@ -27,7 +28,7 @@ layout (std140) uniform MaskData {
     float u_Radius;
 };
 
-out vec4 color;
+layout(location = 0) out vec4 color;
 
 void main() {
     int reach = int(ceil(max(u_Radius, 0.0)));

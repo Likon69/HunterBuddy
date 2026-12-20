@@ -1,4 +1,5 @@
-#version 330 core
+#version 330
+#extension GL_ARB_separate_shader_objects : require
 
 layout (std140) uniform SkyData {
     mat4 InvViewProj;
@@ -10,9 +11,9 @@ layout (std140) uniform SkyData {
     vec4 Fog;
 };
 
-in vec2 v_Ndc;
+layout(location = 0) in vec2 v_Ndc;
 
-out vec4 fragColor;
+layout(location = 0) out vec4 fragColor;
 
 const float TAU = 6.2831853;
 const float STAR_SCALE = 110.0;

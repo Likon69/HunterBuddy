@@ -1,4 +1,5 @@
-#version 330 core
+#version 330
+#extension GL_ARB_separate_shader_objects : require
 
 // Outline and glow, both derived from the distance to the nearest silhouette
 // texel. Three zones:
@@ -19,8 +20,8 @@
 // while this runs, so the line here is the only one on screen and its width is
 // ours to choose.
 
-in vec2 v_TexCoord;
-in vec2 v_OneTexel;
+layout(location = 0) in vec2 v_TexCoord;
+layout(location = 1) in vec2 v_OneTexel;
 
 uniform sampler2D u_Origin; // raw silhouettes
 uniform sampler2D u_Mask;   // horizontally dilated coverage
@@ -34,7 +35,7 @@ layout (std140) uniform GlowData {
     int u_Flags; // bit 0 = glow, bit 1 = fill, bit 2 = outline
 };
 
-out vec4 color;
+layout(location = 0) out vec4 color;
 
 void main() {
     vec4 origin = texture(u_Origin, v_TexCoord);
