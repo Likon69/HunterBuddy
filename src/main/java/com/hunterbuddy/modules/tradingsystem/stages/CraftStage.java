@@ -9,7 +9,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import com.hunterbuddy.modules.tradingsystem.ExperienceTraderModule;
 import com.hunterbuddy.modules.tradingsystem.utilites.Stage;
-import org.lwjgl.glfw.GLFW;
 
 public class CraftStage extends Stage {
     private boolean isFilled = false;
@@ -83,14 +82,14 @@ public class CraftStage extends Stage {
         requireNonNull(client.gameMode).handleContainerInput(
             screen.getMenu().containerId,
             slot,
-            GLFW.GLFW_MOUSE_BUTTON_LEFT,
+            0,
             ContainerInput.PICKUP,
             getPlayer()
         );
         requireNonNull(client.gameMode).handleContainerInput(
             screen.getMenu().containerId,
             1,
-            GLFW.GLFW_MOUSE_BUTTON_LEFT,
+            0,
             ContainerInput.PICKUP,
             getPlayer()
         );
@@ -105,7 +104,7 @@ public class CraftStage extends Stage {
         requireNonNull(client.gameMode).handleContainerInput(
             screen.getMenu().containerId,
             0,
-            GLFW.GLFW_MOUSE_BUTTON_LEFT,
+            0,
             ContainerInput.QUICK_MOVE,
             getPlayer()
         );

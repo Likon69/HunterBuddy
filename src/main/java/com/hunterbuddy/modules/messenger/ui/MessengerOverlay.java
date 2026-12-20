@@ -18,7 +18,7 @@ import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.Utils;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.mojang.blaze3d.platform.InputConstants;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLMouse;
 
 public final class MessengerOverlay {
     private static final double DRAG_THRESHOLD = 4.0;
@@ -349,7 +349,7 @@ public final class MessengerOverlay {
     private void updatePointerHold(double mx, double my) {
         if (selecting == null && pressing == null) return;
 
-        boolean down = GLFW.glfwGetMouseButton(MeteorClient.mc.getWindow().handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+        boolean down = (SDLMouse.SDL_GetMouseState(null, null) & SDLMouse.SDL_BUTTON_LMASK) != 0;
         if (!down) {
             selecting = null;
             pressing = null;
@@ -383,7 +383,7 @@ public final class MessengerOverlay {
     private void updateDrag(double mx, double my, int sw, int sh) {
         if (!bubbleDrag && windowDrag == null) return;
 
-        boolean down = GLFW.glfwGetMouseButton(MeteorClient.mc.getWindow().handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
+        boolean down = (SDLMouse.SDL_GetMouseState(null, null) & SDLMouse.SDL_BUTTON_LMASK) != 0;
 
         if (!down) {
             finishDrag();

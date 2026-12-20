@@ -12,7 +12,7 @@ import com.hunterbuddy.hud.text.HudText;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.hunterbuddy.hud.text.OverlayPass;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLMouse;
 import com.mojang.blaze3d.platform.InputConstants;
 
 public final class JournalOverlay {
@@ -213,7 +213,7 @@ public final class JournalOverlay {
     }
 
     private void hold(double x, double y) {
-        if (GLFW.glfwGetMouseButton(MeteorClient.mc.getWindow().handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) != GLFW.GLFW_PRESS) {
+        if ((SDLMouse.SDL_GetMouseState(null, null) & SDLMouse.SDL_BUTTON_LMASK) == 0) {
             selecting = dragging = false;
             return;
         }

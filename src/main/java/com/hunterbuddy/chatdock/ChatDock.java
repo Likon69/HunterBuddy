@@ -15,7 +15,7 @@ import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.resources.Identifier;
 import com.hunterbuddy.hud.text.OverlayPass;
 import com.mojang.blaze3d.platform.InputConstants;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLMouse;
 
 public final class ChatDock {
     public static final ChatDock INSTANCE = new ChatDock();
@@ -185,7 +185,7 @@ public final class ChatDock {
             double mx = Pointer.x();
             double my = Pointer.y();
             if (drag.active) {
-                boolean released = drag.update(mx, my, GLFW.glfwGetMouseButton(window.handle(), GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS,
+                boolean released = drag.update(mx, my, (SDLMouse.SDL_GetMouseState(null, null) & SDLMouse.SDL_BUTTON_LMASK) != 0,
                     sw, sh, size, size, 4 * s);
                 if (drag.moved) { x = drag.x; y = drag.y; expanded = false; }
                 if (released) {

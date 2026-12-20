@@ -3,7 +3,7 @@ package com.hunterbuddy.pet;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLMouse;
 
 public final class PetInput {
     private KeyMapping[] bindings;
@@ -34,7 +34,7 @@ public final class PetInput {
             InputConstants.Key key = InputConstants.getKey(binding.saveString());
             if (key.getType() == InputConstants.Type.KEYBOARD && InputConstants.isKeyDown(key.getValue())) return true;
             if (key.getType() == InputConstants.Type.MOUSE
-                && GLFW.glfwGetMouseButton(mc.getWindow().handle(), key.getValue()) == GLFW.GLFW_PRESS) return true;
+                && (SDLMouse.SDL_GetMouseState(null, null) & (1 << (key.getValue() - 1))) != 0) return true;
         }
         return false;
     }
