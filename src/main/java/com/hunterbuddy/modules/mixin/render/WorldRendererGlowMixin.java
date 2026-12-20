@@ -27,16 +27,18 @@ public abstract class WorldRendererGlowMixin {
     @Shadow
     private @Nullable RenderTarget entityOutlineTarget;
 
+    @Shadow
+    private boolean currentFrameRendersEntityOutline;
+
     @Inject(
-        method = "executeOutline",
+        method = "lambda$addMainPass$0",
         at = @At(
             value = "INVOKE",
-            target = "Lcom/mojang/renderpearl/api/commands/RenderPass;close()V",
-            ordinal = 0,
+            target = "Lnet/minecraft/client/renderer/LevelRenderer;executeOutline(Lnet/minecraft/client/renderer/feature/FeatureRenderDispatcher$PreparedFrame;)V",
             shift = At.Shift.AFTER
         )
     )
     private void hb$captureSilhouettes(CallbackInfo ci) {
-        HbGlowShader.captureFrom(entityOutlineTarget);
+        HbGlowShader.captureFrom(currentFrameRendersEntityOutline ? entityOutlineTarget : null);
     }
 }

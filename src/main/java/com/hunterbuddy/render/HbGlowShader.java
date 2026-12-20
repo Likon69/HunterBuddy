@@ -13,6 +13,7 @@ import meteordevelopment.meteorclient.renderer.MeshRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.orbit.EventHandler;
 import org.jetbrains.annotations.Nullable;
+import org.joml.Vector4f;
 
 /**
  * Glow post-process for the {@link Shader} module.
@@ -43,6 +44,7 @@ public final class HbGlowShader {
     /** Ping-pong target for the horizontal half of the blur. */
     private static RenderTarget scratch;
 
+    private static final Vector4f TRANSPARENT = new Vector4f();
     private static boolean hasContent;
 
     private HbGlowShader() {}
@@ -62,7 +64,7 @@ public final class HbGlowShader {
      * we draw on top afterwards (the hand) is not occluded by world geometry.
      */
     public static void captureFrom(@Nullable RenderTarget source) {
-        if (source == null || !enabled()) return;
+        if (!enabled()) return;
 
         int width = mc.getWindow().getWidth();
         int height = mc.getWindow().getHeight();
@@ -70,16 +72,20 @@ public final class HbGlowShader {
 
         ensureBuffers(width, height);
 
-        int copyWidth = Math.min(source.width, capture.width);
-        int copyHeight = Math.min(source.height, capture.height);
-        if (copyWidth <= 0 || copyHeight <= 0) return;
-
         var encoder = RenderSystem.getDevice().createCommandEncoder();
-        encoder.copyTextureToTexture(
-            source.getColorTexture(), capture.getColorTexture(),
-            0, 0, 0, 0, 0, copyWidth, copyHeight
-        );
-        encoder.clearDepthTexture(capture.getDepthTexture(), 1.0);
+        if (source == null) {
+            encoder.clearColorAndDepthTextures(capture.getColorTexture(), TRANSPARENT, capture.getDepthTexture(), 1.0);
+        } else {
+            int copyWidth = Math.min(source.width, capture.width);
+            int copyHeight = Math.min(source.height, capture.height);
+            if (copyWidth <= 0 || copyHeight <= 0) return;
+
+            encoder.copyTextureToTexture(
+                source.getColorTexture(), capture.getColorTexture(),
+                0, 0, 0, 0, 0, copyWidth, copyHeight
+            );
+            encoder.clearDepthTexture(capture.getDepthTexture(), 1.0);
+        }
 
         hasContent = true;
     }
