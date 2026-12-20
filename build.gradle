@@ -42,10 +42,10 @@ dependencies {
     implementation files("libs/LambdaEvents-2.4.2.jar")
     implementation "com.google.code.gson:gson:2.10.1"
     // Xaero mods — bundled locally (same versions as mlep references).
-    implementation "xaero.lib:xaerolib-fabric-26.2:1.4.3"
-    implementation "maven.modrinth:xaeroplus:BsaL6k0H"
-    implementation "maven.modrinth:xaeros-minimap:e1D3Ei69"
-    implementation "maven.modrinth:xaeros-world-map:5OKukukw"
+    implementation "xaero.lib:xaerolib-fabric-26.3:1.8.11"
+    implementation "maven.modrinth:xaeroplus:cJTlqyrr"
+    implementation "maven.modrinth:xaeros-minimap:nlWMQvIZ"
+    implementation "maven.modrinth:xaeros-world-map:WcnIWnOg"
 }
 
 loom {
