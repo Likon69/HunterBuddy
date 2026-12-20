@@ -5,26 +5,19 @@ import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
-import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.hunterbuddy.hud.glass.HudBackgroundBlur;
 import com.mojang.blaze3d.pipeline.PipelineCache;
-import com.mojang.renderpearl.api.pipeline.ShaderSource;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
-import net.minecraft.client.renderer.ShaderManager;
-import net.minecraft.util.Util;
-import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import meteordevelopment.meteorclient.renderer.MeteorRenderPipelines;
 import meteordevelopment.meteorclient.renderer.MeteorVertexFormats;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.resources.ResourceManager;
 
 /**
  * Render pipelines owned by HunterBuddy. Mirrors the structure of Meteor's
@@ -129,50 +122,23 @@ public final class HbRenderPipelines {
     }
 
     public static void precompile(PipelineCache cache) {
-        ResourceManager resources = Minecraft.getInstance().getResourceManager();
-        var includes = ShaderManager.listAllIncludes(resources);
-        try (ShaderSource source = new ShaderSource() {
-            @Override
-            public String getShader(Identifier id, ShaderType type) {
-                try {
-                    return resources.getResourceOrThrow(id).readAllAsString();
-                } catch (IOException e) {
-                    throw new IllegalStateException(e);
-                }
-            }
-
-            @Override
-            public CachedIncludeSource getInclude(Identifier id) {
-                return includes.get(id);
-            }
-
-            @Override
-            public void close() {
-                includes.values().forEach(CachedIncludeSource::close);
-            }
-        }) {
-            for (RenderPipeline pipeline : PIPELINES) compile(cache, source, pipeline);
-            precompileSkybox(cache, source);
-            HudBackgroundBlur.precompile(cache, source);
+        try (var source = new HbShaderSource(cache, Minecraft.getInstance().getResourceManager())) {
+            for (RenderPipeline pipeline : PIPELINES) source.compile(pipeline);
+            precompileSkybox(source);
+            HudBackgroundBlur.precompile(source);
         }
     }
 
-    private static void precompileSkybox(PipelineCache cache, ShaderSource source) {
+    private static void precompileSkybox(HbShaderSource source) {
         boolean valid = false;
 
         try {
-            valid = compile(cache, source, SKYBOX) != null;
+            valid = source.compile(SKYBOX) != null;
         } catch (RuntimeException e) {
             HunterBuddyAddon.LOG.error("Skybox shader failed to load", e);
         }
 
         if (!valid) HunterBuddyAddon.LOG.error("Skybox shader is unavailable, the vanilla sky is used instead");
         SkyboxRenderer.setAvailable(valid);
-    }
-
-    public static CompiledRenderPipeline compile(PipelineCache cache, ShaderSource source, RenderPipeline pipeline) {
-        var compiled = RenderSystem.getDevice().compilePipeline(pipeline, source, Util.backgroundExecutor()).join().finishCompile();
-        if (compiled != null) cache.insert(pipeline, compiled);
-        return compiled;
     }
 }

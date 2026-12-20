@@ -15,9 +15,7 @@ import java.util.Optional;
 import meteordevelopment.meteorclient.renderer.FullScreenRenderer;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.hunterbuddy.render.HbRenderPipelines;
-import com.mojang.blaze3d.pipeline.PipelineCache;
-import com.mojang.renderpearl.api.pipeline.ShaderSource;
+import com.hunterbuddy.render.HbShaderSource;
 import java.nio.ByteBuffer;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.renderer.FixedUniformStorage;
@@ -173,10 +171,9 @@ public final class HudBackgroundBlur implements AutoCloseable {
             .end();
     }
 
-    public static void precompile(PipelineCache cache, ShaderSource source) {
-        revision++;
+    public static void precompile(HbShaderSource source) {
         try {
-            maskAvailable = HbRenderPipelines.compile(cache, source, MASK) != null;
+            maskAvailable = source.compile(MASK) != null;
         } catch (RuntimeException exception) {
             maskAvailable = false;
             HunterBuddyAddon.LOG.error("ModuleToast blur shader failed to load", exception);
