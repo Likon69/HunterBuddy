@@ -4,6 +4,7 @@ import com.hunterbuddy.hud.glass.GlassPainter;
 import com.hunterbuddy.hud.glass.HudBackgroundBlur;
 import com.hunterbuddy.modules.messenger.ui.Pointer;
 import com.hunterbuddy.modules.messenger.ui.Rect;
+import com.hunterbuddy.util.MouseButtons;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.renderer.Renderer2D;
 import meteordevelopment.meteorclient.settings.Settings;
@@ -15,7 +16,6 @@ import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.resources.Identifier;
 import com.hunterbuddy.hud.text.OverlayPass;
 import com.mojang.blaze3d.platform.InputConstants;
-import org.lwjgl.sdl.SDLMouse;
 
 public final class ChatDock {
     public static final ChatDock INSTANCE = new ChatDock();
@@ -185,7 +185,7 @@ public final class ChatDock {
             double mx = Pointer.x();
             double my = Pointer.y();
             if (drag.active) {
-                boolean released = drag.update(mx, my, (SDLMouse.SDL_GetMouseState(null, null) & SDLMouse.SDL_BUTTON_LMASK) != 0,
+                boolean released = drag.update(mx, my, MouseButtons.isDown(InputConstants.MOUSE_BUTTON_LEFT),
                     sw, sh, size, size, 4 * s);
                 if (drag.moved) { x = drag.x; y = drag.y; expanded = false; }
                 if (released) {

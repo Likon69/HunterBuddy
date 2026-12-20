@@ -328,6 +328,10 @@ public class RocketFly extends Module {
       }
    }
 
+   private static boolean blocksMotion(BlockState state) {
+      return state.getBlock() != Blocks.COBWEB && state.getBlock() != Blocks.BAMBOO_SAPLING && state.isSolid();
+   }
+
    private int findObstacleTop(int x, int z, int low, int high, int margin) {
       int top = this.mc.level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
       int bottomY = this.mc.level.getMinY();
@@ -344,7 +348,7 @@ public class RocketFly extends Module {
       BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
       for (int y = low; y <= end; y++) {
          BlockState state = this.mc.level.getBlockState(pos.set(x, y, z));
-         if ((state.getBlock() != Blocks.COBWEB && state.getBlock() != Blocks.BAMBOO_SAPLING && state.isSolid()) || !state.getFluidState().isEmpty()) {
+         if (blocksMotion(state) || !state.getFluidState().isEmpty()) {
             firstBlocking = y;
             break;
          }
@@ -378,7 +382,7 @@ public class RocketFly extends Module {
       air = 0;
       for (int y = firstBlocking + 1; y < top; y++) {
          BlockState state = this.mc.level.getBlockState(pos.set(x, y, z));
-         if ((state.getBlock() != Blocks.COBWEB && state.getBlock() != Blocks.BAMBOO_SAPLING && state.isSolid()) || !state.getFluidState().isEmpty()) {
+         if (blocksMotion(state) || !state.getFluidState().isEmpty()) {
             lastBlocking = y;
             air = 0;
          } else if (state.isAir()) {

@@ -5,6 +5,7 @@ import com.hunterbuddy.modules.messenger.Conversation;
 import com.hunterbuddy.modules.messenger.Messenger;
 import com.hunterbuddy.modules.messenger.MessengerSettings;
 import com.hunterbuddy.modules.messenger.MessengerStore;
+import com.hunterbuddy.util.MouseButtons;
 import com.mojang.blaze3d.platform.Window;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -18,7 +19,6 @@ import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.Utils;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.mojang.blaze3d.platform.InputConstants;
-import org.lwjgl.sdl.SDLMouse;
 
 public final class MessengerOverlay {
     private static final double DRAG_THRESHOLD = 4.0;
@@ -349,7 +349,7 @@ public final class MessengerOverlay {
     private void updatePointerHold(double mx, double my) {
         if (selecting == null && pressing == null) return;
 
-        boolean down = (SDLMouse.SDL_GetMouseState(null, null) & SDLMouse.SDL_BUTTON_LMASK) != 0;
+        boolean down = MouseButtons.isDown(InputConstants.MOUSE_BUTTON_LEFT);
         if (!down) {
             selecting = null;
             pressing = null;
@@ -383,7 +383,7 @@ public final class MessengerOverlay {
     private void updateDrag(double mx, double my, int sw, int sh) {
         if (!bubbleDrag && windowDrag == null) return;
 
-        boolean down = (SDLMouse.SDL_GetMouseState(null, null) & SDLMouse.SDL_BUTTON_LMASK) != 0;
+        boolean down = MouseButtons.isDown(InputConstants.MOUSE_BUTTON_LEFT);
 
         if (!down) {
             finishDrag();

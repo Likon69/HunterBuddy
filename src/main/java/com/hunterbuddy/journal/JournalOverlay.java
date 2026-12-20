@@ -4,6 +4,7 @@ import com.hunterbuddy.hud.glass.HudBackgroundBlur;
 import com.hunterbuddy.hud.glass.GlassPainter;
 import com.hunterbuddy.chatdock.ChatDock;
 import com.hunterbuddy.HunterBuddyAddon;
+import com.hunterbuddy.util.MouseButtons;
 import java.util.function.UnaryOperator;
 import com.hunterbuddy.modules.messenger.ui.Pointer;
 import java.util.function.ToDoubleFunction;
@@ -12,7 +13,6 @@ import com.hunterbuddy.hud.text.HudText;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.hunterbuddy.hud.text.OverlayPass;
-import org.lwjgl.sdl.SDLMouse;
 import com.mojang.blaze3d.platform.InputConstants;
 
 public final class JournalOverlay {
@@ -213,7 +213,7 @@ public final class JournalOverlay {
     }
 
     private void hold(double x, double y) {
-        if ((SDLMouse.SDL_GetMouseState(null, null) & SDLMouse.SDL_BUTTON_LMASK) == 0) {
+        if (!MouseButtons.isDown(InputConstants.MOUSE_BUTTON_LEFT)) {
             selecting = dragging = false;
             return;
         }

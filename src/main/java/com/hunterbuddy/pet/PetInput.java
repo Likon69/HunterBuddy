@@ -1,9 +1,9 @@
 package com.hunterbuddy.pet;
 
+import com.hunterbuddy.util.MouseButtons;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import org.lwjgl.sdl.SDLMouse;
 
 public final class PetInput {
     private KeyMapping[] bindings;
@@ -34,7 +34,7 @@ public final class PetInput {
             InputConstants.Key key = InputConstants.getKey(binding.saveString());
             if (key.getType() == InputConstants.Type.KEYBOARD && InputConstants.isKeyDown(key.getValue())) return true;
             if (key.getType() == InputConstants.Type.MOUSE
-                && (SDLMouse.SDL_GetMouseState(null, null) & (1 << (key.getValue() - 1))) != 0) return true;
+                && MouseButtons.isDown(key.getValue())) return true;
         }
         return false;
     }
