@@ -17,7 +17,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.phys.Vec3;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import static meteordevelopment.meteorclient.MeteorClient.mc;
 
 final class SorterActivation {
@@ -93,7 +93,7 @@ final class SorterActivation {
     private void onKey(KeyInputEvent event) {
         if (event.action == KeyAction.Press && !event.isCancelled() && canWatchInput()
             && inputHandler != null && mc.player.containerMenu == inputHandler
-            && (event.input.key() == GLFW.GLFW_KEY_ESCAPE || mc.options.keyInventory.matches(event.input))) {
+            && (event.input.key() == InputConstants.KEY_ESCAPE || mc.options.keyInventory.matches(event.input))) {
             manuallyClosing = inputHandler;
         }
     }

@@ -64,7 +64,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import com.hunterbuddy.behavior.hunter.route.orders.HunterBotPause;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 public final class HunterMapScreen extends HunterScaledScreen {
     private static final java.util.Set<String> SAVED_AREAS_READ = new java.util.HashSet<>();
@@ -455,7 +455,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
         if (showsThePlayersDimension()) targetSelection.choose(dimension, picked);
         panels.revealTop();
         HunterAtlasCanvas.Hover hit = probe.hit(HunterAtlasMaps.atlas(server, dimension));
-        if (selectable()) selection.chooseLine(hit == null ? null : hit.line(), (click.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0, server, dimension);
+        if (selectable()) selection.chooseLine(hit == null ? null : hit.line(), (click.modifiers() & InputConstants.MOD_CONTROL) != 0, server, dimension);
         noteSelection(click, "reason=" + (hit == null ? "empty" : "branch") + " target=" + picked.kind()
             + (picked.kind() == HunterAtlasTarget.Kind.MARK ? " mark=" + picked.mark().id() + " marker=" + picked.mark().marker() : "") + " " + probe.hitReport());
     }
@@ -473,7 +473,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
         HunterAtlasCanvas probe = new HunterAtlasCanvas(null, font, view(), new HunterGroundPoint(click.x(), click.y()), Set.of(), null).groupHits(rendering.badges());
         area.remember(dimension, probe);
         List<HunterAtlasData.Line> branches = selectable() ? area.branches(HunterAtlasMaps.atlas(server, dimension), probe) : List.of();
-        if (selectable()) selection.chooseLines(branches, (click.modifiers() & GLFW.GLFW_MOD_CONTROL) != 0, server, dimension);
+        if (selectable()) selection.chooseLines(branches, (click.modifiers() & InputConstants.MOD_CONTROL) != 0, server, dimension);
         confirmations.reset();
         HunterAtlasTarget pointed = probe.target(HunterAtlasMaps.atlas(server, dimension));
         if (showsThePlayersDimension()) targetSelection.choose(dimension, branches.isEmpty() ? pointed : new HunterAtlasTarget(HunterAtlasTarget.Kind.BRANCH, null, branches.getFirst(), pointed.cell()));
@@ -502,7 +502,7 @@ public final class HunterMapScreen extends HunterScaledScreen {
 
     @Override
     public boolean keyPressed(KeyEvent input) {
-        if (input.key() == GLFW.GLFW_KEY_ESCAPE) {
+        if (input.key() == InputConstants.KEY_ESCAPE) {
             var state = new HunterMapEscape.State(pointPlacement.active(), menusOpen(), chosenTarget() != null || targetSelection.group(dimension) != null || area.selected() != null || !selection.ids().isEmpty());
             switch (HunterMapEscape.next(state)) {
                 case PLACEMENT -> { pointPlacement.cancel(); return true; }

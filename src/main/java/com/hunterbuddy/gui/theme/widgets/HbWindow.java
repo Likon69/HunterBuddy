@@ -6,7 +6,7 @@ import meteordevelopment.meteorclient.gui.utils.WindowConfig;
 import meteordevelopment.meteorclient.utils.misc.input.Input;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.util.Mth;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import meteordevelopment.meteorclient.gui.utils.Cell;
 import meteordevelopment.meteorclient.gui.widgets.WWidget;
 import meteordevelopment.meteorclient.gui.widgets.containers.WWindow;
@@ -206,7 +206,7 @@ public class HbWindow extends WWindow implements HbWidget {
             }
             double targetX = rawX;
             double targetY = rawY;
-            if (Input.isKeyPressed(GLFW.GLFW_KEY_LEFT_ALT) || Input.isKeyPressed(GLFW.GLFW_KEY_RIGHT_ALT)) {
+            if (Input.isKeyPressed(InputConstants.KEY_LALT) || Input.isKeyPressed(InputConstants.KEY_RALT)) {
                 guides = List.of();
             } else {
                 HbWindowSnap.Result snap = HbWindowSnap.snap(

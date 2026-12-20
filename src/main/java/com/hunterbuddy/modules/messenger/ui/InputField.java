@@ -1,7 +1,7 @@
 package com.hunterbuddy.modules.messenger.ui;
 
 import meteordevelopment.meteorclient.utils.render.color.Color;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 public final class InputField {
     private final StringBuilder text = new StringBuilder();
@@ -56,11 +56,11 @@ public final class InputField {
     public void key(int key, int modifiers) {
         lastEdit = System.currentTimeMillis();
         if (anchor == cursor) anchor = -1;
-        boolean ctrl = (modifiers & GLFW.GLFW_MOD_CONTROL) != 0;
-        boolean shift = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
+        boolean ctrl = (modifiers & InputConstants.MOD_CONTROL) != 0;
+        boolean shift = (modifiers & InputConstants.MOD_SHIFT) != 0;
 
         switch (key) {
-            case GLFW.GLFW_KEY_BACKSPACE -> {
+            case InputConstants.KEY_BACKSPACE -> {
                 if (hasSelection()) deleteSelection();
                 else if (cursor > 0) {
                     int from = text.offsetByCodePoints(cursor, -1);
@@ -68,33 +68,33 @@ public final class InputField {
                     cursor = from;
                 }
             }
-            case GLFW.GLFW_KEY_DELETE -> {
+            case InputConstants.KEY_DELETE -> {
                 if (hasSelection()) deleteSelection();
                 else if (cursor < text.length()) text.delete(cursor, text.offsetByCodePoints(cursor, 1));
             }
-            case GLFW.GLFW_KEY_LEFT -> {
+            case InputConstants.KEY_LEFT -> {
                 if (!shift && hasSelection()) move(false, Math.min(anchor, cursor));
                 else move(shift, ctrl ? wordLeft() : cursor > 0 ? text.offsetByCodePoints(cursor, -1) : 0);
             }
-            case GLFW.GLFW_KEY_RIGHT -> {
+            case InputConstants.KEY_RIGHT -> {
                 if (!shift && hasSelection()) move(false, Math.max(anchor, cursor));
                 else move(shift, ctrl ? wordRight() : cursor < text.length() ? text.offsetByCodePoints(cursor, 1) : text.length());
             }
-            case GLFW.GLFW_KEY_HOME -> move(shift, 0);
-            case GLFW.GLFW_KEY_END -> move(shift, text.length());
-            case GLFW.GLFW_KEY_A -> {
+            case InputConstants.KEY_HOME -> move(shift, 0);
+            case InputConstants.KEY_END -> move(shift, text.length());
+            case InputConstants.KEY_A -> {
                 if (ctrl) selectAll();
             }
-            case GLFW.GLFW_KEY_C -> {
+            case InputConstants.KEY_C -> {
                 if (ctrl && hasSelection()) Clipboard.copy(selected());
             }
-            case GLFW.GLFW_KEY_X -> {
+            case InputConstants.KEY_X -> {
                 if (ctrl && hasSelection()) {
                     Clipboard.copy(selected());
                     deleteSelection();
                 }
             }
-            case GLFW.GLFW_KEY_V -> {
+            case InputConstants.KEY_V -> {
                 if (ctrl) insert(Clipboard.paste().replaceAll("[\\r\\n\\t]+", " "));
             }
             default -> {

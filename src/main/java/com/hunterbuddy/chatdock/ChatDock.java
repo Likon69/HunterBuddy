@@ -117,12 +117,12 @@ public final class ChatDock {
         if (!enabled) return false;
         if (!menuVisible() || initial == null) return registry.click(px, py, button);
         if (buttonContains(px, py)) {
-            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) drag.begin(px, py, x, y);
+            if (button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) drag.begin(px, py, x, y);
             return true;
         }
         if (expanded && menu.contains(px, py)) {
             int hit = menu.hit(px, py, count);
-            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && hit >= 0 && shown[hit].visible()) {
+            if (button == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && hit >= 0 && shown[hit].visible()) {
                 shown[hit].toggle();
                 expanded = false;
             }

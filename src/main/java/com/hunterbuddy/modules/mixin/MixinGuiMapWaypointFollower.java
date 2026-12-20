@@ -25,7 +25,7 @@ import java.util.ArrayList;
 @Mixin(value = GuiMap.class, remap = false)
 public abstract class MixinGuiMapWaypointFollower implements IRightClickableElement {
     @Unique
-    private static final String KEYSYM_TYPE = "KEYSYM";
+    private static final String KEYSYM_TYPE = "KEYBOARD";
     @Unique
     private static final int NO_KEY = -1;
     @Unique

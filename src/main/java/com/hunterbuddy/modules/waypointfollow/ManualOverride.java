@@ -42,7 +42,7 @@ public final class ManualOverride {
 
     private static boolean physicallyHeld(Minecraft mc, KeyMapping binding) {
         InputConstants.Key key = InputConstants.getKey(binding.saveString());
-        return key.getType() == InputConstants.Type.KEYSYM && InputConstants.isKeyDown(mc.getWindow(), key.getValue());
+        return key.getType() == InputConstants.Type.KEYBOARD && InputConstants.isKeyDown(key.getValue());
     }
 
     private static boolean cameraDetached() {

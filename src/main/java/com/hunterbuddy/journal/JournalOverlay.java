@@ -13,6 +13,7 @@ import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.hunterbuddy.hud.text.OverlayPass;
 import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 
 public final class JournalOverlay {
     private final JournalSettings config;
@@ -128,7 +129,7 @@ public final class JournalOverlay {
     public boolean click(double x, double y, int button) {
         JournalLayout.Action action = open && layout.window != null ? layout.hit(x, y) : null;
         if (action != null) {
-            if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT) act(action);
+            if (button == InputConstants.MOUSE_BUTTON_LEFT) act(action);
             return true;
         }
         if (!open || layout.window == null || !layout.window.contains(x, y)) {
@@ -136,7 +137,7 @@ public final class JournalOverlay {
             return false;
         }
         focused = true;
-        if (button != GLFW.GLFW_MOUSE_BUTTON_LEFT) return true;
+        if (button != InputConstants.MOUSE_BUTTON_LEFT) return true;
         if (layout.content.contains(x, y)) {
             int index = rowAt(y);
             if (index >= 0) {
@@ -160,26 +161,26 @@ public final class JournalOverlay {
 
     public boolean key(int key, int modifiers) {
         if (!open || !focused) return false;
-        if (key == GLFW.GLFW_KEY_ESCAPE) { close(); return true; }
-        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) return true;
-        if ((modifiers & GLFW.GLFW_MOD_CONTROL) != 0 && key == GLFW.GLFW_KEY_C) {
+        if (key == InputConstants.KEY_ESCAPE) { close(); return true; }
+        if (key == InputConstants.KEY_RETURN || key == InputConstants.KEY_NUMPADENTER) return true;
+        if ((modifiers & InputConstants.MOD_CONTROL) != 0 && key == InputConstants.KEY_C) {
             String copied = selection.copy(config.store.snapshot().entries(), hidden);
             if (copied.isEmpty()) return false;
             MeteorClient.mc.keyboardHandler.setClipboard(copied);
             status = "Selected messages copied";
             return true;
         }
-        if ((modifiers & GLFW.GLFW_MOD_CONTROL) != 0 && key == GLFW.GLFW_KEY_A) {
+        if ((modifiers & InputConstants.MOD_CONTROL) != 0 && key == InputConstants.KEY_A) {
             if (buffer.size() > 0) {
                 selection.start(buffer.get(0).id(), false);
                 selection.extend(buffer.get(buffer.size() - 1).id());
             }
             return true;
         }
-        if (key == GLFW.GLFW_KEY_END) { rows.end(); return true; }
-        if (key == GLFW.GLFW_KEY_HOME) { rows.home(); return true; }
-        if (key == GLFW.GLFW_KEY_PAGE_UP || key == GLFW.GLFW_KEY_PAGE_DOWN) {
-            rows.scroll((key == GLFW.GLFW_KEY_PAGE_UP ? -1 : 1) * Math.max(1, layout.visible - 1));
+        if (key == InputConstants.KEY_END) { rows.end(); return true; }
+        if (key == InputConstants.KEY_HOME) { rows.home(); return true; }
+        if (key == InputConstants.KEY_PAGEUP || key == InputConstants.KEY_PAGEDOWN) {
+            rows.scroll((key == InputConstants.KEY_PAGEUP ? -1 : 1) * Math.max(1, layout.visible - 1));
             return true;
         }
         return false;
@@ -236,8 +237,7 @@ public final class JournalOverlay {
     }
 
     private static boolean shift() {
-        long handle = MeteorClient.mc.getWindow().handle();
-        return GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_LEFT_SHIFT) == GLFW.GLFW_PRESS
-            || GLFW.glfwGetKey(handle, GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS;
+        return InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)
+            || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
     }
 }

@@ -286,22 +286,22 @@ public final class MessengerOverlay {
     public boolean keyPressed(int key, int modifiers) {
         if (!messenger.isActive()) return false;
 
-        boolean ctrl = (modifiers & GLFW.GLFW_MOD_CONTROL) != 0;
+        boolean ctrl = (modifiers & com.mojang.blaze3d.platform.InputConstants.MOD_CONTROL) != 0;
         ConversationWindow selected = selectedWindow();
 
         if (selected != null) {
-            if (key == GLFW.GLFW_KEY_ESCAPE) {
+            if (key == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
                 clearSelections();
                 return true;
             }
-            if (ctrl && key == GLFW.GLFW_KEY_C && (focused == null || !focused.inputHasSelection())) {
+            if (ctrl && key == com.mojang.blaze3d.platform.InputConstants.KEY_C && (focused == null || !focused.inputHasSelection())) {
                 selected.copySelection(messenger);
                 return true;
             }
         }
 
         if (focused == null) {
-            if (ctrl && key == GLFW.GLFW_KEY_A && active != null) {
+            if (ctrl && key == com.mojang.blaze3d.platform.InputConstants.KEY_A && active != null) {
                 active.selectAll(messenger);
                 return true;
             }
@@ -309,8 +309,8 @@ public final class MessengerOverlay {
         }
 
         switch (key) {
-            case GLFW.GLFW_KEY_ESCAPE -> focused = null;
-            case GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_KP_ENTER -> focused.submit(messenger);
+            case com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE -> focused = null;
+            case com.mojang.blaze3d.platform.InputConstants.KEY_RETURN, com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER -> focused.submit(messenger);
             default -> focused.key(key, modifiers);
         }
         return true;

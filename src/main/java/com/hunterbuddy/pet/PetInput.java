@@ -32,7 +32,7 @@ public final class PetInput {
         }
         for (KeyMapping binding : bindings) {
             InputConstants.Key key = InputConstants.getKey(binding.saveString());
-            if (key.getType() == InputConstants.Type.KEYSYM && InputConstants.isKeyDown(mc.getWindow(), key.getValue())) return true;
+            if (key.getType() == InputConstants.Type.KEYBOARD && InputConstants.isKeyDown(key.getValue())) return true;
             if (key.getType() == InputConstants.Type.MOUSE
                 && GLFW.glfwGetMouseButton(mc.getWindow().handle(), key.getValue()) == GLFW.GLFW_PRESS) return true;
         }
