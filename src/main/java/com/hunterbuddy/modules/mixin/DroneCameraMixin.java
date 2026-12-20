@@ -23,6 +23,7 @@ public abstract class DroneCameraMixin {
 
     @Inject(method = "alignWithEntity", at = @At("TAIL"))
     private void hb$droneCamera(float tickProgress, CallbackInfo ci) {
+        if (Modules.get() == null) return;
         DroneCamera droneCamera = Modules.get().get(DroneCamera.class);
         if (droneCamera == null) return;
 

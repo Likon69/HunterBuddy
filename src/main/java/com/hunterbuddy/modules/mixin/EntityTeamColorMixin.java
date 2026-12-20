@@ -22,6 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class EntityTeamColorMixin {
     @Inject(method = "getTeamColor", at = @At("HEAD"), cancellable = true)
     private void hb$forceTeamColor(CallbackInfoReturnable<Integer> cir) {
+        if (Modules.get() == null) return;
         Shader shader = Modules.get().get(Shader.class);
         if (shader == null || !shader.isActive()) return;
         Entity self = (Entity) (Object) this;

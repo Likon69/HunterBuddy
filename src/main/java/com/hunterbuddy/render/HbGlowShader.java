@@ -52,6 +52,7 @@ public final class HbGlowShader {
     }
 
     public static boolean enabled() {
+        if (Modules.get() == null) return false;
         Shader shader = module();
         return shader != null && shader.isActive() && shader.postProcessEnabled() && shader.hasPostProcessTargets();
     }

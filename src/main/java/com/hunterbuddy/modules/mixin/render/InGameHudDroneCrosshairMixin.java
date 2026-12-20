@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class InGameHudDroneCrosshairMixin {
     @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
     private void hb$hideCrosshairWhileFilming(GuiGraphicsExtractor context, DeltaTracker tickCounter, CallbackInfo ci) {
+        if (Modules.get() == null) return;
         DroneCamera droneCamera = Modules.get().get(DroneCamera.class);
         if (droneCamera != null && droneCamera.isFilming()) ci.cancel();
     }

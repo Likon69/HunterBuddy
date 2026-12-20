@@ -4,6 +4,7 @@ import com.hunterbuddy.modules.messenger.Messenger;
 import com.hunterbuddy.chatdock.ChatDock;
 import com.hunterbuddy.modules.messenger.ui.MessengerOverlay;
 import com.hunterbuddy.modules.messenger.ui.Pointer;
+import meteordevelopment.meteorclient.systems.modules.Modules;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -33,6 +34,7 @@ public abstract class ChatScreenOverlayMixin {
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void hunterBuddy$renderOverlay(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+        if (Modules.get() == null) return;
         MessengerOverlay overlay = hunterBuddy$overlay();
         if (overlay != null) overlay.render(context);
         ChatDock.INSTANCE.render(context);

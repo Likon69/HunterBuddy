@@ -23,6 +23,7 @@ public abstract class WorldRendererKeepSelfMixin {
         )
     )
     private boolean hb$keepSelfPastCulling(boolean original, @Local(argsOnly = true) Entity entity) {
+        if (Modules.get() == null) return original;
         return original || hb$wanted(entity, Minecraft.getInstance().gameRenderer.mainCamera());
     }
 
@@ -35,6 +36,7 @@ public abstract class WorldRendererKeepSelfMixin {
         )
     )
     private boolean hb$keepSelfInUnbuiltSections(boolean original, @Local(argsOnly = true) Entity entity) {
+        if (Modules.get() == null) return original;
         return original || hb$wanted(entity, Minecraft.getInstance().gameRenderer.mainCamera());
     }
 

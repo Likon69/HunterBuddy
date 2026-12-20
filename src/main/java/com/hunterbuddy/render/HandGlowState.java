@@ -41,6 +41,7 @@ public final class HandGlowState {
     private HandGlowState() {}
 
     public static void begin() {
+        if (Modules.get() == null) return;
         // Self-heal: renderItem throwing, or a third-party mod cancelling it,
         // skips the AFTER injection and leaves two states orphaned. Both are
         // cleared here so a single broken frame cannot poison every frame after

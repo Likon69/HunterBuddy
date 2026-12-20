@@ -49,6 +49,7 @@ public final class SpeedBlurPass {
     private SpeedBlurPass() {}
 
     public static void apply() {
+        if (Modules.get() == null) return;
         SpeedBlur module = Modules.get().get(SpeedBlur.class);
         LocalPlayer player = mc.player;
         if (module == null || !module.isActive() || player == null || mc.level == null) {

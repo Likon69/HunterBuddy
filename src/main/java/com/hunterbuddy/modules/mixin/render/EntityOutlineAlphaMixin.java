@@ -14,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class EntityOutlineAlphaMixin {
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void hb$applyOutlineAlpha(Entity entity, EntityRenderState state, float tickDelta, CallbackInfo ci) {
+        if (Modules.get() == null) return;
         if (state.outlineColor == 0) return;
 
         Shader shader = Modules.get().get(Shader.class);

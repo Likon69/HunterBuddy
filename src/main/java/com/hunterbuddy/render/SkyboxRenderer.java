@@ -36,6 +36,7 @@ public final class SkyboxRenderer {
     }
 
     public static boolean replacesOverworld() {
+        if (Modules.get() == null) return false;
         Skybox module = module();
         return available && module != null && module.isActive();
     }
@@ -53,6 +54,7 @@ public final class SkyboxRenderer {
     }
 
     public static void prepareReduced(boolean end) {
+        if (Modules.get() == null) return;
         reducedReady = false;
         if (!(end ? replacesEnd() : replacesOverworld())) return;
 
@@ -76,6 +78,7 @@ public final class SkyboxRenderer {
     }
 
     public static boolean draw(RenderPass pass, boolean end) {
+        if (Modules.get() == null) return false;
         try {
             if (reducedReady) {
                 pass.setPipeline(RenderSystem.getCompiledPipeline(HbRenderPipelines.SKYBOX_UPSCALE));

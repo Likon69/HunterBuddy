@@ -18,6 +18,7 @@ public class ElytraBounceCameraMixin {
         at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;setRotation(FF)V")
     )
     private void hunterBuddy$freePitch(Args args) {
+        if (Modules.get() == null) return;
         FreeLook freeLook = Modules.get().get(FreeLook.class);
         if (freeLook != null && freeLook.isActive()) return;
         ElytraBounce bounce = Modules.get().get(ElytraBounce.class);

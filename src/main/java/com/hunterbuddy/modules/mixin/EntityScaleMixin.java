@@ -40,6 +40,7 @@ public class EntityScaleMixin {
         at = @At("RETURN")
     )
     private void hb$applyScale(LivingEntity entity, LivingEntityRenderState state, float tickProgress, CallbackInfo ci) {
+        if (Modules.get() == null) return;
         EntityView module = Modules.get().get(EntityView.class);
         if (module == null || !module.isActive()) return;
 
