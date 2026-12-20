@@ -45,6 +45,7 @@ public final class HbRenderPipelines {
         .withBindGroupLayout(BindGroupLayout.builder().withUniform("u_Texture", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("PostData", UniformType.UNIFORM_BUFFER)
             .withUniform("MaskData", UniformType.UNIFORM_BUFFER).build())
+        .withColorTargetState(ColorTargetState.DEFAULT)
         .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
         .withCull(false)
         .build());
@@ -74,6 +75,7 @@ public final class HbRenderPipelines {
         .withBindGroupLayout(BindGroupLayout.builder().withUniform("u_Scene", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("PostData", UniformType.UNIFORM_BUFFER)
             .withUniform("BlurData", UniformType.UNIFORM_BUFFER).build())
+        .withColorTargetState(ColorTargetState.DEFAULT)
         .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
         .withCull(false)
         .build());
@@ -84,6 +86,7 @@ public final class HbRenderPipelines {
         .withVertexShader(id("shaders/skybox/skybox.vsh"))
         .withFragmentShader(id("shaders/skybox/skybox.fsh"))
         .withBindGroupLayout(BindGroupLayout.builder().withUniform("SkyData", UniformType.UNIFORM_BUFFER).build())
+        .withColorTargetState(ColorTargetState.DEFAULT)
         .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
         .withCull(false)
         .build();
@@ -94,6 +97,7 @@ public final class HbRenderPipelines {
         .withVertexShader(id("shaders/skybox/skybox.vsh"))
         .withFragmentShader(id("shaders/skybox/upscale.fsh"))
         .withBindGroupLayout(BindGroupLayout.builder().withUniform("SkyTexture", UniformType.COMBINED_IMAGE_SAMPLER).build())
+        .withColorTargetState(ColorTargetState.DEFAULT)
         .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
         .withCull(false)
         .build());
@@ -110,6 +114,7 @@ public final class HbRenderPipelines {
             .withVertexBinding(0, base.getVertexFormatBinding(0)).withPrimitiveTopology(base.getPrimitiveTopology())
             .withVertexShader(base.getShaders().get(com.mojang.renderpearl.api.pipeline.ShaderType.VERTEX))
             .withFragmentShader(base.getShaders().get(com.mojang.renderpearl.api.pipeline.ShaderType.FRAGMENT))
+            .withColorTargetState(ColorTargetState.DEFAULT)
             .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
             .withCull(false);
 
