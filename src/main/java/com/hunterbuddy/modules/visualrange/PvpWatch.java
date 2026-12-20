@@ -52,7 +52,7 @@ public final class PvpWatch {
 
     private void onDestroy(ClientboundRemoveEntitiesPacket destroy) {
         if (!settings.crystalPop.get() || MeteorClient.mc.level == null) return;
-        destroy.getEntityIds().forEach(id -> {
+        destroy.entityIds().forEach(id -> {
             Entity entity = MeteorClient.mc.level.getEntity(id);
             if (entity instanceof EndCrystal) announcer.announce(PvpEvent.CRYSTAL_POPPED, entity.position());
         });

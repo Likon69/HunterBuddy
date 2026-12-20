@@ -349,14 +349,14 @@ public final class TridentFlightTrace {
     }
 
     private void observeUse(ServerboundUseItemPacket use, boolean queued, boolean prepared) {
-        boolean known = use.getHand() == InteractionHand.OFF_HAND || sentSlot >= 0;
+        boolean known = use.hand() == InteractionHand.OFF_HAND || sentSlot >= 0;
         int slot = known ? sentSlot : mc.player.getInventory().getSelectedSlot();
-        var item = use.getHand() == InteractionHand.OFF_HAND ? mc.player.getOffhandItem() : mc.player.getInventory().getItem(slot);
+        var item = use.hand() == InteractionHand.OFF_HAND ? mc.player.getOffhandItem() : mc.player.getInventory().getItem(slot);
         String caller = fireworkCaller();
         if (!item.is(Items.FIREWORK_ROCKET) && caller == null) return;
         JsonObject value = data("stage", "send_requested", "source", caller == null ? "unknown" : "baritone_elytra_firework_frame",
             "sourceMethod", caller, "moduleTickAtSend", tick, "queued", queued, "prepared", prepared,
-            "sequence", use.getSequence(), "hand", use.getHand().name(),
+            "sequence", use.sequence(), "hand", use.hand().name(),
             "item", known ? (item.is(Items.FIREWORK_ROCKET) ? "firework" : "other") : "unknown",
             "phaseAtSend", phase, "attemptAtSend", attempt, "clientAgeTick", mc.player.tickCount,
             "slotSource", known ? "send_tail_selection_or_offhand" : "client_selection_unconfirmed", "internalRequest", "unobservable");
@@ -424,8 +424,8 @@ public final class TridentFlightTrace {
         }
         String prefix = event.context.tick + ":";
         if (event.packet instanceof ServerboundSetCarriedItemPacket slot) append(prefix + "slot:" + slot.getSlot());
-        if (event.packet instanceof ServerboundUseItemPacket use) append(prefix + "use:" + use.getSequence());
-        if (event.packet instanceof ServerboundUseItemOnPacket block) append(prefix + "block:" + block.getSequence());
+        if (event.packet instanceof ServerboundUseItemPacket use) append(prefix + "use:" + use.sequence());
+        if (event.packet instanceof ServerboundUseItemOnPacket block) append(prefix + "block:" + block.sequence());
         if (event.packet instanceof ServerboundClientTickEndPacket) append(prefix + "tick_end");
         if (event.kind.equals("release_tail")) {
             measurements.releaseObserved(event.context.attempt);

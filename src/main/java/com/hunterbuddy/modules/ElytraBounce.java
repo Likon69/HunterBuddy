@@ -408,9 +408,9 @@ public class ElytraBounce extends Module {
    private void onSendPacket(meteordevelopment.meteorclient.events.packets.PacketEvent.Send event) {
       this.probeSend(event.packet);
       if (this.fakeFlyArmedForSend && event.packet instanceof ServerboundUseItemPacket interact) {
-         this.fakeFlyPendingSequence = interact.getSequence();
+         this.fakeFlyPendingSequence = interact.sequence();
          this.fakeFlyAckedAt = -1L;
-         this.fakeFlySentSequence = interact.getSequence();
+         this.fakeFlySentSequence = interact.sequence();
          this.fakeFlySentAge = this.mc.player.tickCount;
       }
       if (event.packet instanceof net.minecraft.network.protocol.game.ServerboundMovePlayerPacket move) {
@@ -1265,7 +1265,7 @@ public class ElytraBounce extends Module {
       } else if (packet instanceof net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket slot) {
          probe.line("OUT-SLOT", Integer.toString(slot.getSlot()));
       } else if (packet instanceof ServerboundUseItemPacket use) {
-         probe.line("OUT-USE", "hand=" + use.getHand() + " seq=" + use.getSequence());
+         probe.line("OUT-USE", "hand=" + use.hand() + " seq=" + use.sequence());
       }
    }
 

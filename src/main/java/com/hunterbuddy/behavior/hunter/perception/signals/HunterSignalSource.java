@@ -149,8 +149,8 @@ public final class HunterSignalSource {
                 default -> {}
             }
         } else if (event.packet instanceof ServerboundUseItemOnPacket packet) {
-            action(current, HunterOwnActions.Action.OPEN, packet.getHitResult().getBlockPos());
-            action(current, HunterOwnActions.Action.USE, packet.getHitResult().getBlockPos().relative(packet.getHitResult().getDirection()));
+            action(current, HunterOwnActions.Action.OPEN, packet.hitResult().getBlockPos());
+            action(current, HunterOwnActions.Action.USE, packet.hitResult().getBlockPos().relative(packet.hitResult().getDirection()));
         } else if (event.packet instanceof ServerboundUseItemPacket) action(current, HunterOwnActions.Action.USE, null);
         else if (event.packet instanceof ServerboundInteractPacket) action(current, HunterOwnActions.Action.ATTACK, null);
         else if (event.packet instanceof ServerboundContainerClosePacket) action(current, HunterOwnActions.Action.CLOSE, null);

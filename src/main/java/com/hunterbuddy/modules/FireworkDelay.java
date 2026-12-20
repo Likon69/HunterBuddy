@@ -257,7 +257,7 @@ public class FireworkDelay extends Module {
 
       IntList remaining = new IntArrayList();
       boolean found = false;
-      for (int id : packet.getEntityIds()) {
+      for (int id : packet.entityIds()) {
          if (id == trackedRocketId) {
             event.cancel();
             boostStartMs = System.currentTimeMillis();

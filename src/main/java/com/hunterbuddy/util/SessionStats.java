@@ -245,7 +245,7 @@ public final class SessionStats {
         if (MeteorClient.mc.player == null) return;
 
         ItemStack stack = MeteorClient.mc.player.getItemInHand(
-            packet.getHand() == InteractionHand.OFF_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
+            packet.hand() == InteractionHand.OFF_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
 
         if (stack.is(Items.FIREWORK_ROCKET)) rocketsUsed++;
         else if (stack.is(Items.EXPERIENCE_BOTTLE)) xpBottlesUsed++;
@@ -274,10 +274,10 @@ public final class SessionStats {
         if (MeteorClient.mc.player == null) return;
 
         ItemStack stack = MeteorClient.mc.player.getItemInHand(
-            packet.getHand() == InteractionHand.OFF_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
+            packet.hand() == InteractionHand.OFF_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
 
         if (stack.is(Items.FLINT_AND_STEEL) || stack.is(Items.FIRE_CHARGE)) {
-            onPortalLit(packet.getHitResult().getBlockPos());
+            onPortalLit(packet.hitResult().getBlockPos());
         }
     }
 
