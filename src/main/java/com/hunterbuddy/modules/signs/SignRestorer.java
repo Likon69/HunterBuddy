@@ -1,5 +1,7 @@
 package com.hunterbuddy.modules.signs;
 
+import net.minecraft.world.level.block.entity.SignTextSlot;
+import java.util.List;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundSignUpdatePacket;
@@ -12,11 +14,11 @@ public final class SignRestorer {
     public void queue(SignRecord original, boolean front, int delayTicks) {
         pending = new ServerboundSignUpdatePacket(
             original.key().pos(),
-            front,
-            original.line(front, 0),
-            original.line(front, 1),
-            original.line(front, 2),
-            original.line(front, 3)
+            List.of(original.line(front, 0),
+                    original.line(front, 1),
+                    original.line(front, 2),
+                    original.line(front, 3)),
+            front ? SignTextSlot.FRONT : SignTextSlot.BACK
         );
         ticksLeft = delayTicks;
     }

@@ -1,5 +1,7 @@
 package com.hunterbuddy.modules.signs;
 
+import net.minecraft.world.level.block.SignBlock;
+import net.minecraft.world.level.block.entity.SignTextSlot;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import net.minecraft.client.Minecraft;
@@ -38,11 +40,11 @@ public final class SignStyler {
 
     public boolean tick(Minecraft mc) {
         if (target == null || ticksLeft-- > 0) return false;
-        if (!(mc.level.getBlockEntity(pos) instanceof SignBlockEntity sign) || sign.isFacingFrontText(mc.player) != front) {
+        if (!(mc.level.getBlockEntity(pos) instanceof SignBlockEntity sign) || (sign.getBlockState().getBlock() instanceof SignBlock && sign.getSlotPlayerIsFacing(mc.player) == SignTextSlot.FRONT) != front) {
             clear();
             return false;
         }
-        Item item = missingItem(sign.getText(front));
+        Item item = missingItem(sign.getText(front ? SignTextSlot.FRONT : SignTextSlot.BACK));
         FindItemResult found = item == null ? null : InvUtils.find(item);
         if (found == null || !found.found() || !(found.isHotbar() || found.isOffhand()) || stepsLeft-- <= 0) {
             clear();
