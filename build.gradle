@@ -33,6 +33,7 @@ dependencies {
 
     // Baritone (https://github.com/MeteorDevelopment/baritone)
     compileOnly "meteordevelopment:baritone:${project.baritone_version}-SNAPSHOT"
+    localRuntime "meteordevelopment:baritone:${project.baritone_version}-SNAPSHOT"
 
     // Meteor
     implementation "meteordevelopment:meteor-client:${project.meteor_version}"

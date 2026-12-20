@@ -28,6 +28,7 @@
   "depends": {
     "java": ">=25",
     "minecraft": "${mc_version}",
-    "meteor-client": "*"
+    "meteor-client": "*",
+    "baritone-meteor": "*"
   }
 }
