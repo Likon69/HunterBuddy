@@ -82,7 +82,7 @@ public class PlacementUtils {
         } else {
             mc.gameMode.useItemOn(mc.player, hand, hit);
         }
-        if (swing) HandSwing.interact(mc.player, hand);
+        if (swing && hand == InteractionHand.MAIN_HAND) HandSwing.interact(mc.player, hand);
         return true;
     }
 

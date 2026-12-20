@@ -653,7 +653,7 @@ public class HMine extends Module {
     }
 
     private void swingOnce() {
-        if (this.swungThisTick || this.mc.player == null) {
+        if (this.swing.get() == Swing.NONE || this.swungThisTick || this.mc.player == null) {
             return;
         }
 
@@ -1077,26 +1077,15 @@ public class HMine extends Module {
                 this.sendAction(stop, pos, face);
             }
 
-            if (this.swing.get() == Swing.NONE || this.swungThisTick) {
-                HandSwing.attack(this.mc.player, InteractionHand.MAIN_HAND);
-            } else {
-                this.swingOnce();
-            }
-
-            if (!instantBreak) {
-                HandSwing.attack(this.mc.player, InteractionHand.MAIN_HAND);
-                HandSwing.attack(this.mc.player, InteractionHand.MAIN_HAND);
-            }
+            this.swingOnce();
         } else {
             this.sendAction(start, pos, face);
             this.sendAction(abort, pos, face);
             this.sendAction(stop, pos, face);
-            HandSwing.attack(this.mc.player, InteractionHand.MAIN_HAND);
             if (!instantBreak) {
                 this.sendAction(start, pos, face);
                 this.sendAction(abort, pos, face);
                 this.sendAction(stop, pos, face);
-                HandSwing.attack(this.mc.player, InteractionHand.MAIN_HAND);
             }
         }
 
@@ -1786,7 +1775,7 @@ public class HMine extends Module {
 
             this.packet(ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, target.pos, target.side, target.slot);
 
-            HandSwing.attack(HMine.this.mc.player, InteractionHand.MAIN_HAND);
+            if (HMine.this.swing.get() != Swing.NONE) HandSwing.attack(HMine.this.mc.player, InteractionHand.MAIN_HAND);
 
             if (target.instant) this.finish(target);
         }
