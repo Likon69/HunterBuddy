@@ -1,10 +1,10 @@
 package com.hunterbuddy.behavior.hunter.map.controls;
 
-import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.hunter.journal.activity.HunterTally;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterAtlasPlan;
 import com.hunterbuddy.behavior.hunter.map.atlas.HunterScreenBox;
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapIcons;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import com.mojang.blaze3d.platform.InputConstants;

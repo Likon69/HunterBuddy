@@ -1,11 +1,11 @@
 package com.hunterbuddy.behavior.hunter.map.menus;
 
-import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
-import com.hunterbuddy.behavior.hunter.map.scale.HunterMapTooltip;
-import com.hunterbuddy.behavior.hunter.map.theme.HunterMapRound;
 import com.hunterbuddy.behavior.bot.CoordinateCensor;
 import com.hunterbuddy.behavior.hunter.map.controls.HunterMapMouse;
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapTooltip;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonStyle;
+import com.hunterbuddy.behavior.hunter.map.theme.HunterMapRound;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapTheme;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.List;

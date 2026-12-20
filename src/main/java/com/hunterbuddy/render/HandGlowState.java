@@ -5,8 +5,8 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import java.util.Optional;
-import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import meteordevelopment.meteorclient.systems.modules.Modules;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 
 /** Queues hand silhouettes in the prepared frame and draws them into the glow capture. */
 public final class HandGlowState {

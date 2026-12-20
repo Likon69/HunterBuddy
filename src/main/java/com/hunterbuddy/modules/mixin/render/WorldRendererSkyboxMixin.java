@@ -2,10 +2,10 @@ package com.hunterbuddy.modules.mixin.render;
 
 import com.hunterbuddy.render.SkyboxState;
 import com.hunterbuddy.render.SkyboxUniforms;
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.resource.GraphicsResourceAllocator;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -21,7 +21,7 @@ public abstract class WorldRendererSkyboxMixin {
                                   GpuBufferSlice fog,
                                   Vector4f fogColor,
                                   boolean shouldRenderSky,
-                                  boolean renderFlag,
+                                  boolean consistentDepthRequired,
                                   CallbackInfo ci) {
         SkyboxUniforms.flipFrame();
         SkyboxState.capture(camera.viewRotationMatrix, camera.projectionMatrix, fogColor);

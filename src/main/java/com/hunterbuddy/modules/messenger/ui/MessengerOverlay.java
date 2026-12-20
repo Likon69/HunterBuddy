@@ -6,6 +6,7 @@ import com.hunterbuddy.modules.messenger.Messenger;
 import com.hunterbuddy.modules.messenger.MessengerSettings;
 import com.hunterbuddy.modules.messenger.MessengerStore;
 import com.hunterbuddy.util.MouseButtons;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.Window;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -18,7 +19,6 @@ import meteordevelopment.meteorclient.systems.hud.Hud;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.Utils;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import com.mojang.blaze3d.platform.InputConstants;
 
 public final class MessengerOverlay {
     private static final double DRAG_THRESHOLD = 4.0;

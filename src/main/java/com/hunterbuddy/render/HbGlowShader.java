@@ -33,7 +33,7 @@ import org.joml.Vector4f;
  * <p>Frame order:
  * <ol>
  *   <li>{@code WorldRendererGlowMixin} -> {@link #captureFrom(RenderTarget)}</li>
- *   <li>{@code GameRendererHandGlowMixin} -> {@link HandGlowState#flush()},
+ *   <li>{@code GameRendererHandGlowMixin} -> {@link HandGlowState#flush},
  *       which draws the first-person hand into the same buffer</li>
  *   <li>{@link #onRender2D} -> separable gaussian + composite onto the screen</li>
  * </ol>
@@ -61,8 +61,8 @@ public final class HbGlowShader {
     }
 
     /**
-     * Snapshots vanilla's entity-outline framebuffer. Depth is reset so anything
-     * we draw on top afterwards (the hand) is not occluded by world geometry.
+     * Copy this frame's silhouettes or clear the capture when vanilla skipped outlines.
+     * Reset depth for the block silhouettes drawn into the same target.
      */
     public static void captureFrom(@Nullable RenderTarget source) {
         if (!enabled()) return;
@@ -163,8 +163,7 @@ public final class HbGlowShader {
 
     private static void ensureBuffers(int width, int height) {
         if (capture == null) {
-            // Depth is needed so the hand's outline geometry has a depth
-            // attachment to render against; the blur scratch never does.
+            // Block silhouettes use depth. The hand and blur passes use only color.
             capture = new TextureTarget("HunterBuddy Glow Capture", width, height, GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT);
             scratch = new TextureTarget("HunterBuddy Glow Blur", width, height, GpuFormat.RGBA8_UNORM, null);
             return;

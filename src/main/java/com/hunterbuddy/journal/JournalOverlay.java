@@ -1,19 +1,19 @@
 package com.hunterbuddy.journal;
 
-import com.hunterbuddy.hud.glass.HudBackgroundBlur;
-import com.hunterbuddy.hud.glass.GlassPainter;
-import com.hunterbuddy.chatdock.ChatDock;
 import com.hunterbuddy.HunterBuddyAddon;
-import com.hunterbuddy.util.MouseButtons;
-import java.util.function.UnaryOperator;
-import com.hunterbuddy.modules.messenger.ui.Pointer;
-import java.util.function.ToDoubleFunction;
-import meteordevelopment.meteorclient.MeteorClient;
+import com.hunterbuddy.chatdock.ChatDock;
+import com.hunterbuddy.hud.glass.GlassPainter;
+import com.hunterbuddy.hud.glass.HudBackgroundBlur;
 import com.hunterbuddy.hud.text.HudText;
+import com.hunterbuddy.hud.text.OverlayPass;
+import com.hunterbuddy.modules.messenger.ui.Pointer;
+import com.hunterbuddy.util.MouseButtons;
+import com.mojang.blaze3d.platform.InputConstants;
+import java.util.function.ToDoubleFunction;
+import java.util.function.UnaryOperator;
+import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import com.hunterbuddy.hud.text.OverlayPass;
-import com.mojang.blaze3d.platform.InputConstants;
 
 public final class JournalOverlay {
     private final JournalSettings config;

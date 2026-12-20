@@ -18,9 +18,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * so by the time the world render returns, that framebuffer holds the thin
  * outline instead of the filled silhouettes. We therefore copy it right after
  * the outline vertex consumers are flushed and before the post effect runs.
- *
- * <p>The first close is the normal exit from the outline pass. Texture copies
- * must wait until the pass has closed.
  */
 @Mixin(LevelRenderer.class)
 public abstract class WorldRendererGlowMixin {

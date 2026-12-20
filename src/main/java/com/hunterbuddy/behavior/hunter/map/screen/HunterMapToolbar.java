@@ -1,10 +1,10 @@
 package com.hunterbuddy.behavior.hunter.map.screen;
 
-import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
-import com.hunterbuddy.behavior.hunter.map.scale.HunterMapTooltip;
 import com.hunterbuddy.behavior.hunter.map.controls.HunterMapTool;
 import com.hunterbuddy.behavior.hunter.map.controls.HunterMapToolPositions;
 import com.hunterbuddy.behavior.hunter.map.menus.HunterMapMenu;
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapFont;
+import com.hunterbuddy.behavior.hunter.map.scale.HunterMapTooltip;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonMetrics;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonStyle;
 import com.hunterbuddy.behavior.hunter.map.theme.HunterMapButtonSurface;

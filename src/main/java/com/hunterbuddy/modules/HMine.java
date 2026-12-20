@@ -1,16 +1,16 @@
 package com.hunterbuddy.modules;
 
-import com.hunterbuddy.util.HandSwing;
 import com.hunterbuddy.HunterBuddyAddon;
-import com.hunterbuddy.modules.mixin.accessors.PlayerInventoryAccessor;
 import com.hunterbuddy.modules.mine.BreakMath;
 import com.hunterbuddy.modules.mine.EnemyBlocks;
 import com.hunterbuddy.modules.mine.MineRender;
 import com.hunterbuddy.modules.mine.MiningSource;
 import com.hunterbuddy.modules.mine.ToolHold;
+import com.hunterbuddy.modules.mixin.accessors.PlayerInventoryAccessor;
 import com.hunterbuddy.modules.regear.util.RotationUtils;
 import com.hunterbuddy.util.ActionSwap;
 import com.hunterbuddy.util.GrimBreakBalance;
+import com.hunterbuddy.util.HandSwing;
 import com.hunterbuddy.util.SessionStats;
 import java.util.ArrayList;
 import java.util.HashMap;

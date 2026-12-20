@@ -2,20 +2,20 @@ package com.hunterbuddy.chatdock;
 
 import com.hunterbuddy.hud.glass.GlassPainter;
 import com.hunterbuddy.hud.glass.HudBackgroundBlur;
+import com.hunterbuddy.hud.text.HudText;
+import com.hunterbuddy.hud.text.OverlayPass;
 import com.hunterbuddy.modules.messenger.ui.Pointer;
 import com.hunterbuddy.modules.messenger.ui.Rect;
 import com.hunterbuddy.util.MouseButtons;
+import com.mojang.blaze3d.platform.InputConstants;
 import meteordevelopment.meteorclient.MeteorClient;
 import meteordevelopment.meteorclient.renderer.Renderer2D;
 import meteordevelopment.meteorclient.settings.Settings;
-import com.hunterbuddy.hud.text.HudText;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.resources.Identifier;
-import com.hunterbuddy.hud.text.OverlayPass;
-import com.mojang.blaze3d.platform.InputConstants;
 
 public final class ChatDock {
     public static final ChatDock INSTANCE = new ChatDock();
