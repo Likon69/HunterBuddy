@@ -5,11 +5,11 @@ import static org.lwjgl.glfw.GLFW.glfwGetTime;
 
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.modules.Skybox;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import meteordevelopment.meteorclient.renderer.MeshRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
 import meteordevelopment.meteorclient.utils.render.color.SettingColor;
@@ -86,7 +86,7 @@ public final class SkyboxRenderer {
         int width = Math.max(1, (main.width + divisor - 1) / divisor);
         int height = Math.max(1, (main.height + divisor - 1) / divisor);
         if (skyTarget == null) {
-            skyTarget = new TextureTarget("HunterBuddy - Space Sky", width, height, false, com.mojang.blaze3d.GpuFormat.RGBA8_UNORM);
+            skyTarget = new TextureTarget("HunterBuddy - Space Sky", width, height, com.mojang.renderpearl.api.GpuFormat.RGBA8_UNORM, null);
         } else if (skyTarget.width != width || skyTarget.height != height) {
             skyTarget.resize(width, height);
         }

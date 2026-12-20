@@ -7,7 +7,7 @@ import com.hunterbuddy.modules.Shader;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.FilterMode;
 import meteordevelopment.meteorclient.events.render.Render2DEvent;
 import meteordevelopment.meteorclient.renderer.MeshRenderer;
 import meteordevelopment.meteorclient.systems.modules.Modules;
@@ -157,8 +157,8 @@ public final class HbGlowShader {
         if (capture == null) {
             // Depth is needed so the hand's outline geometry has a depth
             // attachment to render against; the blur scratch never does.
-            capture = new TextureTarget("HunterBuddy Glow Capture", width, height, true, com.mojang.blaze3d.GpuFormat.RGBA8_UNORM);
-            scratch = new TextureTarget("HunterBuddy Glow Blur", width, height, false, com.mojang.blaze3d.GpuFormat.RGBA8_UNORM);
+            capture = new TextureTarget("HunterBuddy Glow Capture", width, height, com.mojang.renderpearl.api.GpuFormat.RGBA8_UNORM, com.mojang.renderpearl.api.GpuFormat.D32_FLOAT);
+            scratch = new TextureTarget("HunterBuddy Glow Blur", width, height, com.mojang.renderpearl.api.GpuFormat.RGBA8_UNORM, null);
             return;
         }
 

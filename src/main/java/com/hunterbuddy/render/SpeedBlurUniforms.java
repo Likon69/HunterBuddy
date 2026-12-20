@@ -1,10 +1,10 @@
 package com.hunterbuddy.render;
 
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
 import java.nio.ByteBuffer;
-import net.minecraft.client.renderer.DynamicUniformStorage;
+import net.minecraft.client.renderer.DynamicGpuDataStorage;
 
 public final class SpeedBlurUniforms {
     private static final int POST_SIZE = new Std140SizeCalculator()
@@ -18,11 +18,11 @@ public final class SpeedBlurUniforms {
         .putVec4()
         .get();
 
-    private static final DynamicUniformStorage<PostData> POST =
-        new DynamicUniformStorage<>("HunterBuddy - Speed Blur Post UBO", POST_SIZE, 2);
+    private static final DynamicGpuDataStorage<PostData> POST =
+        new net.minecraft.client.renderer.DynamicGpuDataStorageMapped<>("HunterBuddy - Speed Blur Post UBO", POST_SIZE, com.mojang.renderpearl.api.buffers.GpuBuffer.USAGE_UNIFORM, 2);
 
-    private static final DynamicUniformStorage<BlurData> BLUR =
-        new DynamicUniformStorage<>("HunterBuddy - Speed Blur UBO", BLUR_SIZE, 2);
+    private static final DynamicGpuDataStorage<BlurData> BLUR =
+        new net.minecraft.client.renderer.DynamicGpuDataStorageMapped<>("HunterBuddy - Speed Blur UBO", BLUR_SIZE, com.mojang.renderpearl.api.buffers.GpuBuffer.USAGE_UNIFORM, 2);
 
     private SpeedBlurUniforms() {}
 
@@ -32,14 +32,14 @@ public final class SpeedBlurUniforms {
     }
 
     public static GpuBufferSlice post(float sizeX, float sizeY) {
-        return POST.writeUniform(new PostData(sizeX, sizeY));
+        return POST.writeData(new PostData(sizeX, sizeY));
     }
 
     public static GpuBufferSlice blur(BlurData data) {
-        return BLUR.writeUniform(data);
+        return BLUR.writeData(data);
     }
 
-    private record PostData(float sizeX, float sizeY) implements DynamicUniformStorage.DynamicUniform {
+    private record PostData(float sizeX, float sizeY) implements DynamicGpuDataStorage.DynamicGpuData {
         @Override
         public void write(ByteBuffer buffer) {
             Std140Builder.intoBuffer(buffer)
@@ -50,7 +50,7 @@ public final class SpeedBlurUniforms {
 
     public record BlurData(float focusU, float focusV, float panU, float panV,
                            float subjectU, float subjectV, float subjectRadius, float cap,
-                           float strength) implements DynamicUniformStorage.DynamicUniform {
+                           float strength) implements DynamicGpuDataStorage.DynamicGpuData {
         @Override
         public void write(ByteBuffer buffer) {
             Std140Builder.intoBuffer(buffer)

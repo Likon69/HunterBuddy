@@ -1,17 +1,17 @@
 package com.hunterbuddy.render;
 
 import com.hunterbuddy.HunterBuddyAddon;
-import com.mojang.blaze3d.pipeline.BindGroupLayout;
-import com.mojang.blaze3d.pipeline.ColorTargetState;
-import com.mojang.blaze3d.pipeline.DepthStencilState;
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.CompiledRenderPipeline;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.platform.CompareOp;
-import com.mojang.blaze3d.shaders.UniformType;
-import com.mojang.blaze3d.systems.GpuDevice;
+import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.UniformType;
+import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -39,7 +39,7 @@ public final class HbRenderPipelines {
         .withVertexBinding(0, MeteorVertexFormats.POS2).withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
         .withVertexShader(id("shaders/post/base.vert"))
         .withFragmentShader(id("shaders/post/glow_mask.frag"))
-        .withBindGroupLayout(BindGroupLayout.builder().withSampler("u_Texture")
+        .withBindGroupLayout(BindGroupLayout.builder().withUniform("u_Texture", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("PostData", UniformType.UNIFORM_BUFFER)
             .withUniform("MaskData", UniformType.UNIFORM_BUFFER).build())
         .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
@@ -52,8 +52,8 @@ public final class HbRenderPipelines {
         .withVertexBinding(0, MeteorVertexFormats.POS2).withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
         .withVertexShader(id("shaders/post/base.vert"))
         .withFragmentShader(id("shaders/post/glow_composite.frag"))
-        .withBindGroupLayout(BindGroupLayout.builder().withSampler("u_Origin")
-            .withSampler("u_Mask")
+        .withBindGroupLayout(BindGroupLayout.builder().withUniform("u_Origin", UniformType.COMBINED_IMAGE_SAMPLER)
+            .withUniform("u_Mask", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("PostData", UniformType.UNIFORM_BUFFER)
             .withUniform("GlowData", UniformType.UNIFORM_BUFFER).build())
         .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
@@ -68,7 +68,7 @@ public final class HbRenderPipelines {
         .withVertexBinding(0, MeteorVertexFormats.POS2).withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
         .withVertexShader(id("shaders/post/base.vert"))
         .withFragmentShader(id("shaders/post/speed_blur.frag"))
-        .withBindGroupLayout(BindGroupLayout.builder().withSampler("u_Scene")
+        .withBindGroupLayout(BindGroupLayout.builder().withUniform("u_Scene", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("PostData", UniformType.UNIFORM_BUFFER)
             .withUniform("BlurData", UniformType.UNIFORM_BUFFER).build())
         .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
@@ -90,7 +90,7 @@ public final class HbRenderPipelines {
         .withVertexBinding(0, MeteorVertexFormats.POS2).withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
         .withVertexShader(id("shaders/skybox/skybox.vert"))
         .withFragmentShader(id("shaders/skybox/upscale.frag"))
-        .withBindGroupLayout(BindGroupLayout.builder().withSampler("SkyTexture").build())
+        .withBindGroupLayout(BindGroupLayout.builder().withUniform("SkyTexture", UniformType.COMBINED_IMAGE_SAMPLER).build())
         .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
         .withCull(false)
         .build());
@@ -105,8 +105,8 @@ public final class HbRenderPipelines {
         RenderPipeline.Builder builder = RenderPipeline.builder()
             .withLocation(id("pipeline/world_silhouette"))
             .withVertexBinding(0, base.getVertexFormatBinding(0)).withPrimitiveTopology(base.getPrimitiveTopology())
-            .withVertexShader(base.getVertexShader())
-            .withFragmentShader(base.getFragmentShader())
+            .withVertexShader(base.getShaders().get(com.mojang.renderpearl.api.pipeline.ShaderType.VERTEX))
+            .withFragmentShader(base.getShaders().get(com.mojang.renderpearl.api.pipeline.ShaderType.FRAGMENT))
             .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
             .withCull(false);
 

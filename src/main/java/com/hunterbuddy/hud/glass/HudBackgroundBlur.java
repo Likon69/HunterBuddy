@@ -2,20 +2,20 @@ package com.hunterbuddy.hud.glass;
 
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.hud.glass.BlurCadence;
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
-import com.mojang.blaze3d.pipeline.BlendFunction;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.blaze3d.platform.CompareOp;
-import com.mojang.blaze3d.shaders.UniformType;
+import com.mojang.renderpearl.api.pipeline.CompareOp;
+import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import java.util.Optional;
 import meteordevelopment.meteorclient.renderer.FullScreenRenderer;
-import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.PrimitiveTopology;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -28,7 +28,7 @@ import meteordevelopment.meteorclient.renderer.Renderer2D;
 import meteordevelopment.meteorclient.systems.hud.HudRenderer;
 import meteordevelopment.meteorclient.utils.Utils;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.DynamicUniformStorage;
+import net.minecraft.client.renderer.DynamicGpuDataStorage;
 import net.minecraft.resources.Identifier;
 
 public final class HudBackgroundBlur implements AutoCloseable {
@@ -37,11 +37,11 @@ public final class HudBackgroundBlur implements AutoCloseable {
         .withVertexBinding(0, MeteorVertexFormats.POS2).withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
         .withVertexShader(Identifier.fromNamespaceAndPath("hunterbuddy", "shaders/toast/blur.vert"))
         .withFragmentShader(Identifier.fromNamespaceAndPath("hunterbuddy", "shaders/toast/blur.frag"))
-        .withBindGroupLayout(com.mojang.blaze3d.pipeline.BindGroupLayout.builder().withSampler("u_Texture")
+        .withBindGroupLayout(com.mojang.renderpearl.api.pipeline.BindGroupLayout.builder().withUniform("u_Texture", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("MaskData", UniformType.UNIFORM_BUFFER).build())
-        .withDepthStencilState(new com.mojang.blaze3d.pipeline.DepthStencilState(CompareOp.ALWAYS_PASS, false))
+        .withDepthStencilState(new com.mojang.renderpearl.api.pipeline.DepthStencilState(CompareOp.ALWAYS_PASS, false))
         .withCull(false)
-        .withColorTargetState(new com.mojang.blaze3d.pipeline.ColorTargetState(BlendFunction.TRANSLUCENT))
+        .withColorTargetState(new com.mojang.renderpearl.api.pipeline.ColorTargetState(BlendFunction.TRANSLUCENT))
         .build();
     public static final HudBackgroundBlur INSTANCE = new HudBackgroundBlur(0);
     private final RenderTarget[] targets = new RenderTarget[3];
@@ -116,12 +116,12 @@ public final class HudBackgroundBlur implements AutoCloseable {
             GpuBufferSlice maskSlice = maskUniforms.write(mask);
             try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
                 .createRenderPass(() -> "HunterBuddy Journal Blur", main.getColorTextureView(), Optional.empty())) {
-                pass.setPipeline(MASK);
+                pass.setPipeline(RenderSystem.getCompiledPipeline(MASK));
                 pass.enableScissor(left, main.height - bottom, Math.max(0, right - left), Math.max(0, bottom - top));
                 pass.setUniform("MaskData", maskSlice);
-                pass.bindTexture("u_Texture", targets[0].getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+                pass.setUniform("u_Texture", targets[0].getColorTextureView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
                 pass.setVertexBuffer(0, FullScreenRenderer.vbo.slice());
-                pass.setIndexBuffer(FullScreenRenderer.ibo, com.mojang.blaze3d.IndexType.INT);
+                pass.setIndexBuffer(FullScreenRenderer.ibo, com.mojang.renderpearl.api.pipeline.IndexType.INT);
                 pass.drawIndexed(6, 1, 0, 0, 0);
             }
             return;
@@ -146,7 +146,7 @@ public final class HudBackgroundBlur implements AutoCloseable {
             close();
             for (int i = 0; i < targets.length; i++) {
                 targets[i] = new TextureTarget("HunterBuddy ModuleToast Blur", Math.max(1, main.width >> i),
-                    Math.max(1, main.height >> i), false, com.mojang.blaze3d.GpuFormat.RGBA8_UNORM);
+                    Math.max(1, main.height >> i), com.mojang.renderpearl.api.GpuFormat.RGBA8_UNORM, null);
             }
             downUniforms = new FixedUniformStorage<>("HunterBuddy ModuleToast BlurData", 16, 3);
             maskUniforms = new FixedUniformStorage<>("HunterBuddy ModuleToast MaskData", 32, MASK_SLOTS);
@@ -212,14 +212,14 @@ public final class HudBackgroundBlur implements AutoCloseable {
         maskUniforms = null;
     }
 
-    private record DownData(float x, float y, float offset) implements DynamicUniformStorage.DynamicUniform {
+    private record DownData(float x, float y, float offset) implements DynamicGpuDataStorage.DynamicGpuData {
         @Override
         public void write(ByteBuffer buffer) {
             Std140Builder.intoBuffer(buffer).putVec2(x, y).putFloat(offset);
         }
     }
 
-    private static final class MaskData implements DynamicUniformStorage.DynamicUniform {
+    private static final class MaskData implements DynamicGpuDataStorage.DynamicGpuData {
         float x;
         float y;
         float width;

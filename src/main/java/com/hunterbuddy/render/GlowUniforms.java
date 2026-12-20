@@ -1,10 +1,10 @@
 package com.hunterbuddy.render;
 
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
 import java.nio.ByteBuffer;
-import net.minecraft.client.renderer.DynamicUniformStorage;
+import net.minecraft.client.renderer.DynamicGpuDataStorage;
 
 /**
  * Uniform buffers for the glow post-process passes.
@@ -22,8 +22,8 @@ public final class GlowUniforms {
         .putFloat()
         .get();
 
-    private static final DynamicUniformStorage<PostData> POST =
-        new DynamicUniformStorage<>("HunterBuddy - Glow Post UBO", POST_SIZE, 8);
+    private static final DynamicGpuDataStorage<PostData> POST =
+        new net.minecraft.client.renderer.DynamicGpuDataStorageMapped<>("HunterBuddy - Glow Post UBO", POST_SIZE, com.mojang.renderpearl.api.buffers.GpuBuffer.USAGE_UNIFORM, 8);
 
     // MaskData — horizontal dilation pass.
 
@@ -31,8 +31,8 @@ public final class GlowUniforms {
         .putFloat()
         .get();
 
-    private static final DynamicUniformStorage<MaskData> MASK =
-        new DynamicUniformStorage<>("HunterBuddy - Glow Mask UBO", MASK_SIZE, 8);
+    private static final DynamicGpuDataStorage<MaskData> MASK =
+        new net.minecraft.client.renderer.DynamicGpuDataStorageMapped<>("HunterBuddy - Glow Mask UBO", MASK_SIZE, com.mojang.renderpearl.api.buffers.GpuBuffer.USAGE_UNIFORM, 8);
 
     // GlowData — distance-field outline, glow and fill.
 
@@ -45,8 +45,8 @@ public final class GlowUniforms {
         .putInt()
         .get();
 
-    private static final DynamicUniformStorage<GlowData> GLOW =
-        new DynamicUniformStorage<>("HunterBuddy - Glow Composite UBO", GLOW_SIZE, 8);
+    private static final DynamicGpuDataStorage<GlowData> GLOW =
+        new net.minecraft.client.renderer.DynamicGpuDataStorageMapped<>("HunterBuddy - Glow Composite UBO", GLOW_SIZE, com.mojang.renderpearl.api.buffers.GpuBuffer.USAGE_UNIFORM, 8);
 
     public static void flipFrame() {
         POST.endFrame();
@@ -55,19 +55,19 @@ public final class GlowUniforms {
     }
 
     public static GpuBufferSlice post(float sizeX, float sizeY, float time) {
-        return POST.writeUniform(new PostData(sizeX, sizeY, time));
+        return POST.writeData(new PostData(sizeX, sizeY, time));
     }
 
     public static GpuBufferSlice mask(float radius) {
-        return MASK.writeUniform(new MaskData(radius));
+        return MASK.writeData(new MaskData(radius));
     }
 
     public static GpuBufferSlice glow(float thickness, float radius, float intensity,
                                       float fillOpacity, int quality, int flags) {
-        return GLOW.writeUniform(new GlowData(thickness, radius, intensity, fillOpacity, quality, flags));
+        return GLOW.writeData(new GlowData(thickness, radius, intensity, fillOpacity, quality, flags));
     }
 
-    private record PostData(float sizeX, float sizeY, float time) implements DynamicUniformStorage.DynamicUniform {
+    private record PostData(float sizeX, float sizeY, float time) implements DynamicGpuDataStorage.DynamicGpuData {
         @Override
         public void write(ByteBuffer buffer) {
             Std140Builder.intoBuffer(buffer)
@@ -76,7 +76,7 @@ public final class GlowUniforms {
         }
     }
 
-    private record MaskData(float radius) implements DynamicUniformStorage.DynamicUniform {
+    private record MaskData(float radius) implements DynamicGpuDataStorage.DynamicGpuData {
         @Override
         public void write(ByteBuffer buffer) {
             Std140Builder.intoBuffer(buffer)
@@ -85,7 +85,7 @@ public final class GlowUniforms {
     }
 
     private record GlowData(float thickness, float radius, float intensity,
-                            float fillOpacity, int quality, int flags) implements DynamicUniformStorage.DynamicUniform {
+                            float fillOpacity, int quality, int flags) implements DynamicGpuDataStorage.DynamicGpuData {
         @Override
         public void write(ByteBuffer buffer) {
             Std140Builder.intoBuffer(buffer)

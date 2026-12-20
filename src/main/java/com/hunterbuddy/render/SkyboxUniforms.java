@@ -1,10 +1,10 @@
 package com.hunterbuddy.render;
 
-import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.buffers.Std140SizeCalculator;
 import java.nio.ByteBuffer;
-import net.minecraft.client.renderer.DynamicUniformStorage;
+import net.minecraft.client.renderer.DynamicGpuDataStorage;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
@@ -19,8 +19,8 @@ public final class SkyboxUniforms {
         .putVec4()
         .get();
 
-    private static final DynamicUniformStorage<SkyData> SKY =
-        new DynamicUniformStorage<>("HunterBuddy - Skybox UBO", SKY_SIZE, 2);
+    private static final DynamicGpuDataStorage<SkyData> SKY =
+        new net.minecraft.client.renderer.DynamicGpuDataStorageMapped<>("HunterBuddy - Skybox UBO", SKY_SIZE, com.mojang.renderpearl.api.buffers.GpuBuffer.USAGE_UNIFORM, 2);
 
     private SkyboxUniforms() {}
 
@@ -29,12 +29,12 @@ public final class SkyboxUniforms {
     }
 
     public static GpuBufferSlice sky(SkyData data) {
-        return SKY.writeUniform(data);
+        return SKY.writeData(data);
     }
 
     public record SkyData(Matrix4f inverseViewProjection, Vector4f params,
                           Vector4f color0, Vector4f color1, Vector4f color2,
-                          Vector4f misc, Vector4f fog) implements DynamicUniformStorage.DynamicUniform {
+                          Vector4f misc, Vector4f fog) implements DynamicGpuDataStorage.DynamicGpuData {
         @Override
         public void write(ByteBuffer buffer) {
             Std140Builder.intoBuffer(buffer)
