@@ -1,9 +1,9 @@
 package com.hunterbuddy.render;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
-import static net.minecraft.util.Util.getNanos;
 
 import com.hunterbuddy.modules.Shader;
+import com.mojang.blaze3d.Blaze3D;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -117,7 +117,7 @@ public final class HbGlowShader {
         int width = capture.width;
         int height = capture.height;
 
-        float time = (float) (getNanos() / 1_000_000_000.0);
+        float time = (float) Blaze3D.getTime();
         float radius = shader.glowEnabled() ? (float) shader.glowWidth() : 0.0f;
         float thickness = shader.outlineEnabled() ? (float) shader.outlineWidth() : 0.0f;
 

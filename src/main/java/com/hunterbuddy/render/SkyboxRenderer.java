@@ -1,10 +1,10 @@
 package com.hunterbuddy.render;
 
 import static meteordevelopment.meteorclient.MeteorClient.mc;
-import static net.minecraft.util.Util.getNanos;
 
 import com.hunterbuddy.HunterBuddyAddon;
 import com.hunterbuddy.modules.Skybox;
+import com.mojang.blaze3d.Blaze3D;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
@@ -144,7 +144,7 @@ public final class SkyboxRenderer {
 
         return new SkyboxUniforms.SkyData(
             SkyboxState.inverseViewProjection(),
-            new Vector4f((float) (getNanos() / 1_000_000_000.0), (float) module.speed(), (float) module.intensity(), style.shaderId()),
+            new Vector4f((float) Blaze3D.getTime(), (float) module.speed(), (float) module.intensity(), style.shaderId()),
             color0,
             color1,
             color2,
