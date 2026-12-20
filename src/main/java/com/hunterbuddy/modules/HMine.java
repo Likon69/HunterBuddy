@@ -263,7 +263,7 @@ public class HMine extends Module {
 
     private final Setting<Swing> swing = this.sgGeneral.add(new EnumSetting.Builder<Swing>()
         .name("swing")
-        .description("Arm animation while mining: NONE swings only inside the packet bursts, MINER swings every tick a block is worked, HAMMER swings once on each tick that sends a dig.")
+        .description("NONE keeps the basic mining swings. MINER also swings each tick a block is worked. HAMMER also swings each tick a dig is sent.")
         .defaultValue(Swing.NONE)
         .build());
 
@@ -653,7 +653,7 @@ public class HMine extends Module {
     }
 
     private void swingOnce() {
-        if (this.swing.get() == Swing.NONE || this.swungThisTick || this.mc.player == null) {
+        if (this.swungThisTick || this.mc.player == null) {
             return;
         }
 
@@ -1077,7 +1077,7 @@ public class HMine extends Module {
                 this.sendAction(stop, pos, face);
             }
 
-            this.swingOnce();
+            if (this.swing.get() != Swing.NONE) this.swingOnce();
         } else {
             this.sendAction(start, pos, face);
             this.sendAction(abort, pos, face);
