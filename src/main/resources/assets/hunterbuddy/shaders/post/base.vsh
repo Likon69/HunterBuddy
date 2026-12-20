@@ -1,7 +1,7 @@
 #version 330
 #extension GL_ARB_separate_shader_objects : require
 
-layout (location = 0) in vec4 pos;
+layout (location = 0) in vec2 Position;
 
 layout (std140) uniform PostData {
     vec2 u_Size;
@@ -12,8 +12,8 @@ layout(location = 0) out vec2 v_TexCoord;
 layout(location = 1) out vec2 v_OneTexel;
 
 void main() {
-    gl_Position = pos;
+    gl_Position = vec4(Position, 0.0, 1.0);
 
-    v_TexCoord = (pos.xy + 1.0) / 2.0;
+    v_TexCoord = (Position.xy + 1.0) / 2.0;
     v_OneTexel = 1.0 / u_Size;
 }
