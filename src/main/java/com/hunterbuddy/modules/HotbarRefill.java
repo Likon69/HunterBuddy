@@ -20,16 +20,14 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ArrowItem;
-import net.minecraft.world.item.AxeItem;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
-import net.minecraft.world.item.HoeItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.PotionItem;
-import net.minecraft.world.item.ShovelItem;
 
 public class HotbarRefill extends Module {
     private static final int HOTBAR_SIZE = 9;
@@ -309,14 +307,14 @@ public class HotbarRefill extends Module {
         if (wantRockets.get() && item == Items.FIREWORK_ROCKET) return true;
         if (wantBlocks.get() && item instanceof BlockItem) return true;
         if (wantFood.get() && stack.has(DataComponents.FOOD)) return true;
-        if (wantTools.get() && isTool(item, path)) return true;
+        if (wantTools.get() && isTool(stack, path)) return true;
         if (wantWeapons.get() && isWeapon(item, path)) return true;
         if (wantProjectiles.get() && (item instanceof ArrowItem || item == Items.FIREWORK_ROCKET)) return true;
         return wantPotions.get() && item instanceof PotionItem;
     }
 
-    private boolean isTool(Item item, String path) {
-        return item instanceof ShovelItem || item instanceof AxeItem || item instanceof HoeItem || path.contains("pickaxe");
+    private boolean isTool(ItemStack stack, String path) {
+        return stack.is(ItemTags.SHOVELS) || stack.is(ItemTags.AXES) || stack.is(ItemTags.HOES) || path.contains("pickaxe");
     }
 
     private boolean isWeapon(Item item, String path) {

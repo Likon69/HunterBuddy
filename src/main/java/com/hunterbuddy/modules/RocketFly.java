@@ -17,6 +17,7 @@ import meteordevelopment.orbit.EventHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -343,7 +344,7 @@ public class RocketFly extends Module {
       BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
       for (int y = low; y <= end; y++) {
          BlockState state = this.mc.level.getBlockState(pos.set(x, y, z));
-         if (state.blocksMotion() || !state.getFluidState().isEmpty()) {
+         if ((state.getBlock() != Blocks.COBWEB && state.getBlock() != Blocks.BAMBOO_SAPLING && state.isSolid()) || !state.getFluidState().isEmpty()) {
             firstBlocking = y;
             break;
          }
@@ -377,7 +378,7 @@ public class RocketFly extends Module {
       air = 0;
       for (int y = firstBlocking + 1; y < top; y++) {
          BlockState state = this.mc.level.getBlockState(pos.set(x, y, z));
-         if (state.blocksMotion() || !state.getFluidState().isEmpty()) {
+         if ((state.getBlock() != Blocks.COBWEB && state.getBlock() != Blocks.BAMBOO_SAPLING && state.isSolid()) || !state.getFluidState().isEmpty()) {
             lastBlocking = y;
             air = 0;
          } else if (state.isAir()) {
