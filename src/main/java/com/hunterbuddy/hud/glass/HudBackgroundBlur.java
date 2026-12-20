@@ -8,7 +8,6 @@ import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
-import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.commands.RenderPass;
@@ -40,7 +39,6 @@ public final class HudBackgroundBlur implements AutoCloseable {
         .withFragmentShader(Identifier.fromNamespaceAndPath("hunterbuddy", "shaders/toast/blur.fsh"))
         .withBindGroupLayout(com.mojang.renderpearl.api.pipeline.BindGroupLayout.builder().withUniform("u_Texture", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("MaskData", UniformType.UNIFORM_BUFFER).build())
-        .withDepthStencilState(new com.mojang.renderpearl.api.pipeline.DepthStencilState(CompareOp.ALWAYS_PASS, false))
         .withCull(false)
         .withColorTargetState(new com.mojang.renderpearl.api.pipeline.ColorTargetState(BlendFunction.TRANSLUCENT))
         .build();

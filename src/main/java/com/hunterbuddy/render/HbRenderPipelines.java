@@ -46,7 +46,6 @@ public final class HbRenderPipelines {
             .withUniform("PostData", UniformType.UNIFORM_BUFFER)
             .withUniform("MaskData", UniformType.UNIFORM_BUFFER).build())
         .withColorTargetState(ColorTargetState.DEFAULT)
-        .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
         .withCull(false)
         .build());
 
@@ -87,7 +86,6 @@ public final class HbRenderPipelines {
         .withFragmentShader(id("shaders/skybox/skybox.fsh"))
         .withBindGroupLayout(BindGroupLayout.builder().withUniform("SkyData", UniformType.UNIFORM_BUFFER).build())
         .withColorTargetState(ColorTargetState.DEFAULT)
-        .withDepthStencilState(new DepthStencilState(CompareOp.ALWAYS_PASS, false))
         .withCull(false)
         .build();
 
